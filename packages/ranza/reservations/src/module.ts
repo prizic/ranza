@@ -8,6 +8,7 @@ import {
   identifyGuestWithin,
   readParticularsWithin,
   recallGuestWithin,
+  GuestWriteError,
   recordGenderWithin,
   recordParticularsWithin,
   revealIdentityDocumentWithin,
@@ -3721,9 +3722,73 @@ export function createReservationsModule(deps: ReservationsDeps) {
     });
   }
 
+  /**
+   * Whether a guest's guardian is written to (RANZ-112), changed from the
+   * booking after it was taken: the form that takes the booking is the only
+   * other place it is set, and a switch that cannot be turned off again is not
+   * a switch. A change is one audit event, in the transaction that makes it;
+   * pressing the state it is already in records nothing. A booking out of reach
+   * and a caller who may not change particulars are one refusal,
+   * `GuestWriteError`.
+   */
+  async function changeGuardianContact(
+    userId: string,
+    reservationId: string,
+    alerts: boolean,
+  ): Promise<void> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const [booking] = await tx.$queryRaw<
+        { guestId: string; propertyId: string; organizationId: string }[]
+      >`
+        select guest_id        as "guestId",
+               property_id     as "propertyId",
+               organization_id as "organizationId"
+          from public.reservations
+         where id = ${reservationId}::uuid
+      `;
+      if (!booking) throw new GuestWriteError("the booking is out of reach");
+      const before = await readParticularsWithin(tx, booking.guestId);
+      await recordParticularsWithin(tx, booking.guestId, {
+        dateOfBirth: null,
+        institution: null,
+        studyYear: null,
+        guardianName: null,
+        guardianPhone: null,
+        guardianAlerts: alerts,
+        emergencyName: null,
+        emergencyPhone: null,
+        nationality: null,
+        documentType: null,
+        documentNumber: null,
+      });
+      const event = {
+        organizationId: booking.organizationId,
+        locationId: booking.propertyId,
+        actorId: userId,
+        subjectType: "reservation",
+        subjectId: reservationId,
+        context: { guestId: booking.guestId },
+      } as const;
+      const wasOn = before?.guardianAlerts ?? true;
+      if (!alerts && wasOn) {
+        await recordWithin(tx, {
+          ...event,
+          action: "guest.guardian_alerts_turned_off",
+        });
+      }
+      if (alerts && !wasOn) {
+        await recordWithin(tx, {
+          ...event,
+          action: "guest.guardian_alerts_turned_on",
+        });
+      }
+    });
+  }
+
   return {
     amendBooking,
     changeDeparture,
+    changeGuardianContact,
     createReservation,
     findGuests,
     guestParticulars,

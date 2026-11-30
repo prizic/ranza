@@ -29,6 +29,9 @@ const { navigation } = vi.hoisted(() => ({
     useSearchParams: () => new URLSearchParams(),
   }),
 }));
+vi.mock("../../apps/operator-workspace/src/server/guardian-contact", () => ({
+  setGuardianAlerts: vi.fn(),
+}));
 vi.mock("next/navigation", navigation);
 vi.mock(
   "../../apps/operator-workspace/node_modules/next/navigation",

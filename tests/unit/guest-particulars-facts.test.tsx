@@ -10,7 +10,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../apps/operator-workspace/src/messages";
+import { setGuardianAlerts } from "../../apps/operator-workspace/src/server/guardian-contact";
 import type { SupportedLocale } from "../../packages/i18n/src";
+
+vi.mock("../../apps/operator-workspace/src/server/guardian-contact", () => ({
+  setGuardianAlerts: vi.fn(),
+}));
 
 const { GuestParticularsFacts } =
   await import("../../apps/operator-workspace/src/features/front-office/components/guest-particulars-facts");
@@ -209,5 +214,91 @@ describe("a booking's identity document on its sheet (PA-S2-*)", () => {
     expect(await screen.findByText("ODTÜ")).toBeVisible();
     expect(screen.queryByText(P.documentType)).toBeNull();
     expect(screen.queryByText(P.nationality)).toBeNull();
+  });
+});
+
+describe("the switch for a guardian's alerts (PS-S4-54)", () => {
+  const WORDS = messages.en.particulars;
+
+  function guardianParticulars(guardianAlerts: boolean | undefined) {
+    return answer({
+      ok: true,
+      body: {
+        particulars: {
+          dateOfBirth: null,
+          institution: null,
+          studyYear: null,
+          guardianName: "Ayten Öğrenci",
+          guardianPhone: null,
+          emergencyName: null,
+          emergencyPhone: null,
+          ...(guardianAlerts === undefined ? {} : { guardianAlerts }),
+        },
+      },
+    });
+  }
+
+  it("says alerts are on by default, turns them off with one press, and turns them back on", async () => {
+    guardianParticulars(undefined);
+    vi.mocked(setGuardianAlerts).mockResolvedValue({ status: "done" } as never);
+    show();
+
+    expect(await screen.findByText(WORDS.guardianAlertsOn)).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: WORDS.guardianAlertsTurnOff }),
+    );
+    expect(await screen.findByText(WORDS.guardianAlertsOff)).toBeVisible();
+    expect(setGuardianAlerts).toHaveBeenLastCalledWith({
+      locale: "en",
+      reservationId: RESERVATION,
+      alerts: false,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: WORDS.guardianAlertsTurnOn }),
+    );
+    expect(await screen.findByText(WORDS.guardianAlertsOn)).toBeVisible();
+    expect(setGuardianAlerts).toHaveBeenLastCalledWith({
+      locale: "en",
+      reservationId: RESERVATION,
+      alerts: true,
+    });
+  });
+
+  it("keeps the words true to the database when the change is refused, and says so", async () => {
+    guardianParticulars(true);
+    vi.mocked(setGuardianAlerts).mockResolvedValue({
+      status: "refused",
+    } as never);
+    show();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: WORDS.guardianAlertsTurnOff }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      WORDS.guardianAlertsFailed,
+    );
+    expect(screen.getByText(WORDS.guardianAlertsOn)).toBeVisible();
+  });
+
+  it("shows no switch where nobody is recorded to be written to", async () => {
+    answer({
+      ok: true,
+      body: {
+        particulars: {
+          dateOfBirth: "2008-03-14",
+          institution: null,
+          studyYear: null,
+          guardianName: null,
+          guardianPhone: null,
+          emergencyName: null,
+          emergencyPhone: null,
+        },
+      },
+    });
+    show();
+
+    expect(await screen.findByText("Mar 14, 2008")).toBeVisible();
+    expect(screen.queryByText(WORDS.guardianAlertsOn)).toBeNull();
   });
 });

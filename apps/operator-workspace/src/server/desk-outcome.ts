@@ -64,6 +64,7 @@ export function deskOutcomeOf(error: unknown, operation: string): DeskOutcome {
   if (
     named(error, "ServiceRequestRefusedError") ||
     named(error, "AttendanceRefusedError") ||
+    named(error, "GuestWriteError") ||
     named(error, "MaintenanceRefusedError")
   ) {
     return { status: "refused" };

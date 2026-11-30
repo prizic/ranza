@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { DialogFacts, DialogSection } from "@ranza/ui";
+import { Button, DialogFacts, DialogSection } from "@ranza/ui";
 import { formatDate, type SupportedLocale } from "@ranza/i18n";
 import { countryName } from "../../../lib/countries";
+import { setGuardianAlerts } from "../../../server/guardian-contact";
 import { IdentityDocumentValue } from "./identity-document-value";
 
 /** What `/api/front-office/guest-particulars` answers; null for none to show. */
@@ -109,6 +110,11 @@ export function GuestParticularsFacts({
       })
     : null;
 
+  const hasGuardian =
+    particulars.guardianName !== null ||
+    particulars.guardianPhone !== null ||
+    (particulars.guardianEmail ?? null) !== null;
+
   const rows = (
     [
       [t("dateOfBirth"), born],
@@ -138,7 +144,14 @@ export function GuestParticularsFacts({
       [t("guardianEmail"), particulars.guardianEmail ?? null],
       [
         t("guardianAlerts"),
-        particulars.guardianAlerts === false ? t("guardianAlertsOff") : null,
+        hasGuardian ? (
+          <GuardianAlertsSwitch
+            key={String(particulars.guardianAlerts !== false)}
+            locale={locale}
+            on={particulars.guardianAlerts !== false}
+            reservationId={reservationId}
+          />
+        ) : null,
       ],
       [t("emergencyName"), particulars.emergencyName],
       [t("emergencyPhone"), phone(particulars.emergencyPhone)],
@@ -149,5 +162,60 @@ export function GuestParticularsFacts({
     <DialogSection title={t("title")}>
       <DialogFacts rows={rows} />
     </DialogSection>
+  );
+}
+
+/**
+ * Whether the guardian is written to, as it stands, with the one press that
+ * changes it (RANZ-112). Shown only where a guardian is recorded: a switch with
+ * nobody to tell is noise. The state is what was read until the server says it
+ * changed, so a refusal leaves the words true to the database.
+ */
+function GuardianAlertsSwitch({
+  locale,
+  on,
+  reservationId,
+}: {
+  locale: SupportedLocale;
+  on: boolean;
+  reservationId: string;
+}) {
+  const t = useTranslations("particulars");
+  const [now, setNow] = useState(on);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function change() {
+    startTransition(async () => {
+      const result = await setGuardianAlerts({
+        locale,
+        reservationId,
+        alerts: !now,
+      });
+      setFailed(result.status !== "done");
+      if (result.status === "done") setNow(!now);
+    });
+  }
+
+  return (
+    <span className="grid justify-items-start gap-1">
+      <span className="flex flex-wrap items-center gap-3">
+        <span>{now ? t("guardianAlertsOn") : t("guardianAlertsOff")}</span>
+        <Button
+          disabled={pending}
+          onClick={change}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          {now ? t("guardianAlertsTurnOff") : t("guardianAlertsTurnOn")}
+        </Button>
+      </span>
+      {failed ? (
+        <span className="text-step--1 text-destructive" role="alert">
+          {t("guardianAlertsFailed")}
+        </span>
+      ) : null}
+    </span>
   );
 }

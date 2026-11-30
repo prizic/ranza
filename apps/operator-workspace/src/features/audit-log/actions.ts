@@ -26,6 +26,8 @@ export const KNOWN_ACTIONS = [
   "reservation.amended",
   "reservation.arrival_time_changed",
   "guest.identity_document_revealed",
+  "guest.guardian_alerts_turned_off",
+  "guest.guardian_alerts_turned_on",
   "stay.checked_out",
   "stay.check_out_reversed",
   "stay.departure_changed",

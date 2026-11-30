@@ -19,6 +19,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createGuardianAlerts } from "../../packages/adapters/ranza-notifications/src";
+import { createReservationsModule } from "../../packages/ranza/reservations/src";
 import {
   createPrismaClient,
   withOrganizationContext,
@@ -29,6 +30,7 @@ const worker = createPrismaClient(process.env.WORKER_DATABASE_URL!);
 const owner = createPrismaClient(process.env.DIRECT_URL!);
 
 const alerts = createGuardianAlerts({ db: worker });
+const reservations = createReservationsModule({ db: app });
 
 const ORG = randomUUID();
 const PROPERTY = randomUUID();
@@ -441,6 +443,62 @@ describe("who is not told", () => {
     expect(retried.failures.filter((f) => f.organizationId === ORG)).toEqual(
       [],
     );
+  });
+});
+
+describe("the desk changes it after the booking", () => {
+  const kept = async () => {
+    const [row] = await owner.$queryRawUnsafe<{ on: boolean }[]>(
+      `select guardian_alerts as "on" from public.guest_particulars
+        where guest_id = $1::uuid`,
+      GUEST,
+    );
+    if (row === undefined)
+      throw new Error("the Guest has no recorded particulars");
+    return row.on;
+  };
+  const events = async () =>
+    owner.$queryRawUnsafe<{ action: string; context: unknown }[]>(
+      `select action, context from audit.records
+        where organization_id = $1::uuid
+          and subject_id = $2::uuid
+          and action like 'guest.guardian_alerts_%'
+        order by occurred_at, id`,
+      ORG,
+      RESERVATION,
+    );
+
+  it("PS-S4-52: turning alerts off stops the messages, says so in the audit trail once, and turning them on says so again", async () => {
+    await setGuardian(GUARDIAN_EMAIL, true);
+
+    await reservations.changeGuardianContact(DESK, RESERVATION, false);
+    await reservations.changeGuardianContact(DESK, RESERVATION, false);
+    expect(await kept()).toBe(false);
+    expect((await events()).map((event) => event.action)).toEqual([
+      "guest.guardian_alerts_turned_off",
+    ]);
+
+    await reservations.changeGuardianContact(DESK, RESERVATION, true);
+    expect(await kept()).toBe(true);
+    const actions = (await events()).map((event) => event.action);
+    expect(actions).toEqual([
+      "guest.guardian_alerts_turned_off",
+      "guest.guardian_alerts_turned_on",
+    ]);
+    expect(JSON.stringify(await events())).not.toContain(GUARDIAN_EMAIL);
+  });
+
+  it("PS-S4-53: somebody who cannot reach the booking is refused and nothing changes", async () => {
+    const outsider = randomUUID();
+    await owner.$executeRawUnsafe(
+      `insert into public.users (id, email)
+       values ($1::uuid, 'guardian-outsider-' || $1 || '@example.test')`,
+      outsider,
+    );
+    await expect(
+      reservations.changeGuardianContact(outsider, RESERVATION, false),
+    ).rejects.toMatchObject({ name: "GuestWriteError" });
+    expect(await kept()).toBe(true);
   });
 });
 

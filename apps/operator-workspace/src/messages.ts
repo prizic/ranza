@@ -838,6 +838,10 @@ export interface Messages {
     guardianAlerts: string;
     guardianAlertsHint: string;
     guardianAlertsOff: string;
+    guardianAlertsOn: string;
+    guardianAlertsTurnOff: string;
+    guardianAlertsTurnOn: string;
+    guardianAlertsFailed: string;
     emergencyName: string;
     emergencyPhone: string;
     nationality: string;
@@ -3252,7 +3256,12 @@ export interface Messages {
       | "reinstated",
       string
     >;
-    guest: Record<"identity_document_revealed", string>;
+    guest: Record<
+      | "identity_document_revealed"
+      | "guardian_alerts_turned_off"
+      | "guardian_alerts_turned_on",
+      string
+    >;
     stay: Record<
       "checked_out" | "check_out_reversed" | "departure_changed" | "moved",
       string
@@ -4703,6 +4712,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       guardianAlertsHint:
         "Geciken taksit, onaylanan veya reddedilen izin ve izinsiz yoklama dışı kalma durumlarında veliye e-posta veya SMS gönderilir.",
       guardianAlertsOff: "Bildirimler kapalı",
+      guardianAlertsOn: "Bildirimler açık",
+      guardianAlertsTurnOff: "Kapat",
+      guardianAlertsTurnOn: "Aç",
+      guardianAlertsFailed:
+        "Değiştirilemedi. Bu bilgileri değiştirme izniniz olmayabilir; hiçbir şey kaydedilmedi.",
       emergencyName: "Acil durumda aranacak kişi",
       emergencyPhone: "Acil durum telefonu",
       nationality: "Uyruk",
@@ -7439,6 +7453,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       guest: {
         identity_document_revealed: "Kimlik belgesi numarası gösterildi",
+        guardian_alerts_turned_off: "Veli bildirimleri kapatıldı",
+        guardian_alerts_turned_on: "Veli bildirimleri açıldı",
       },
       stay: {
         checked_out: "Çıkış yapıldı",
@@ -8997,6 +9013,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       guardianAlertsHint:
         "The guardian is written to, by email or SMS, about an overdue instalment, a leave that was approved or declined, and a night they were not in without leave.",
       guardianAlertsOff: "Alerts off",
+      guardianAlertsOn: "Alerts on",
+      guardianAlertsTurnOff: "Turn off",
+      guardianAlertsTurnOn: "Turn on",
+      guardianAlertsFailed:
+        "That could not be changed. You may not be allowed to change these details; nothing was saved.",
       emergencyName: "Emergency contact",
       emergencyPhone: "Emergency telephone",
       nationality: "Nationality",
@@ -11745,6 +11766,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       guest: {
         identity_document_revealed: "Identity document number shown",
+        guardian_alerts_turned_off: "Guardian alerts turned off",
+        guardian_alerts_turned_on: "Guardian alerts turned on",
       },
       stay: {
         checked_out: "Checked out",
@@ -13272,6 +13295,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       guardianAlertsHint:
         "يُراسَل وليّ الأمر بالبريد الإلكتروني أو الرسائل النصية عند تأخر قسط، أو عند الموافقة على إجازة أو رفضها، أو عند غياب ليلة دون إجازة.",
       guardianAlertsOff: "التنبيهات متوقفة",
+      guardianAlertsOn: "التنبيهات مفعّلة",
+      guardianAlertsTurnOff: "إيقاف",
+      guardianAlertsTurnOn: "تفعيل",
+      guardianAlertsFailed:
+        "تعذّر التغيير. قد لا يكون مسموحًا لك بتغيير هذه البيانات؛ لم يُحفظ شيء.",
       emergencyName: "جهة الاتصال في الطوارئ",
       emergencyPhone: "هاتف الطوارئ",
       nationality: "الجنسية",
@@ -15958,6 +15986,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       guest: {
         identity_document_revealed: "أُظهر رقم وثيقة الهوية",
+        guardian_alerts_turned_off: "أُوقفت تنبيهات ولي الأمر",
+        guardian_alerts_turned_on: "فُعّلت تنبيهات ولي الأمر",
       },
       stay: {
         checked_out: "تم تسجيل المغادرة",
