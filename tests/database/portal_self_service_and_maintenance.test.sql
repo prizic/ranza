@@ -20,7 +20,7 @@
 -- transaction, the altered object printed first, and the named assertions seen
 -- red; see the commit message of the slice for the output.
 begin;
-select plan(198);
+select plan(200);
 
 insert into public.users (id, email) values
   ('d9000001-0000-4000-8000-000000000001', 'ps-manager@example.test'),
@@ -1222,6 +1222,33 @@ select results_eq(
              'Portal Student A'::text, 'Mr Veli'::text, '+905551112233'::text,
              'veli@example.test'::text, 60000::bigint, 'TRY'::text, 'tr'::text) $$,
   'PS-S4-04: an instalment the standing calls overdue is due to the guardian, with what is still owed on it');
+
+-- An instalment more than a month late is the desk's to chase: the first pass
+-- after this ships must not write to every guardian about every old one.
+set local role none;
+set local session_replication_role = replica;
+update public.plan_instalments
+   set due_on = app.property_today('d9b00001-0000-4000-8000-000000000001') - 45
+ where id = 'd9f30001-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+set local role ranza_worker;
+
+select is_empty(
+  $$ select 1 from app.guardian_alerts_pending() where kind = 'instalment_overdue' $$,
+  'PS-S4-23: an instalment more than thirty days overdue is not written to the guardian about');
+
+set local role none;
+set local session_replication_role = replica;
+update public.plan_instalments
+   set due_on = app.property_today('d9b00001-0000-4000-8000-000000000001') - 20
+ where id = 'd9f30001-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+set local role ranza_worker;
+
+select is(
+  (select count(*)::int from app.guardian_alerts_pending() where kind = 'instalment_overdue'),
+  1,
+  'PS-S4-23: and one twenty days overdue still is');
 
 select results_eq(
   $$ select leave_status from app.guardian_alerts_pending()

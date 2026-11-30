@@ -332,14 +332,6 @@ describe("telling a guardian", () => {
       expect(row!.enqueued).toBe(false);
     });
   });
-
-  it("PS-S4-45: the log of a failed pass names no guardian and no address", async () => {
-    const report = await alerts.queueDueAlerts();
-    for (const failure of report.failures) {
-      expect(JSON.stringify(failure)).not.toContain(GUARDIAN_EMAIL);
-      expect(JSON.stringify(failure)).not.toContain(GUARDIAN_PHONE);
-    }
-  });
 });
 
 describe("who is not told", () => {
@@ -398,6 +390,57 @@ describe("who is not told", () => {
 
     expect(report.failures).toEqual([]);
     expect((await queued("guardian_absent_v1:")).length).toBe(before);
+  });
+
+  it("PS-S4-45: a pass that fails reports the failure, and what it reports names no guardian and no address", async () => {
+    // A due alert, and a worker that cannot queue it: the failure has to be
+    // real for the assertions below to be able to fail.
+    await setGuardian(GUARDIAN_EMAIL, true);
+    const missed = await day(-4);
+    await withOrganizationContext(app, { userId: DESK }, (tx) =>
+      tx.$executeRawUnsafe(
+        `insert into public.attendance_marks
+           (organization_id, property_id, stay_id, night, status)
+         values ($1::uuid, $2::uuid, $3::uuid, $4::date, 'absent')`,
+        ORG,
+        PROPERTY,
+        STAY,
+        missed,
+      ),
+    );
+    const signature =
+      "notifications.enqueue_for_worker(uuid, text, text, text, text, text, text, text, text)";
+    await owner.$executeRawUnsafe(
+      `revoke execute on function ${signature} from ranza_worker`,
+    );
+    let report: Awaited<ReturnType<typeof alerts.queueDueAlerts>>;
+    try {
+      report = await alerts.queueDueAlerts();
+    } finally {
+      await owner.$executeRawUnsafe(
+        `grant execute on function ${signature} to ranza_worker`,
+      );
+    }
+
+    const ours = report.failures.filter((f) => f.organizationId === ORG);
+    expect(ours.length).toBeGreaterThan(0);
+    for (const failure of ours) {
+      const said = [
+        failure.kind,
+        failure.error instanceof Error ? failure.error.message : "",
+        failure.error instanceof Error ? (failure.error.stack ?? "") : "",
+      ].join("\n");
+      expect(said.length).toBeGreaterThan(0);
+      expect(said).not.toContain(GUARDIAN_EMAIL);
+      expect(said).not.toContain(GUARDIAN_PHONE);
+      expect(said).not.toContain("Guardian Resident");
+    }
+
+    // The failure is not lost: with the grant back, the next pass queues it.
+    const retried = await alerts.queueDueAlerts();
+    expect(retried.failures.filter((f) => f.organizationId === ORG)).toEqual(
+      [],
+    );
   });
 });
 

@@ -1,0 +1,29 @@
+%% A request for nights away, from the phone to the guardian (RANZ-97, RANZ-112).
+%% Every arrow into the database is one function; none is a table write by a role
+%% that could also be a Staff Member (ADR 0009, ADR 0073 Proposed).
+sequenceDiagram
+  autonumber
+  actor R as Resident
+  participant P as Guest Portal
+  participant DB as Database
+  actor D as Desk
+  participant W as Worker
+  actor G as Guardian
+
+  R->>P: choose nights and give a reason
+  P->>DB: app.resident_request_leave(stay, from, to, reason)
+  Note over DB: the Stay is the caller's, a resident, attendance is kept,<br/>nights are ahead, none already granted or asked, fewer than five waiting
+  DB-->>P: request id
+  D->>DB: app.decide_leave_request(request, approved | declined, note)
+  Note over DB: the five gates again, then the leave and its reason<br/>are written in the same transaction
+  DB-->>D: leave id, or none for a decline
+  R->>P: open Nights away
+  P->>DB: app.resident_list_leave_requests(stay)
+  DB-->>P: state and the desk's note
+  loop every five minutes
+    W->>DB: app.guardian_alerts_pending() in the Organization's context
+    DB-->>W: what is due, once per cause
+    W->>DB: notifications.enqueue_for_worker(...) per channel
+    Note over DB: unique on the message key, so a repeat is one message
+  end
+  DB-->>G: email and SMS, in the Organization's language,<br/>naming the nights and never the reason

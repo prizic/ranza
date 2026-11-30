@@ -451,10 +451,49 @@ describe("the service plan raises its own work orders", () => {
     expect(card!.source).toBe("preventive");
   });
 
-  it("MT-S6-63: the log of a failed pass names no equipment and no person", async () => {
-    const report = await planner.planDueServices();
-    for (const failure of report.failures) {
-      expect(JSON.stringify(failure)).not.toContain("Chiller");
+  it("MT-S6-63: a pass that fails reports the failure, and what it reports names no equipment and no person", async () => {
+    const [today] = await open(
+      owner,
+      `select to_char(app.property_today($1::uuid) - 200, 'YYYY-MM-DD') as day`,
+      PROPERTY,
+    );
+    await maintenance.addEquipment(MANAGER, PROPERTY, {
+      name: "Sump Pump",
+      category: "plumbing",
+      unitId: UNIT,
+      location: null,
+      serviceIntervalMonths: 6,
+      lastServicedOn: today!.day as string,
+    });
+    // A service due, and a worker that cannot plan it: the failure has to be
+    // real for the assertions below to be able to fail.
+    await owner.$executeRawUnsafe(
+      "revoke execute on function app.worker_generate_preventive_maintenance() from ranza_worker",
+    );
+    let report: Awaited<ReturnType<typeof planner.planDueServices>>;
+    try {
+      report = await planner.planDueServices();
+    } finally {
+      await owner.$executeRawUnsafe(
+        "grant execute on function app.worker_generate_preventive_maintenance() to ranza_worker",
+      );
     }
+
+    const ours = report.failures.filter((f) => f.organizationId === ORG);
+    expect(ours).toHaveLength(1);
+    const error = ours[0]!.error;
+    const said = [
+      error instanceof Error ? error.message : "",
+      error instanceof Error ? (error.stack ?? "") : "",
+    ].join("\n");
+    expect(said.length).toBeGreaterThan(0);
+    expect(said).not.toContain("Sump Pump");
+    expect(said).not.toContain("Chiller");
+
+    // Nothing was raised for it, and the next pass does.
+    const retried = await planner.planDueServices();
+    expect(retried.failures.filter((f) => f.organizationId === ORG)).toEqual(
+      [],
+    );
   });
 });

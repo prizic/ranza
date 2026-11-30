@@ -1,0 +1,24 @@
+%% A request for nights away moves once, and a notice never changes (ADR 0073 Proposed).
+stateDiagram-v2
+  direction LR
+  state "Leave request" as LR {
+    [*] --> requested : Resident asks
+    requested --> approved : desk approves, and the leave is recorded
+    requested --> declined : desk declines, with a note
+    requested --> withdrawn : Resident withdraws
+    approved --> [*]
+    declined --> [*]
+    withdrawn --> [*]
+  }
+  state "Notice" as N {
+    [*] --> running : published
+    running --> ended : ended early, or its end passes
+    ended --> [*]
+  }
+  state "Work order source" as WO {
+    [*] --> manual
+    [*] --> portal
+    [*] --> guest_service
+    [*] --> housekeeping
+    [*] --> preventive
+  }

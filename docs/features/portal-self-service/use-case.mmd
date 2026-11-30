@@ -1,0 +1,51 @@
+%% What a Resident does for themselves in the Portal, what the desk does about it,
+%% and who a guardian hears from (RANZ-97, RANZ-112, ADR 0073 Proposed).
+%% A flowchart rather than usecase-beta: see .claude/skills/feature-design/SKILL.md step b.
+%% Refusals are test cases, not use cases: they are rows in edge-cases.csv.
+%%
+%% PROPOSED, not decided: the thirty-day window on an overdue instalment, and an
+%% absence written about on the worker's next pass rather than after the curfew.
+flowchart TD
+
+  RESIDENT["Resident<br/>on their own phone"]
+  DESK["Staff Member<br/>the front desk or a manager"]
+  WORKER["The worker"]
+  GUARDIAN["Guardian<br/>email and SMS only"]
+
+  subgraph S1["slice 1 &mdash; the Portal"]
+    INFO(["Read the Property's facts<br/>Wi-Fi, phones, check-in, house rules"])
+    NOTICE(["Read notices and answer one<br/>an urgent one must be answered"])
+    ASK(["Ask for a service<br/>housekeeping, amenities, front desk"])
+    FAULT(["Report a fault<br/>reaches maintenance"])
+    LEAVE(["Ask for nights away<br/>only where the Property keeps attendance"])
+    STATEMENT(["Read the statement and the schedule<br/>printable"])
+  end
+
+  subgraph S1D["the desk"]
+    PUBLISH(["Publish or end a notice<br/>sees how many answered"])
+    FACTS(["Set the Property's facts"])
+    DECIDE(["Approve or decline nights away<br/>approving records the leave"])
+    ESCALATE(["Raise a service request to maintenance"])
+    ROOM(["Raise a room problem to maintenance"])
+  end
+
+  subgraph S4["slice 4 &mdash; the guardian"]
+    OVERDUE(["An instalment is overdue"])
+    DECIDED(["A leave is decided"])
+    MISSED(["A night was missed with no leave"])
+    OPTOUT(["Turn alerts off or change the email"])
+  end
+
+  subgraph S3["slice 3 &mdash; maintenance"]
+    VENDOR(["Keep vendors and send work to one"])
+    PARTS(["Record the parts fitted"])
+    PLAN(["The plan raises its own work orders"])
+  end
+
+  RESIDENT --> INFO & NOTICE & ASK & FAULT & LEAVE & STATEMENT
+  DESK --> PUBLISH & FACTS & DECIDE & ESCALATE & ROOM & OPTOUT & VENDOR & PARTS
+  LEAVE -. "waits for" .-> DECIDE
+  ASK -. "may become" .-> ESCALATE
+  WORKER --> OVERDUE & DECIDED & MISSED & PLAN
+  OVERDUE & DECIDED & MISSED --> GUARDIAN
+  DECIDE --> DECIDED
