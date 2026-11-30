@@ -275,3 +275,40 @@ test("the invitation page reads in Arabic, mirrored", async ({
   await invitee.screenshot({ path: path.join(EVIDENCE, "accept-page-ar.png") });
   await context.close();
 });
+
+/**
+ * NT-S1-74: the link is also an email (ADR 0069).
+ *
+ * What is queued is read from the table the worker sends from, because no
+ * provider is configured here and nothing leaves the machine. The email must
+ * carry the very link the dialog shows, and the dialog must say the email is
+ * being sent and not that it was, since a queue is not a delivery.
+ */
+test("NT-S1-74: an invitation is also queued as an email to the invitee, carrying the link the dialog shows", async ({
+  page,
+}) => {
+  const propertyId = testProperty();
+  const email = `e2e-mailed-${randomUUID().slice(0, 8)}@example.test`;
+  await signIn(page);
+  const href = await inviteAndCopyLink(page, email, propertyId);
+
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText(`The link is also being emailed to ${email}.`),
+  ).toBeVisible();
+  await expect(dialog.getByText("No email was sent")).toHaveCount(0);
+
+  const queued = psql(
+    `select count(*) from notifications.messages
+      where recipient = '${email}' and template_key = 'staff_invitation'
+        and channel = 'email' and locale = 'en'`,
+  );
+  expect(queued).toBe("1");
+  const [subject, bodyText, bodyHtml] = psql(
+    `select subject || E'\\x1f' || body_text || E'\\x1f' || coalesce(body_html, '')
+       from notifications.messages where recipient = '${email}'`,
+  ).split("\x1f");
+  expect(subject).toContain("invited");
+  expect(bodyText).toContain(href);
+  expect(bodyHtml).toContain('lang="en"');
+});

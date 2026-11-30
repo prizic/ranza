@@ -732,3 +732,60 @@ test("a link that does not work says why, in the student's language, and an acco
   ).toBe("0");
   await phone.context.close();
 });
+
+test("NT-S1-75: the invitation is also queued as an email to the address on the registration, and a student with none is told nothing was emailed", async ({
+  page,
+}) => {
+  const words = deskWords("en").portalInvite;
+  const yurt = aYurt("portal invite mail");
+  const withAddress = aRegisteredStudent(yurt.propertyId, "Elif");
+  const withoutAddress = aRegisteredStudent(yurt.propertyId, "Mert");
+  psql(
+    `update public.guests set email = null where id = '${withoutAddress.guest}'`,
+  );
+
+  await signInAsTheDesk(page);
+
+  let sheet = await openTheRegistration(
+    page,
+    yurt.propertyId,
+    withAddress,
+    "en",
+  );
+  await sheet.getByRole("button", { name: words.invite }).click();
+  const link = await sheet.getByTestId("portal-invitation-link").inputValue();
+  await expect(
+    sheet.getByText(words.emailBeingSent.replace("{email}", withAddress.email)),
+  ).toBeVisible();
+  expect(
+    psql(
+      `select count(*) from notifications.messages
+        where recipient = '${withAddress.email}'
+          and template_key = 'portal_invitation'`,
+    ),
+  ).toBe("1");
+  expect(
+    psql(
+      `select body_text from notifications.messages
+        where recipient = '${withAddress.email}'`,
+    ),
+  ).toContain(link);
+
+  sheet = await openTheRegistration(
+    page,
+    yurt.propertyId,
+    withoutAddress,
+    "en",
+  );
+  await sheet.getByRole("button", { name: words.invite }).click();
+  const unmailed = await sheet
+    .getByTestId("portal-invitation-link")
+    .inputValue();
+  await expect(sheet.getByText(words.noEmailOnFile)).toBeVisible();
+  expect(
+    psql(
+      `select count(*) from notifications.messages
+        where body_text like '%${unmailed.split("/invite/")[1]}%'`,
+    ),
+  ).toBe("0");
+});
