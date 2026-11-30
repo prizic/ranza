@@ -3684,6 +3684,19 @@ export interface Messages {
     >;
     cashier_shift: Record<"opened" | "closed", string>;
     onboarding: Record<"step_saved", string>;
+    ledger: Record<
+      | "entry_reversed"
+      | "manual_entry_posted"
+      | "period_created"
+      | "period_closed"
+      | "period_reopened",
+      string
+    >;
+    ar: Record<
+      "invoice_recorded" | "payment_recorded" | "invoice_voided",
+      string
+    >;
+    ap: Record<"bill_recorded" | "payment_recorded" | "bill_voided", string>;
   };
   auditSubject: Record<
     | "reservation"
@@ -3717,7 +3730,11 @@ export interface Messages {
     | "charge_item"
     | "folio_transfer"
     | "cashier_shift"
-    | "onboarding_step",
+    | "onboarding_step"
+    | "journal_entry"
+    | "accounting_period"
+    | "ar_invoice"
+    | "ap_bill",
     string
   >;
 
@@ -8304,6 +8321,23 @@ export const messages: Record<SupportedLocale, Messages> = {
       onboarding: {
         step_saved: "Go-live step saved",
       },
+      ledger: {
+        entry_reversed: "Yevmiye kaydı ters kaydedildi",
+        manual_entry_posted: "Düzeltme kaydı girildi",
+        period_created: "Muhasebe dönemi açıldı",
+        period_closed: "Muhasebe dönemi kapatıldı",
+        period_reopened: "Muhasebe dönemi yeniden açıldı",
+      },
+      ar: {
+        invoice_recorded: "Alacak faturası kaydedildi",
+        payment_recorded: "Tahsilat kaydedildi",
+        invoice_voided: "Alacak faturası iptal edildi",
+      },
+      ap: {
+        bill_recorded: "Borç faturası kaydedildi",
+        payment_recorded: "Ödeme kaydedildi",
+        bill_voided: "Borç faturası iptal edildi",
+      },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
@@ -8352,6 +8386,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       folio_transfer: "Ücret taşıma",
       cashier_shift: "Kasa vardiyası",
       onboarding_step: "Canlıya geçiş adımı",
+      journal_entry: "Yevmiye kaydı",
+      accounting_period: "Muhasebe dönemi",
+      ar_invoice: "Alacak faturası",
+      ap_bill: "Borç faturası",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -13006,6 +13044,23 @@ export const messages: Record<SupportedLocale, Messages> = {
       onboarding: {
         step_saved: "Canlıya geçiş adımı kaydedildi",
       },
+      ledger: {
+        entry_reversed: "Journal entry reversed",
+        manual_entry_posted: "Adjusting entry posted",
+        period_created: "Accounting period created",
+        period_closed: "Accounting period closed",
+        period_reopened: "Accounting period reopened",
+      },
+      ar: {
+        invoice_recorded: "Customer invoice recorded",
+        payment_recorded: "Customer payment recorded",
+        invoice_voided: "Customer invoice voided",
+      },
+      ap: {
+        bill_recorded: "Supplier bill recorded",
+        payment_recorded: "Supplier payment recorded",
+        bill_voided: "Supplier bill voided",
+      },
       payment_plan: {
         created: "Payment plan made",
         revised: "Payment plan revised",
@@ -13054,6 +13109,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       folio_transfer: "Charge move",
       cashier_shift: "Cashier shift",
       onboarding_step: "Go-live step",
+      journal_entry: "Journal entry",
+      accounting_period: "Accounting period",
+      ar_invoice: "Customer invoice",
+      ap_bill: "Supplier bill",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -17608,6 +17667,23 @@ export const messages: Record<SupportedLocale, Messages> = {
       onboarding: {
         step_saved: "حُفظت خطوة الجاهزية للتشغيل",
       },
+      ledger: {
+        entry_reversed: "عُكس قيد يومية",
+        manual_entry_posted: "سُجّل قيد تسوية",
+        period_created: "أُنشئت فترة محاسبية",
+        period_closed: "أُقفلت فترة محاسبية",
+        period_reopened: "أُعيد فتح فترة محاسبية",
+      },
+      ar: {
+        invoice_recorded: "سُجّلت فاتورة عميل",
+        payment_recorded: "سُجّلت دفعة عميل",
+        invoice_voided: "أُلغيت فاتورة عميل",
+      },
+      ap: {
+        bill_recorded: "سُجّلت فاتورة مورّد",
+        payment_recorded: "سُجّلت دفعة لمورّد",
+        bill_voided: "أُلغيت فاتورة مورّد",
+      },
       payment_plan: {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
@@ -17656,6 +17732,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       folio_transfer: "نقل رسم",
       cashier_shift: "وردية الصندوق",
       onboarding_step: "خطوة الجاهزية",
+      journal_entry: "قيد يومية",
+      accounting_period: "فترة محاسبية",
+      ar_invoice: "فاتورة عميل",
+      ap_bill: "فاتورة مورّد",
     },
     attendance: {
       tonight: "الليلة، {date}",

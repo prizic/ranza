@@ -29,6 +29,9 @@ interface EntryRow {
   sourceType: string;
   sourceId: string;
   createdBy: string | null;
+  reversesEntryId: string | null;
+  reversedByEntryId: string | null;
+  redatedFrom: string | null;
 }
 
 interface LineRow {
@@ -96,6 +99,9 @@ async function loadEntry(
     sourceType: header.sourceType,
     sourceId: header.sourceId,
     createdBy: header.createdBy,
+    reversesEntryId: header.reversesEntryId,
+    reversedByEntryId: header.reversedByEntryId,
+    redatedFrom: header.redatedFrom,
     lines: lineRows.map((r) => ({
       id: r.id,
       journalEntryId: r.journalEntryId,
@@ -127,7 +133,12 @@ export async function findJournalEntryBySource(
       description,
       source_type     as "sourceType",
       source_id       as "sourceId",
-      created_by      as "createdBy"
+      created_by      as "createdBy",
+      reverses_entry_id as "reversesEntryId",
+      (select mirror.id from finance.journal_entries as mirror
+        where mirror.organization_id = finance.journal_entries.organization_id
+          and mirror.reverses_entry_id = finance.journal_entries.id) as "reversedByEntryId",
+      to_char(redated_from, 'YYYY-MM-DD') as "redatedFrom"
     from finance.journal_entries
     where organization_id = ${organizationId}::uuid
       and source_type = ${sourceType}
@@ -154,7 +165,12 @@ export async function findJournalEntryById(
       description,
       source_type     as "sourceType",
       source_id       as "sourceId",
-      created_by      as "createdBy"
+      created_by      as "createdBy",
+      reverses_entry_id as "reversesEntryId",
+      (select mirror.id from finance.journal_entries as mirror
+        where mirror.organization_id = finance.journal_entries.organization_id
+          and mirror.reverses_entry_id = finance.journal_entries.id) as "reversedByEntryId",
+      to_char(redated_from, 'YYYY-MM-DD') as "redatedFrom"
     from finance.journal_entries
     where organization_id = ${organizationId}::uuid
       and id = ${entryId}::uuid
@@ -213,6 +229,9 @@ interface SummaryRow {
   sourceType: string;
   sourceId: string;
   totalMinor: string | number;
+  reversesEntryId: string | null;
+  reversedByEntryId: string | null;
+  redatedFrom: string | null;
 }
 
 /**
@@ -244,6 +263,11 @@ export async function listJournalEntries(
       je.description,
       je.source_type  as "sourceType",
       je.source_id    as "sourceId",
+      je.reverses_entry_id as "reversesEntryId",
+      (select mirror.id from finance.journal_entries as mirror
+        where mirror.organization_id = je.organization_id
+          and mirror.reverses_entry_id = je.id) as "reversedByEntryId",
+      to_char(je.redated_from, 'YYYY-MM-DD') as "redatedFrom",
       (select coalesce(sum(jl.amount_minor), 0)
          from finance.journal_lines as jl
         where jl.journal_entry_id = je.id
@@ -280,6 +304,9 @@ export async function listJournalEntries(
       sourceType: r.sourceType,
       sourceId: r.sourceId,
       totalMinor: Number(r.totalMinor),
+      reversesEntryId: r.reversesEntryId,
+      reversedByEntryId: r.reversedByEntryId,
+      redatedFrom: r.redatedFrom,
     })),
     nextCursor:
       rows.length > page.limit && last ? String(last.entryNumber) : null,

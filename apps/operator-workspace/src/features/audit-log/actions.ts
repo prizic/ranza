@@ -154,6 +154,17 @@ export const KNOWN_ACTIONS = [
   "task.commented",
   "shift_handover.created",
   "shift_handover.acknowledged",
+  "ledger.entry_reversed",
+  "ledger.manual_entry_posted",
+  "ledger.period_created",
+  "ledger.period_closed",
+  "ledger.period_reopened",
+  "ar.invoice_recorded",
+  "ar.payment_recorded",
+  "ar.invoice_voided",
+  "ap.bill_recorded",
+  "ap.payment_recorded",
+  "ap.bill_voided",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -214,6 +225,9 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   branding: "settings",
   webhook_endpoint: "settings",
   failed_operation: "settings",
+  ledger: "money",
+  ar: "money",
+  ap: "money",
 };
 
 /** Which heading an action is listed under; the system's own when it has no other. */
@@ -254,6 +268,10 @@ export const KNOWN_SUBJECTS = [
   "folio_transfer",
   "cashier_shift",
   "onboarding_step",
+  "journal_entry",
+  "accounting_period",
+  "ar_invoice",
+  "ap_bill",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

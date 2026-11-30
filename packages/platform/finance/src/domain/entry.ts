@@ -45,6 +45,12 @@ export interface JournalEntry {
   sourceType: string;
   sourceId: string;
   createdBy: string | null;
+  /** The entry this one mirrors, when it is a reversal. */
+  reversesEntryId: string | null;
+  /** The entry that mirrors this one, once it has been reversed. */
+  reversedByEntryId: string | null;
+  /** The day a system posting asked for, when a closed period moved it. */
+  redatedFrom: string | null;
   lines: readonly JournalLine[];
 }
 
@@ -72,6 +78,32 @@ export interface JournalEntrySummary {
   sourceId: string;
   /** What was moved: the debits, which equal the credits. */
   totalMinor: number;
+  reversesEntryId: string | null;
+  reversedByEntryId: string | null;
+  redatedFrom: string | null;
+}
+
+/** The kinds of entry that have no document to disagree with, so the ledger may reverse them. */
+export const REVERSIBLE_SOURCES: readonly string[] = [
+  "manual_adjustment",
+  "payroll_run",
+];
+
+/**
+ * Whether the ledger may reverse an entry: one of the kinds above, not itself a
+ * reversal, and not yet reversed. The database enforces the same three rules;
+ * this is so a screen offers the action only where it will be accepted.
+ */
+export function isReversible(entry: {
+  sourceType: string;
+  reversesEntryId: string | null;
+  reversedByEntryId: string | null;
+}): boolean {
+  return (
+    REVERSIBLE_SOURCES.includes(entry.sourceType) &&
+    entry.reversesEntryId === null &&
+    entry.reversedByEntryId === null
+  );
 }
 
 /** A day, `YYYY-MM-DD`, in the ledger's own calendar (an entry's `entryDate`). */
