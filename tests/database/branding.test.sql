@@ -985,9 +985,9 @@ select set_eq(
   $$select column_name::text from information_schema.column_privileges
      where grantee = 'ranza_app' and privilege_type = 'SELECT'
        and table_schema = 'public' and table_name = 'organization_brand_logos'$$,
-  array['organization_id', 'content', 'content_type', 'content_hash',
-        'size_bytes', 'width', 'height'],
-  'BR-S1-39: and of a logo its bytes and what is known of them, not who wrote it or when');
+  array['organization_id', 'content', 'file_object_id', 'content_type',
+        'content_hash', 'size_bytes', 'width', 'height'],
+  'BR-S1-39: and of a logo its bytes or the file that holds them, and what is known of them, not who wrote it or when');
 
 -- ---------------------------------------------------------------------------
 -- The Staff read policies, each gate on its own (BR-S1-41)
