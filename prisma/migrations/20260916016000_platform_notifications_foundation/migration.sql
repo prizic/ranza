@@ -306,20 +306,20 @@ grant usage on schema notifications to ranza_worker;
 -- Which messages are due, across every Organization, as ids and nothing else.
 -- The one cross-Organization read, and the same chicken-and-egg ADR 0018
 -- documents: a worker has to find out which Organization has work before it can
--- scope itself to one. Narrowed to what that needs — two uuids, a bounded
--- batch, and only the channels the caller has a way to send, so a channel whose
+-- scope itself to one. Narrowed to what that needs — two uuids and a channel, a
+-- bounded batch, and only the channels the caller has a way to send, so a channel whose
 -- provider is down is not claimed and spent against.
 create function notifications.due_messages(
   batch_size integer,
   wanted_channels text[]
 )
-returns table (message_id uuid, organization_id uuid)
+returns table (message_id uuid, organization_id uuid, channel text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select message.id, message.organization_id
+  select message.id, message.organization_id, message.channel
     from notifications.messages as message
    where message.status in ('queued', 'failed', 'sending')
      and message.channel = any (wanted_channels)

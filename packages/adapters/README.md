@@ -3,12 +3,14 @@
 Thin mappings that connect Ranza concepts to generic platform module contracts.
 This is where hospitality vocabulary is translated away.
 
-No adapter is built. `ranza-finance/` was, and was removed with RANZ-41: a
+`ranza-finance/` was built, and was removed with RANZ-41: a
 Folio line reaches the ledger through `app.post_folio_line_to_ledger()`, a
 database function that derives the entry from the Folio line itself (ADR 0042,
 proposed amendment). A mapping whose input an unprivileged process could forge
 belongs beside the data it reads, not in TypeScript handed a snapshot.
-Planned: `ranza-inventory/`, `ranza-notifications/`.
+`ranza-notifications/` is built: it renders Ranza's facts as messages in three
+languages and queues them on the platform notification queue. Planned:
+`ranza-inventory/`.
 
 ## Why this tier exists
 

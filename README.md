@@ -36,6 +36,7 @@ packages/
   platform/               host-agnostic reusable modules (generic subdomains)
     audit/                what was done, by whom, and why
     outbox/               a fact that happened, for somebody else to react to
+    notifications/        a message that is owed, and the record of sending it
   ranza/                  Ranza domain modules (core domain)
     core/                 Organization, Property, membership, Entitlement reads
     accommodation/        Accommodation Units inside a Property
@@ -52,6 +53,7 @@ packages/
     branding/             an Organization's colour and logo, drawn by the Portal
     imports/              rooms from a spreadsheet, previewed, then made by their uploader
   adapters/               Ranza-to-platform mappings
+    ranza-notifications/  Ranza's facts as messages in three languages, queued
   config, db, i18n, ui, observability
                           cross-cutting infrastructure
                           (ui is Tailwind + shadcn; there is no other CSS)

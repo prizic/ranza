@@ -2,13 +2,13 @@
 
 Everything the product does that is not inside a request.
 
-Today that is four things: draining `outbox.events`, closing each Property's
+Today that is five things: draining `outbox.events`, closing each Property's
 business day once its cutoff has passed and nothing is left open (ADR 0034),
 producing the data exports Staff Members asked for (ADR 0043), and sending the
-webhook deliveries Organizations subscribed to (ADR 0045). It also forgets the
-rows of a guided import seven days after anybody last touched it (ADR 0065).
-Retention and notification delivery will land here too, and the rules below are
-what stop that turning into a second backend.
+webhook deliveries Organizations subscribed to (ADR 0045), and sending the email
+and sms that were queued (ADR 0069). It also forgets the rows of a guided import
+seven days after anybody last touched it (ADR 0065). Retention will land here
+too, and the rules below are what stop that turning into a second backend.
 
 ## Running it
 
@@ -26,6 +26,16 @@ actually connected as turns out to be a superuser, to carry `BYPASSRLS`, or to
 own — or be a member of the role that owns — a table in `public`. A connection
 string cannot express any of that, so it is asked of `pg_roles` at boot rather
 than trusted.
+
+Sending mail and sms needs a provider, and **none is required to start**.
+`RESEND_API_KEY` and `EMAIL_FROM` configure email; `SMS_PROVIDER` (`netgsm` or
+`twilio`) with `NETGSM_USERCODE`, `NETGSM_PASSWORD`, `NETGSM_MSGHEADER` or
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` configures sms. With
+nothing set, a worker outside production logs each message as not sent and
+carries on, and one with `NODE_ENV=production` _holds_ the messages in the queue
+and says so at startup, because marking one sent that was not would be a lie in
+the one table somebody reads to find out. `NOTIFICATIONS_LOG_BODIES=true` writes
+message bodies to the log for a developer; production refuses to start with it.
 
 That check is not paranoia about configuration. A privileged connection does not
 fail; it works, with every policy silently not applying, which is a failure this
@@ -90,6 +100,15 @@ src/
     import-sweeper.service.ts   when to forget old imports' rows (an hour). Not
                                 which: that is @ranza/imports and two functions
     tokens.ts                   injection token
+  notifications/
+    notifications.module.ts           wiring
+    notification-delivery.service.ts  when to send what is due (three seconds).
+                                      Not how: that is
+                                      @ranza/platform-notifications. Logs every
+                                      message that was sent, will be retried or
+                                      was given up on, by id and code, and never
+                                      an address, a subject or a link
+    tokens.ts                         injection token
   outbox/
     outbox.module.ts      wiring — every provider returns something already built
     outbox.dispatcher.ts  when to run. Not how: that is @ranza/platform-outbox

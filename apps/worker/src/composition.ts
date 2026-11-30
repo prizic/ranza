@@ -4,6 +4,13 @@ import {
   createPrismaClient,
   type PrismaClient,
 } from "@ranza/db";
+import { Logger } from "@nestjs/common";
+import {
+  createNotificationDispatcher,
+  resolveEmailTransport,
+  resolveSmsTransport,
+  type NotificationDispatcher,
+} from "@ranza/platform-notifications";
 import {
   createOutboxDispatcher,
   type OutboxDispatcher,
@@ -83,10 +90,61 @@ export function workerTelemetry(): WorkerTelemetry {
   return telemetry;
 }
 
+/**
+ * Email and sms, from what the deployment was given (ADR 0069).
+ *
+ * Every setting is optional, and that is the point: a worker must start before
+ * anybody has a provider account. What it does with none is decided by
+ * `resolveEmailTransport` and `resolveSmsTransport`, and said once, here, in
+ * words an operator will read: a laptop logs messages as not sent; production
+ * holds them in the queue until a key arrives, and never marks one sent that
+ * was not.
+ */
+function notificationTransports() {
+  const logger = new Logger("Notifications");
+  const production = process.env.NODE_ENV === "production";
+  const log = (entry: Readonly<Record<string, unknown>>) =>
+    logger.log(JSON.stringify(entry));
+  const includeBody = process.env.NOTIFICATIONS_LOG_BODIES === "true";
+
+  const email = resolveEmailTransport({
+    production,
+    log,
+    includeBody,
+    apiKey: process.env.RESEND_API_KEY,
+    fromAddress: process.env.EMAIL_FROM,
+  });
+  const sms = resolveSmsTransport({
+    production,
+    log,
+    includeBody,
+    provider: process.env.SMS_PROVIDER,
+    netgsm: {
+      usercode: process.env.NETGSM_USERCODE,
+      password: process.env.NETGSM_PASSWORD,
+      msgheader: process.env.NETGSM_MSGHEADER,
+    },
+    twilio: {
+      accountSid: process.env.TWILIO_ACCOUNT_SID,
+      authToken: process.env.TWILIO_AUTH_TOKEN,
+      from: process.env.TWILIO_FROM,
+    },
+  });
+
+  for (const resolved of [email, sms]) {
+    if (resolved.notice) {
+      if (production) logger.error(resolved.notice);
+      else logger.warn(resolved.notice);
+    }
+  }
+  return { email: email.transport, sms: sms.transport };
+}
+
 export interface Composition {
   telemetry: WorkerTelemetry;
   db: PrismaClient;
   outbox: OutboxDispatcher;
+  notifications: NotificationDispatcher;
   closer: DayCloser;
   instalments: InstalmentPoster;
   dataExport: ExportRunner;
@@ -117,6 +175,7 @@ export async function createComposition(): Promise<Composition> {
   }
 
   const allowLoopbackHttp = allowsLoopbackWebhooks();
+  const transports = notificationTransports();
 
   const db = createPrismaClient(url);
   try {
@@ -130,6 +189,11 @@ export async function createComposition(): Promise<Composition> {
     telemetry: workerTelemetry(),
     db,
     outbox: createOutboxDispatcher({ db }),
+    notifications: createNotificationDispatcher({
+      db,
+      ...(transports.email ? { emailTransport: transports.email } : {}),
+      ...(transports.sms ? { smsTransport: transports.sms } : {}),
+    }),
     closer: createDayCloser({ db }),
     instalments: createInstalmentPoster({ db }),
     dataExport: createExportRunner({ db }),

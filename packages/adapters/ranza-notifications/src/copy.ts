@@ -1,0 +1,187 @@
+import type { NotificationLocale } from "@ranza/platform-notifications";
+
+/**
+ * Every word a message says, in the three languages the product speaks, written
+ * out and not computed: a sentence assembled from fragments is a sentence that
+ * is wrong in the one language its author does not read.
+ *
+ * `{name}` placeholders are filled by `fill`. Nothing here is HTML; the renderer
+ * escapes what it is given, so a name with an angle bracket in it is text.
+ */
+export interface Copy {
+  greeting: string;
+  greetingNamed: string;
+  staffInvitation: {
+    subject: string;
+    body: string;
+    action: string;
+    expiry: string;
+  };
+  portalInvitation: {
+    subject: string;
+    body: string;
+    action: string;
+    expiry: string;
+  };
+  passwordReset: {
+    subject: string;
+    body: string;
+    action: string;
+    expiry: string;
+  };
+  bookingConfirmation: {
+    subject: string;
+    body: string;
+    reference: string;
+    arrival: string;
+    departure: string;
+    unit: string;
+  };
+  overdueInstalment: {
+    subjectResident: string;
+    subjectGuardian: string;
+    bodyResident: string;
+    bodyGuardian: string;
+    contact: string;
+  };
+  ignoreIfUnexpected: string;
+}
+
+export const COPY: Record<NotificationLocale, Copy> = {
+  en: {
+    greeting: "Hello,",
+    greetingNamed: "Hello {name},",
+    staffInvitation: {
+      subject: "You are invited to {organization} on Ranza",
+      body: "You have been added to {organization} as {role}. Choose a password to start working.",
+      action: "Accept the invitation",
+      expiry: "This link works until {date}.",
+    },
+    portalInvitation: {
+      subject: "Your {organization} guest portal is ready",
+      body: "{organization} has invited you to your guest portal, where you can see your room, your dates and what is due.",
+      action: "Open your portal",
+      expiry: "This link works until {date}.",
+    },
+    passwordReset: {
+      subject: "Reset your Ranza password",
+      body: "We received a request to reset the password of your account. Use the link below to choose a new one.",
+      action: "Choose a new password",
+      expiry:
+        "This link works once, for {minutes} minutes. If you did not ask for this, ignore this email: your password has not changed.",
+    },
+    bookingConfirmation: {
+      subject: "Booking {reference} is confirmed — {organization}",
+      body: "{organization} has confirmed your booking.",
+      reference: "Reference",
+      arrival: "Arrival",
+      departure: "Departure",
+      unit: "Room",
+    },
+    overdueInstalment: {
+      subjectResident: "A payment is overdue — {organization}",
+      subjectGuardian: "A payment for {resident} is overdue — {organization}",
+      bodyResident:
+        "Your instalment of {amount}, due on {dueDate}, has not been received. Please settle it at the front desk or contact us.",
+      bodyGuardian:
+        "The instalment of {amount} for {resident}, due on {dueDate}, has not been received. Please settle it at the front desk or contact us.",
+      contact: "{organization}",
+    },
+    ignoreIfUnexpected:
+      "If you were not expecting this, you can ignore this email.",
+  },
+  tr: {
+    greeting: "Merhaba,",
+    greetingNamed: "Merhaba {name},",
+    staffInvitation: {
+      subject: "{organization} için Ranza'ya davet edildiniz",
+      body: "{organization} bünyesine {role} olarak eklendiniz. Çalışmaya başlamak için bir parola belirleyin.",
+      action: "Daveti kabul et",
+      expiry: "Bu bağlantı {date} tarihine kadar geçerlidir.",
+    },
+    portalInvitation: {
+      subject: "{organization} misafir portalınız hazır",
+      body: "{organization} sizi misafir portalına davet etti. Burada odanızı, tarihlerinizi ve ödemeniz gereken tutarları görebilirsiniz.",
+      action: "Portalı aç",
+      expiry: "Bu bağlantı {date} tarihine kadar geçerlidir.",
+    },
+    passwordReset: {
+      subject: "Ranza parolanızı sıfırlayın",
+      body: "Hesabınızın parolasını sıfırlama isteği aldık. Yeni bir parola belirlemek için aşağıdaki bağlantıyı kullanın.",
+      action: "Yeni parola belirle",
+      expiry:
+        "Bu bağlantı yalnızca bir kez ve {minutes} dakika boyunca geçerlidir. Bu isteği siz yapmadıysanız bu e-postayı dikkate almayın: parolanız değişmedi.",
+    },
+    bookingConfirmation: {
+      subject: "{reference} numaralı rezervasyon onaylandı — {organization}",
+      body: "{organization} rezervasyonunuzu onayladı.",
+      reference: "Referans",
+      arrival: "Giriş",
+      departure: "Çıkış",
+      unit: "Oda",
+    },
+    overdueInstalment: {
+      subjectResident: "Ödemeniz gecikti — {organization}",
+      subjectGuardian:
+        "{resident} adına yapılacak ödeme gecikti — {organization}",
+      bodyResident:
+        "{dueDate} tarihinde ödenmesi gereken {amount} tutarındaki taksitiniz henüz alınmadı. Lütfen resepsiyonda ödemenizi yapın veya bizimle iletişime geçin.",
+      bodyGuardian:
+        "{resident} adına {dueDate} tarihinde ödenmesi gereken {amount} tutarındaki taksit henüz alınmadı. Lütfen resepsiyonda ödemeyi yapın veya bizimle iletişime geçin.",
+      contact: "{organization}",
+    },
+    ignoreIfUnexpected:
+      "Bu e-postayı beklemiyorsanız dikkate almayabilirsiniz.",
+  },
+  ar: {
+    greeting: "مرحباً،",
+    greetingNamed: "مرحباً {name}،",
+    staffInvitation: {
+      subject: "تمت دعوتك إلى {organization} على Ranza",
+      body: "تمت إضافتك إلى {organization} بصفة {role}. اختر كلمة مرور لتبدأ العمل.",
+      action: "قبول الدعوة",
+      expiry: "هذا الرابط صالح حتى {date}.",
+    },
+    portalInvitation: {
+      subject: "بوابة الضيف الخاصة بك في {organization} جاهزة",
+      body: "دعتك {organization} إلى بوابة الضيف، حيث يمكنك الاطلاع على غرفتك وتواريخ إقامتك والمبالغ المستحقة عليك.",
+      action: "فتح البوابة",
+      expiry: "هذا الرابط صالح حتى {date}.",
+    },
+    passwordReset: {
+      subject: "إعادة تعيين كلمة مرور Ranza",
+      body: "تلقينا طلباً لإعادة تعيين كلمة مرور حسابك. استخدم الرابط أدناه لاختيار كلمة مرور جديدة.",
+      action: "اختيار كلمة مرور جديدة",
+      expiry:
+        "هذا الرابط صالح لمرة واحدة ولمدة {minutes} دقيقة. إذا لم تطلب ذلك فتجاهل هذه الرسالة، فكلمة مرورك لم تتغير.",
+    },
+    bookingConfirmation: {
+      subject: "تم تأكيد الحجز رقم {reference} — {organization}",
+      body: "أكدت {organization} حجزك.",
+      reference: "المرجع",
+      arrival: "الوصول",
+      departure: "المغادرة",
+      unit: "الغرفة",
+    },
+    overdueInstalment: {
+      subjectResident: "دفعتك متأخرة — {organization}",
+      subjectGuardian: "دفعة {resident} متأخرة — {organization}",
+      bodyResident:
+        "لم نستلم بعد القسط البالغ {amount} الذي استحق في {dueDate}. يرجى تسويته لدى مكتب الاستقبال أو التواصل معنا.",
+      bodyGuardian:
+        "لم نستلم بعد القسط البالغ {amount} الخاص بـ {resident}، والذي استحق في {dueDate}. يرجى تسويته لدى مكتب الاستقبال أو التواصل معنا.",
+      contact: "{organization}",
+    },
+    ignoreIfUnexpected: "إذا لم تكن تتوقع هذه الرسالة فيمكنك تجاهلها.",
+  },
+};
+
+/** Replaces `{name}` with a value, and leaves a placeholder with no value as it is. */
+export function fill(
+  template: string,
+  values: Readonly<Record<string, string | number>>,
+): string {
+  return template.replace(/\{(\w+)\}/g, (placeholder, key: string) =>
+    key in values ? String(values[key]) : placeholder,
+  );
+}

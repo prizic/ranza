@@ -1,0 +1,332 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  queueBookingConfirmationEmail,
+  queueOverdueInstalmentAlert,
+  queuePortalInvitationEmail,
+  queueStaffInvitationEmail,
+  renderMessage,
+  TEMPLATE_KEYS,
+  type TemplateData,
+  type TemplateKey,
+} from "../../packages/adapters/ranza-notifications/src";
+
+const LOCALES = ["tr", "en", "ar"] as const;
+const URL_WITH_TOKEN =
+  "https://workspace.example.test/en/accept-invitation?token=SECRET-TOKEN";
+
+const DATA: TemplateData = {
+  staff_invitation: {
+    recipientName: "Amal",
+    organizationName: "Deniz Otelleri",
+    roleName: "Front desk",
+    acceptUrl: URL_WITH_TOKEN,
+    expiresAt: "2026-12-14T09:30:00Z",
+  },
+  portal_invitation: {
+    recipientName: "Amal",
+    organizationName: "Deniz Otelleri",
+    portalUrl: "https://portal.example.test/invite/SECRET",
+    expiresAt: "2026-12-14T09:30:00Z",
+  },
+  password_reset: {
+    recipientName: "Amal",
+    resetUrl: "https://workspace.example.test/ar/reset-password?token=abc",
+    expiresInMinutes: 60,
+  },
+  booking_confirmation: {
+    recipientName: "Amal",
+    organizationName: "Deniz Otelleri",
+    reference: "RZ-2041",
+    arrivalDate: "2026-12-01",
+    departureDate: "2026-12-05",
+    unitName: "Room 204",
+  },
+  overdue_instalment_alert: {
+    audience: "resident",
+    recipientName: "Amal",
+    residentName: "Amal",
+    organizationName: "Deniz Otelleri",
+    amountMinor: 150_000,
+    currency: "TRY",
+    dueDate: "2026-11-15",
+  },
+};
+
+describe("every template in every language", () => {
+  const cases = TEMPLATE_KEYS.flatMap((key) =>
+    LOCALES.map((locale) => [key, locale] as const),
+  );
+
+  it.each(cases)(
+    "%s in %s says something, in a document that knows its direction",
+    (key, locale) => {
+      const message = renderMessage(key, locale, DATA[key] as never);
+
+      expect(message.subject.length).toBeGreaterThan(5);
+      expect(message.subject).not.toMatch(/[\r\n]/);
+      expect(message.subject).not.toMatch(/\{\w+\}/);
+      expect(message.bodyText).not.toMatch(/\{\w+\}/);
+      expect(message.bodyHtml).toContain(
+        `<html lang="${locale}" dir="${locale === "ar" ? "rtl" : "ltr"}">`,
+      );
+      expect(message.bodyHtml).toContain(
+        `<body dir="${locale === "ar" ? "rtl" : "ltr"}"`,
+      );
+      expect(message.bodyHtml).toContain(
+        `text-align:${locale === "ar" ? "right" : "left"}`,
+      );
+    },
+  );
+
+  it.each(LOCALES)(
+    "the three languages do not say the same thing: %s differs from English",
+    (locale) => {
+      if (locale === "en") return;
+      for (const key of TEMPLATE_KEYS) {
+        expect(
+          renderMessage(key, locale, DATA[key] as never).bodyText,
+        ).not.toBe(renderMessage(key, "en", DATA[key] as never).bodyText);
+      }
+    },
+  );
+
+  it("carries the action link in the text and in the html, for the templates that have one", () => {
+    for (const key of [
+      "staff_invitation",
+      "portal_invitation",
+      "password_reset",
+    ] as TemplateKey[]) {
+      const data = DATA[key] as Record<string, string>;
+      const url = data.acceptUrl ?? data.portalUrl ?? data.resetUrl;
+      for (const locale of LOCALES) {
+        const message = renderMessage(key, locale, DATA[key] as never);
+        expect(message.bodyText).toContain(url);
+        expect(message.bodyHtml).toContain(
+          `href="${new URL(url as string).href}"`,
+        );
+      }
+    }
+  });
+
+  it("names the expiry of a password reset in minutes, in each language", () => {
+    for (const locale of LOCALES) {
+      expect(
+        renderMessage("password_reset", locale, DATA.password_reset).bodyText,
+      ).toContain("60");
+    }
+  });
+});
+
+describe("what a person's words can do to a message", () => {
+  const hostile = '<script>alert(1)</script> & "quotes"';
+
+  it("escapes a name in the html and leaves the text as it was typed", () => {
+    const message = renderMessage("staff_invitation", "en", {
+      ...DATA.staff_invitation,
+      recipientName: hostile,
+      organizationName: hostile,
+    });
+    expect(message.bodyHtml).not.toContain("<script>");
+    expect(message.bodyHtml).toContain(
+      "&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quotes&quot;",
+    );
+    expect(message.bodyText).toContain(hostile);
+  });
+
+  it("keeps a line break out of the subject, where it would end the header", () => {
+    const message = renderMessage("staff_invitation", "en", {
+      ...DATA.staff_invitation,
+      organizationName: "Deniz\r\nBcc: attacker@example.test",
+    });
+    expect(message.subject).not.toMatch(/[\r\n]/);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "not a url",
+    "//evil.test",
+  ])("refuses %s as a link", (bad) => {
+    expect(() =>
+      renderMessage("password_reset", "en", {
+        ...DATA.password_reset,
+        resetUrl: bad,
+      }),
+    ).toThrow(RangeError);
+  });
+
+  it("escapes a link's own quotes so it cannot leave the attribute", () => {
+    const message = renderMessage("password_reset", "en", {
+      ...DATA.password_reset,
+      resetUrl: 'https://workspace.example.test/reset?token=a"onmouseover="x',
+    });
+    expect(message.bodyHtml).not.toContain('"onmouseover="x"');
+  });
+});
+
+describe("how dates and money are written", () => {
+  it("writes a date in each language, and Arabic with Western digits on the Gregorian calendar", () => {
+    const text = (locale: "tr" | "en" | "ar") =>
+      renderMessage("booking_confirmation", locale, DATA.booking_confirmation)
+        .bodyText;
+    expect(text("en")).toContain("1 December 2026");
+    expect(text("tr")).toContain("1 Aralık 2026");
+    expect(text("ar")).toMatch(/1 ديسمبر 2026/);
+    expect(text("ar")).not.toMatch(/[٠-٩]/);
+  });
+
+  it("writes an amount in its currency, from minor units", () => {
+    expect(
+      renderMessage(
+        "overdue_instalment_alert",
+        "tr",
+        DATA.overdue_instalment_alert,
+      ).bodyText,
+    ).toMatch(/₺\s?1\.500,00/);
+    expect(
+      renderMessage(
+        "overdue_instalment_alert",
+        "en",
+        DATA.overdue_instalment_alert,
+      ).bodyText,
+    ).toContain("TRY");
+  });
+
+  it("does not divide a currency with no decimals by a hundred", () => {
+    const message = renderMessage("overdue_instalment_alert", "en", {
+      ...DATA.overdue_instalment_alert,
+      currency: "JPY",
+      amountMinor: 1500,
+    });
+    expect(message.bodyText).toMatch(/1,500/);
+  });
+});
+
+describe("overdue instalments", () => {
+  it("writes to a guardian about the Resident, and to the Resident about themselves", () => {
+    const resident = renderMessage(
+      "overdue_instalment_alert",
+      "tr",
+      DATA.overdue_instalment_alert,
+    );
+    const guardian = renderMessage("overdue_instalment_alert", "tr", {
+      ...DATA.overdue_instalment_alert,
+      audience: "guardian",
+      recipientName: "Veli Bey",
+      residentName: "Ece",
+    });
+    expect(resident.bodyText).toContain("taksitiniz");
+    expect(guardian.bodyText).toContain("Ece adına");
+    expect(guardian.subject).toContain("Ece");
+  });
+
+  it("is an sms with no subject and no markup when the channel is sms", () => {
+    const sms = renderMessage(
+      "overdue_instalment_alert",
+      "tr",
+      DATA.overdue_instalment_alert,
+      "sms",
+    );
+    expect(sms.subject).toBe("");
+    expect(sms.bodyHtml).toBeNull();
+    expect(sms.bodyText).toContain("Deniz Otelleri");
+  });
+});
+
+describe("greeting", () => {
+  it("is used without a name when there is none", () => {
+    const message = renderMessage("password_reset", "en", {
+      ...DATA.password_reset,
+      recipientName: undefined,
+    });
+    expect(message.bodyText.startsWith("Hello,")).toBe(true);
+  });
+});
+
+describe("queueing", () => {
+  function tx() {
+    return { $executeRawUnsafe: vi.fn(async () => 1) };
+  }
+  const ORG = "a2000000-0000-4000-8000-000000000001";
+
+  function keyOf(client: ReturnType<typeof tx>): string {
+    const call = client.$executeRawUnsafe.mock.calls[0] as unknown as unknown[];
+    return String(call[9]);
+  }
+
+  it("keys a staff invitation by a digest of its link, never the link", async () => {
+    const client = tx();
+    await queueStaffInvitationEmail(client, {
+      ...DATA.staff_invitation,
+      organizationId: ORG,
+      locale: "tr",
+      recipientEmail: "amal@example.test",
+    });
+    const key = keyOf(client);
+    expect(key).toMatch(/^staff_invitation:[0-9a-f]{24}$/);
+    expect(key).not.toContain("SECRET-TOKEN");
+    expect(JSON.stringify(client.$executeRawUnsafe.mock.calls[0])).toContain(
+      "staff_invitation",
+    );
+  });
+
+  it("is one key for one link and another for a renewed one", async () => {
+    const [a, b, c] = [tx(), tx(), tx()];
+    const input = {
+      ...DATA.staff_invitation,
+      organizationId: ORG,
+      locale: "en" as const,
+      recipientEmail: "a@example.test",
+    };
+    await queueStaffInvitationEmail(a, input);
+    await queueStaffInvitationEmail(b, input);
+    await queueStaffInvitationEmail(c, {
+      ...input,
+      acceptUrl: `${URL_WITH_TOKEN}2`,
+    });
+    expect(keyOf(a)).toBe(keyOf(b));
+    expect(keyOf(a)).not.toBe(keyOf(c));
+  });
+
+  it("queues the portal invitation and the booking confirmation under their own names", async () => {
+    const portal = tx();
+    await queuePortalInvitationEmail(portal, {
+      ...DATA.portal_invitation,
+      organizationId: ORG,
+      locale: "ar",
+      recipientEmail: "g@example.test",
+    });
+    expect(keyOf(portal)).toMatch(/^portal_invitation:/);
+
+    const booking = tx();
+    await queueBookingConfirmationEmail(booking, {
+      ...DATA.booking_confirmation,
+      organizationId: ORG,
+      locale: "en",
+      recipientEmail: "g@example.test",
+      reservationId: "res-1",
+    });
+    expect(keyOf(booking)).toBe("booking_confirmation:res-1");
+  });
+
+  it("sends an overdue alert once per instalment, audience, channel and day", async () => {
+    const client = tx();
+    await queueOverdueInstalmentAlert(client, {
+      ...DATA.overdue_instalment_alert,
+      audience: "guardian",
+      organizationId: ORG,
+      locale: "tr",
+      channel: "sms",
+      recipientAddress: "+905550000000",
+      instalmentId: "inst-1",
+      alertDate: "2026-11-30",
+    });
+    expect(keyOf(client)).toBe(
+      "overdue_instalment_alert:inst-1:guardian:sms:2026-11-30",
+    );
+    const values = client.$executeRawUnsafe.mock
+      .calls[0] as unknown as unknown[];
+    expect(values[2]).toBe("sms");
+    expect(values[8]).toBeNull();
+  });
+});

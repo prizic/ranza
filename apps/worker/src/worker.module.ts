@@ -4,6 +4,7 @@ import { BusinessDayModule } from "./business-day/business-day.module";
 import { DataExportModule } from "./export/data-export.module";
 import { HeartbeatModule } from "./heartbeat/heartbeat.module";
 import { ImportsModule } from "./imports/imports.module";
+import { NotificationsModule } from "./notifications/notifications.module";
 import { OutboxModule } from "./outbox/outbox.module";
 import { PaymentPlansModule } from "./payment-plans/payment-plans.module";
 import { WebhookDeliveryModule } from "./webhooks/webhook-delivery.module";
@@ -19,6 +20,7 @@ import { WebhookDeliveryModule } from "./webhooks/webhook-delivery.module";
     WebhookDeliveryModule,
     ImportsModule,
     HeartbeatModule,
+    NotificationsModule,
   ],
 })
 export class WorkerModule {}
