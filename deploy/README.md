@@ -8,8 +8,8 @@ mechanism.
 
 |                      |                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`         | One build stage, then five targets: `migrate`, `workspace`, `portal`, `control-plane`, `worker`. Build context is the repository root          |
-| `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, both applications and the worker, with Traefik labels for the host's reverse proxy        |
+| `Dockerfile`         | One build stage, then six targets: `migrate`, `workspace`, `portal`, `storefront`, `control-plane`, `worker`. Build context is the repository root          |
+| `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, the applications and the worker, with Traefik labels for the host's reverse proxy        |
 | `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed |
 | `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                   |
 | `apply.sh`           | On the host: build, migrate, set the runtime role passwords, start, verify                                                                     |
@@ -24,9 +24,12 @@ deploy/push.sh
 
 That is the whole procedure. `push.sh` sends a `git archive` of `HEAD` — never
 the working tree, so what runs is a commit somebody can `git show` — and
-`apply.sh` refuses to report success until both applications answer `/api/ready`
-over HTTPS — which means both of their database roles answered a query — and the
-worker has survived its own boot checks.
+`apply.sh` refuses to report success until the workspace, the portal and the
+storefront answer `/api/ready` over HTTPS — which means their database roles
+answered a query — and the worker has survived its own boot checks. The
+storefront needs `STOREFRONT_HOST` in the host's `.env` (see `.env.example`);
+the compose file refuses to start without it. It is given `ranza_app` alone: no
+credential role and no auth secret.
 
 The Prizic Control Plane (ADR 0070) is a sixth service and is off until the
 host's `.env` sets `COMPOSE_PROFILES=control-plane`, `CONTROL_PLANE_HOST` and

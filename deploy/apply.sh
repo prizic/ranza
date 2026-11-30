@@ -72,7 +72,7 @@ compose up -d --wait --remove-orphans
 echo "== verifying"
 ready_body=$(mktemp)
 trap 'rm -f "$ready_body"' EXIT
-for host in "$WORKSPACE_HOST" "$PORTAL_HOST"; do
+for host in "$WORKSPACE_HOST" "$PORTAL_HOST" "$STOREFRONT_HOST"; do
   answered=
   for attempt in $(seq 1 12); do
     status=$(curl -sS --max-time 10 -o "$ready_body" -w '%{http_code}' \
@@ -158,7 +158,7 @@ echo "== removing superseded images"
 # `|| true`: on a re-run of the same revision there is nothing to remove, and
 # grep reports an empty selection as a failure.
 superseded=$(docker images --format '{{.Repository}}:{{.Tag}}' |
-  grep -E '^ranza-(migrate|workspace|portal|control-plane|worker):' |
+  grep -E '^ranza-(migrate|workspace|portal|storefront|control-plane|worker):' |
   grep -v ":$RANZA_REVISION\$" || true)
 [ -z "$superseded" ] || echo "$superseded" | xargs docker image rm >/dev/null
 docker image prune -f >/dev/null

@@ -47,11 +47,12 @@ CMD ["pnpm", "db:migrate"]
 
 # ---------------------------------------------------------------------------
 FROM deps AS build
-# Four builds, one at a time, and not `pnpm build`: turbo's `^build` would also
+# Five builds, one at a time, and not `pnpm build`: turbo's `^build` would also
 # run every package's tsc for output nothing here consumes, and two concurrent
 # `next build`s on an 8 GB host is how a build dies with no error but "Killed".
 RUN pnpm --filter @ranza/operator-workspace build
 RUN pnpm --filter @ranza/guest-portal build
+RUN pnpm --filter @ranza/storefront build
 RUN pnpm --filter @ranza/control-plane-app build
 RUN pnpm --filter @ranza/worker build
 # Prisma loads its query compiler through a dynamic import that file tracing
@@ -60,7 +61,7 @@ RUN pnpm --filter @ranza/worker build
 # unrelated.
 RUN test "$(find apps/*/.next/standalone \
       -path '*/@prisma/client/runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs' \
-      | wc -l)" -eq 3
+      | wc -l)" -eq 4
 # What the worker needs at runtime and esbuild left external: @prisma/client and
 # its one dependency, which pnpm places as a symlink beside it in the virtual
 # store. -L dereferences both into a plain directory. Then the bundle is loaded
@@ -104,9 +105,24 @@ USER node
 EXPOSE 3001
 CMD ["node", "apps/guest-portal/server.js"]
 
+# The public storefront (ADR 0082): no session and one database role, so it is
+# given no credential for the other. Its probe is the readiness endpoint, which
+# asks the database, because a storefront that cannot reach it can show nothing.
+FROM ${NODE_IMAGE} AS storefront
+ENV NODE_ENV=production PORT=3003 HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=build --chown=node:node /repo/apps/storefront/.next/standalone ./
+COPY --from=build --chown=node:node /repo/apps/storefront/.next/static ./apps/storefront/.next/static
+COPY --from=build --chown=node:node /repo/apps/storefront/public ./apps/storefront/public
+USER node
+EXPOSE 3003
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+  CMD node -e "fetch('http://127.0.0.1:3003/api/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "apps/storefront/server.js"]
+
 # The Prizic Control Plane (ADR 0070): its own image and its own port, because it
 # is its own application with its own database role and nothing in common with
-# the two above but the build.
+# the three above but the build.
 FROM ${NODE_IMAGE} AS control-plane
 ENV NODE_ENV=production PORT=3002 HOSTNAME=0.0.0.0
 WORKDIR /app

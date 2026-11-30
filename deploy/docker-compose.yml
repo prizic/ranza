@@ -108,6 +108,8 @@ services:
       # The Portal is another host. The desk's invitation link names it, and
       # nothing in a request to the workspace can say what it is (RANZ-87).
       PORTAL_URL: https://${PORTAL_HOST:?}
+      # The address a Property's public page is shared by (ADR 0082).
+      STOREFRONT_URL: https://${STOREFRONT_HOST:?}
     networks:
       - web
       - internal
@@ -183,6 +185,57 @@ services:
       - "traefik.http.routers.ranza-portal-http.entrypoints=web"
       - "traefik.http.routers.ranza-portal-http.middlewares=ranza-redirect-https"
       - "traefik.http.services.ranza-portal.loadbalancer.server.port=3001"
+
+  # The public storefront (ADR 0082): no session, one database role. It is given
+  # `ranza_app` and nothing else -- no credential role, no auth secret -- because
+  # a visitor has no account and a compromised storefront should reach exactly
+  # the definers that role is granted.
+  storefront:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: storefront
+    image: ranza-storefront:${RANZA_REVISION:-dev}
+    container_name: ranza-storefront
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://ranza_app:${RANZA_APP_PASSWORD:?}@db:5432/ranza
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NEXT_MANUAL_SIG_HANDLE: "true"
+      # Both or neither: an anti-bot challenge on the public forms.
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      STOREFRONT_CALLER_SALT: ${STOREFRONT_CALLER_SALT:-}
+    networks:
+      - web
+      - internal
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/api/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ranza-storefront.rule=Host(`${STOREFRONT_HOST:?}`)"
+      - "traefik.http.routers.ranza-storefront.entrypoints=websecure"
+      - "traefik.http.routers.ranza-storefront.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-storefront-http.rule=Host(`${STOREFRONT_HOST:?}`)"
+      - "traefik.http.routers.ranza-storefront-http.entrypoints=web"
+      - "traefik.http.routers.ranza-storefront-http.middlewares=ranza-redirect-https"
+      - "traefik.http.services.ranza-storefront.loadbalancer.server.port=3003"
 
   worker:
     build:
