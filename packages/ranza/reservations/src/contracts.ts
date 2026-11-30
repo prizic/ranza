@@ -290,6 +290,12 @@ export interface Departure {
    */
   mayCheckOut: boolean;
   /**
+   * Whether the viewer holds `finance.post_payment`, so the review can take
+   * what is owed instead of sending the desk to Finance (CO-S1-41).
+   * Presentation: the Finance command decides whether posting does anything.
+   */
+  mayPostPayment: boolean;
+  /**
    * Whether the viewer may change the planned departure: a Stay on a booking,
    * and `front_desk.amend` (AB-S2-05, AB-S1-27).
    */

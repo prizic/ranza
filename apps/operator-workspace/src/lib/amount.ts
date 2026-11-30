@@ -1,3 +1,5 @@
+import { formatNumber, type SupportedLocale } from "@ranza/i18n";
+
 /**
  * An amount as a person types it, and back. Integer arithmetic only: the
  * digits after the separator are padded or split, never multiplied as a float
@@ -222,4 +224,22 @@ export function toTypedAmount(minor: number, currency: string): string {
   const fraction = padded.slice(-digits).replace(/0+$/, "");
   const whole = padded.slice(0, -digits);
   return fraction === "" ? whole : `${whole}.${fraction}`;
+}
+
+/**
+ * The amount as the screen's language writes it, ready to be typed back in:
+ * 25000 TRY is `250,00` in Turkish and `250.00` in English, with no grouping,
+ * so what is prefilled parses back to the same minor units.
+ */
+export function typedBalance(
+  minor: number,
+  currency: string,
+  locale: SupportedLocale,
+): string {
+  const digits = minorDigits(currency) ?? 2;
+  return formatNumber(minor / 10 ** digits, locale, {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: digits,
+    useGrouping: false,
+  });
 }

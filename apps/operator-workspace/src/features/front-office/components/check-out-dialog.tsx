@@ -47,6 +47,7 @@ import {
 } from "../check-out-focus";
 import { unitLabel } from "../unit-label";
 import { refusalMessage } from "../refusal";
+import { CheckOutPayment } from "./check-out-payment";
 
 /**
  * Checking a Guest out, from a review of their bill (CO-S1-12).
@@ -116,6 +117,18 @@ export function CheckOutDialog({
   );
   const [acknowledged, setAcknowledged] = useState(false);
   const [reason, setReason] = useState("");
+  // Money taken from inside this review. It is added to what the list says only
+  // while the list still shows the Folio as it was when the payment was made:
+  // once the list has caught up, its own figures are the truth and adding to
+  // them would count the payment twice (CO-S1-41).
+  const [taken, setTaken] = useState<{
+    baseVersion: number | null;
+    minor: number;
+    /** Lines those payments are on the Folio, which its version counts. */
+    lines: number;
+  } | null>(null);
+  const live =
+    taken && taken.baseVersion === departure.folioVersion ? taken : null;
   useEffect(() => {
     if (outcome === "done") onDone?.();
   }, [outcome, onDone]);
@@ -123,7 +136,8 @@ export function CheckOutDialog({
   const name = departure.guestName || t("noGuestRecorded");
   // What the Folio will hold once check-out has charged its nights: the bill
   // the desk is deciding about.
-  const due = owedOnFolio(departure).netMinor;
+  const paidHere = live?.minor ?? 0;
+  const due = owedOnFolio(departure).netMinor - paidHere;
   const owes = due !== 0;
   const inCredit = due < 0;
   const room = unitLabel(departure.roomName, departure.unitName);
@@ -192,6 +206,7 @@ export function CheckOutDialog({
         if (!open) {
           setAcknowledged(false);
           setReason("");
+          setTaken(null);
         }
       }}
     >
@@ -246,6 +261,16 @@ export function CheckOutDialog({
               <DialogNotice icon={Info}>{t("checkOutUnpriced")}</DialogNotice>
             ) : null}
 
+            {paidHere > 0 ? (
+              <div role="status">
+                <DialogNotice icon={Info}>
+                  {t("checkOutPaymentTaken", {
+                    amount: formatMoney(paidHere, departure.currency, locale),
+                  })}
+                </DialogNotice>
+              </div>
+            ) : null}
+
             {owes ? (
               <DialogFigure
                 amount={formatMoney(Math.abs(due), departure.currency, locale)}
@@ -294,12 +319,38 @@ export function CheckOutDialog({
               </DialogSettled>
             )}
 
+            {due > 0 && departure.mayPostPayment && departure.folioId ? (
+              <CheckOutPayment
+                currency={departure.currency}
+                dueMinor={due}
+                folioId={departure.folioId}
+                locale={locale}
+                onTaken={(minor) =>
+                  setTaken((previous) => {
+                    const before =
+                      previous?.baseVersion === departure.folioVersion
+                        ? previous
+                        : null;
+                    return {
+                      baseVersion: departure.folioVersion,
+                      minor: minor + (before?.minor ?? 0),
+                      lines: 1 + (before?.lines ?? 0),
+                    };
+                  })
+                }
+              />
+            ) : null}
+
             <input name="stay" type="hidden" value={departure.stayId} />
             <input name="locale" type="hidden" value={locale} />
             <input
               name="folioVersion"
               type="hidden"
-              value={departure.folioVersion ?? ""}
+              value={
+                departure.folioVersion === null
+                  ? ""
+                  : departure.folioVersion + (live ? live.lines : 0)
+              }
             />
             <input
               name="pendingNights"

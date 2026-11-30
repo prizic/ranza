@@ -21,6 +21,7 @@ import type { RefusalOutcome } from "../features/front-office/refusal";
 import { isCountryCode } from "../lib/countries";
 import { isDocumentType } from "../lib/identity-document";
 import { getComposition } from "./composition";
+import { postPayment, type FinanceOutcome } from "./finance";
 import { undoOutcomeFor, type ReverseCheckInOutcome } from "./undo-outcome";
 import { currentViewer } from "./viewer";
 
@@ -407,6 +408,26 @@ export async function reverseCheckOut(
 
   revalidateFrontDesk(locale);
   return "done";
+}
+
+/**
+ * Taking a payment from inside the check-out review (CO-S1-41).
+ *
+ * Finance's own action, so every rule that governs a payment there governs this
+ * one: `finance.post_payment`, the Folio's gates, the closed Folio. What this
+ * adds is the front desk's lists being revalidated as well as Finance's, so the
+ * review's bill catches up with the payment without waiting for the next poll.
+ */
+export async function takeCheckOutPayment(
+  previous: FinanceOutcome,
+  form: FormData,
+): Promise<FinanceOutcome> {
+  const outcome = await postPayment(previous, form);
+  const locale = String(form.get("locale") ?? "");
+  if (outcome === "done" && isSupportedLocale(locale)) {
+    revalidateFrontDesk(locale);
+  }
+  return outcome;
 }
 
 /**

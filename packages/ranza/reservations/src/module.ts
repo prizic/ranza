@@ -1167,6 +1167,9 @@ export function createReservationsModule(deps: ReservationsDeps) {
           reservation.nightly_rate_minor::text        as "nightlyRateMinor",
           app.has_organization_permission(
             stay.organization_id, 'front_desk.check_out') as "mayCheckOut",
+          folio.id is not null
+            and app.has_organization_permission(
+                  stay.organization_id, 'finance.post_payment') as "mayPostPayment",
           stay.reservation_id is not null
             and app.has_organization_permission(
                   stay.organization_id, 'front_desk.amend') as "mayAmend"

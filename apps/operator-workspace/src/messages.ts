@@ -258,6 +258,13 @@ export interface Messages {
   cancelReasonExample: string;
   markNoShow: string;
   keepBooking: string;
+  checkOutTakePayment: string;
+  checkOutTakePaymentNow: string;
+  checkOutPaymentHint: string;
+  checkOutPaymentChooseMethod: string;
+  checkOutPaymentTooMuch: string;
+  checkOutPaymentTaken: string;
+  checkOutPaymentDescription: string;
   reinstateBooking: string;
   reinstateBookingTitle: string;
   reinstateBookingSummary: string;
@@ -3992,6 +3999,15 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "Örneğin: Misafir telefonla iptal etmek istedi",
     markNoShow: "Gelmedi olarak işaretle",
     keepBooking: "Rezervasyonu koru",
+    checkOutTakePayment: "Ödeme al",
+    checkOutTakePaymentNow: "Ödemeyi al",
+    checkOutPaymentHint:
+      "Hesabı burada kapatın, sonra çıkışı yapın. Ödeme Folio'ya işlenir.",
+    checkOutPaymentChooseMethod: "Nasıl ödendiğini seçin",
+    checkOutPaymentTooMuch:
+      "Bu tutar borçtan fazla. Depozito gibi fazla ödemeleri Folio'dan işleyin.",
+    checkOutPaymentTaken: "{amount} ödeme işlendi.",
+    checkOutPaymentDescription: "Çıkışta ödeme",
     reinstateBooking: "Rezervasyonu yeniden etkinleştir",
     reinstateBookingTitle: "Rezervasyonu yeniden etkinleştir",
     reinstateBookingSummary:
@@ -8244,6 +8260,15 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "For example: Guest asked to cancel by phone",
     markNoShow: "Mark as no-show",
     keepBooking: "Keep the booking",
+    checkOutTakePayment: "Take payment",
+    checkOutTakePaymentNow: "Take payment",
+    checkOutPaymentHint:
+      "Settle it here, then check out. The payment goes on the Folio.",
+    checkOutPaymentChooseMethod: "Choose how it was paid",
+    checkOutPaymentTooMuch:
+      "That is more than is owed. Record a deposit from the Folio instead.",
+    checkOutPaymentTaken: "Payment of {amount} recorded.",
+    checkOutPaymentDescription: "Payment at check-out",
     reinstateBooking: "Reinstate booking",
     reinstateBookingTitle: "Reinstate booking",
     reinstateBookingSummary:
@@ -12504,6 +12529,15 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "مثال: طلب النزيل الإلغاء هاتفيًا",
     markNoShow: "تسجيل عدم الحضور",
     keepBooking: "إبقاء الحجز",
+    checkOutTakePayment: "استلام دفعة",
+    checkOutTakePaymentNow: "استلام الدفعة",
+    checkOutPaymentHint:
+      "سدِّد الحساب هنا ثم سجّل المغادرة. تُسجَّل الدفعة على الفاتورة.",
+    checkOutPaymentChooseMethod: "اختر طريقة الدفع",
+    checkOutPaymentTooMuch:
+      "هذا المبلغ أكبر من المستحق. سجّل العربون من الفاتورة بدلًا من ذلك.",
+    checkOutPaymentTaken: "سُجِّلت دفعة بقيمة {amount}.",
+    checkOutPaymentDescription: "دفعة عند المغادرة",
     reinstateBooking: "إعادة تفعيل الحجز",
     reinstateBookingTitle: "إعادة تفعيل الحجز",
     reinstateBookingSummary:

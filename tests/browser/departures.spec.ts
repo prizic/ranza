@@ -278,3 +278,61 @@ test("a desk that may check out and not reverse is not offered the button (CO-DI
     left.getByRole("button", { name: /Undo check-out/ }),
   ).toHaveCount(0);
 });
+
+test("the balance is taken inside the check-out and the Guest leaves with nothing owed (CO-S1-41)", async ({
+  page,
+}) => {
+  const propertyId = testProperty();
+  const { guestName } = anArrival(propertyId);
+
+  await signIn(page);
+  await checkIn(page, propertyId, guestName);
+  charge(guestName, 4500);
+
+  const { row, dialog } = await openCheckOut(page, propertyId, guestName);
+  const take = dialog.getByRole("button", { name: "Take payment" });
+  await expect(take).toBeDisabled();
+  await expect(dialog.getByLabel("Amount (TRY)")).toHaveValue("45.00");
+
+  await dialog
+    .locator("label")
+    .filter({ hasText: /^Cash$/ })
+    .click();
+  await take.click();
+
+  // The bill is settled in the review: no reason is asked, the offer is gone.
+  await expect(
+    dialog.getByText("Payment of TRY 45.00 recorded."),
+  ).toBeVisible();
+  await expect(dialog.getByLabel("Why the balance stays open")).toHaveCount(0);
+  await expect(
+    dialog.getByRole("heading", { name: "Take payment" }),
+  ).toHaveCount(0);
+
+  await dialog.getByRole("checkbox").click();
+  await dialog.getByRole("button", { name: "Check out", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+
+  expect(
+    psql(
+      `select string_agg(line.line_type || ':' || line.amount_minor || ':'
+                         || coalesce(line.payment_method, ''), ',' order by line.posted_at, line.line_type)
+       from public.folio_lines as line
+       join public.folios as folio on folio.id = line.folio_id
+       join public.stays as stay on stay.id = folio.stay_id
+       join public.reservations as reservation on reservation.id = stay.reservation_id
+       join public.guests as guest on guest.id = reservation.guest_id
+       where guest.full_name = '${guestName}' and line.line_type in ('charge','payment')
+         and line.description in ('Minibar','Payment at check-out')`,
+    ),
+  ).toBe("charge:4500:,payment:-4500:cash");
+  expect(
+    psql(
+      `select stay.status from public.stays as stay
+       join public.reservations as reservation on reservation.id = stay.reservation_id
+       join public.guests as guest on guest.id = reservation.guest_id
+       where guest.full_name = '${guestName}'`,
+    ),
+  ).toBe("departed");
+});

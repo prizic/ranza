@@ -7,7 +7,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Undo2 } from "lucide-react";
 import type { FolioLine, PaymentMethod } from "@ranza/folios";
@@ -33,13 +32,10 @@ import {
   dialogFrameClassName,
   fieldClassName,
 } from "@ranza/ui";
-import {
-  formatMoney,
-  formatNumber,
-  isolate,
-  type SupportedLocale,
-} from "@ranza/i18n";
-import { minorDigits, parseAmount } from "../../../lib/amount";
+import { formatMoney, isolate, type SupportedLocale } from "@ranza/i18n";
+import { minorDigits, parseAmount, typedBalance } from "../../../lib/amount";
+import { PAYMENT_METHODS } from "../../../lib/payment-methods";
+import { Outcome } from "./finance-outcome";
 import {
   closeFolio,
   postCharge,
@@ -103,64 +99,6 @@ function useFinanceAction(
     pending,
     run: state.run,
   };
-}
-
-/**
- * Says why a posting did not go through and what to do next. A refusal the
- * viewer cannot correct is one reason the module does not tell apart, so the
- * next step is to look at the Folio as it is now.
- */
-function Outcome({
-  currency,
-  outcome,
-  refused,
-}: {
-  currency: string;
-  outcome: FinanceOutcome;
-  /** What was not recorded, in the screen's words. */
-  refused: string;
-}) {
-  const t = useTranslations("finance");
-  const router = useRouter();
-  if (outcome === "idle" || outcome === "done") return null;
-
-  return (
-    <div aria-live="polite" className="grid gap-2">
-      <FormError>
-        {outcome === "refused"
-          ? t("refusedNext", { what: refused })
-          : t(`outcome.${outcome}`, {
-              digits: minorDigits(currency) ?? 2,
-              currency,
-            })}
-      </FormError>
-      {outcome === "refused" ? (
-        <Button
-          className="w-fit"
-          onClick={() => router.refresh()}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          {t("reload")}
-        </Button>
-      ) : null}
-    </div>
-  );
-}
-
-/** The amount as the screen's language writes it, ready to be typed back in. */
-function typedBalance(
-  minor: number,
-  currency: string,
-  locale: SupportedLocale,
-): string {
-  const digits = minorDigits(currency) ?? 2;
-  return formatNumber(minor / 10 ** digits, locale, {
-    maximumFractionDigits: digits,
-    minimumFractionDigits: digits,
-    useGrouping: false,
-  });
 }
 
 const AMOUNT_FAULT_MESSAGE = {
@@ -327,13 +265,6 @@ export function ChargeForm({
   );
 }
 
-const METHODS: readonly PaymentMethod[] = [
-  "cash",
-  "card",
-  "bank_transfer",
-  "other",
-];
-
 /**
  * Recording a payment: a dialog that starts from the common case — the
  * Guest paying what they owe — and says, above the button, exactly what will
@@ -461,7 +392,7 @@ export function PaymentDialog({
                   setMethod(value as PaymentMethod);
                   edited();
                 }}
-                options={METHODS.map((value) => ({
+                options={PAYMENT_METHODS.map((value) => ({
                   label: t(`paymentMethods.${value}`),
                   value,
                 }))}
