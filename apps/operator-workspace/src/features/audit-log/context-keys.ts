@@ -37,8 +37,6 @@ export const CONTEXT_KEYS = [
   "unpaidLeaveDays",
   "runKind",
   "grossMinor",
-  "netMinor",
-  "code",
   "method",
   "payslipsAlreadyPaid",
   "fields",
