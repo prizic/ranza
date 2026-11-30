@@ -85,6 +85,21 @@ jobs:
       # runs nowhere is a suite that is true until somebody changes it.
       - run: pnpm db:test
 
+      # The integration suites: tenant isolation under a pooled connection, the
+      # auth flow, the outbox and its dead letters, the worker's start-up
+      # refusals, and `/api/ready` against a real database. They were only ever
+      # run by hand, which is how a fault that exists only in a real
+      # environment passes every check CI makes. All four runtime URLs are this
+      # runner's own database; the suites refuse any that is not local
+      # (tests/integration/local-database.ts), so a wrong value fails before a
+      # test runs rather than writing somewhere it should not.
+      - run: pnpm test:integration
+        env:
+          DATABASE_URL: postgresql://ranza_app:ranza_app@localhost:54322/ranza
+          AUTH_DATABASE_URL: postgresql://ranza_auth:ranza_auth@localhost:54322/ranza
+          WORKER_DATABASE_URL: postgresql://ranza_worker:ranza_worker@localhost:54322/ranza
+          DIRECT_URL: postgresql://ranza:ranza@localhost:54322/ranza
+
       # Do the migrations and schema.prisma still say the same thing? They
       # drifted once: three partial indexes lived only in migration SQL, so
       # Prisma could not see them and the next `migrate dev` would have dropped

@@ -55,22 +55,38 @@ compose up -d --wait --remove-orphans
 
 # Certificates are issued on first contact, so the first deploy of a hostname
 # can take Traefik a moment to answer with a real one.
+#
+# /api/ready is the question a deploy actually has: not "is something answering"
+# but "can it reach both of its database roles". It answers 200 when it can and
+# 503 when it cannot, with a short classification of what failed, which is
+# printed so a failed deploy says which role and why rather than only that.
 echo "== verifying"
+ready_body=$(mktemp)
+trap 'rm -f "$ready_body"' EXIT
 for host in "$WORKSPACE_HOST" "$PORTAL_HOST"; do
+  answered=
   for attempt in $(seq 1 12); do
-    if curl -fsS --max-time 10 "https://$host/api/auth/ok" >/dev/null 2>&1; then
-      echo "ok  https://$host"
-      continue 2
+    status=$(curl -sS --max-time 10 -o "$ready_body" -w '%{http_code}' \
+      "https://$host/api/ready" 2>/dev/null || echo 000)
+    if [ "$status" = 200 ]; then
+      echo "ok  https://$host is ready"
+      answered=yes
+      break
     fi
     sleep 5
   done
-  echo "FAILED https://$host/api/auth/ok did not answer" >&2
-  exit 1
+  if [ -z "$answered" ]; then
+    echo "FAILED https://$host/api/ready answered $status, expected 200" >&2
+    cat "$ready_body" >&2 2>/dev/null || true
+    echo >&2
+    exit 1
+  fi
 done
 
-# /api/auth/ok answers without touching a database. A sign-in for an account
-# that does not exist has to reach ranza_auth to say so: 401 means the
-# application can reach its credentials, 500 means AUTH_DATABASE_URL cannot.
+# /api/ready proves both roles can run a query. It cannot prove ranza_auth holds
+# the grants on the credential tables, and a sign-in for an account that does not
+# exist has to read them to say so: 401 means the application can reach its
+# credentials, 500 means it cannot.
 for host in "$WORKSPACE_HOST" "$PORTAL_HOST"; do
   status=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' \
     "https://$host/api/auth/sign-in/email" \
@@ -97,6 +113,12 @@ if [ "$(docker inspect -f '{{.State.Status}} {{.State.StartedAt}}' ranza-worker)
   exit 1
 fi
 docker logs ranza-worker --tail 3
+# Its own line says it started; a worker that refused its connection says that
+# instead, as `worker.start_failed`, and restarts.
+if docker logs ranza-worker 2>&1 | grep -q '"event":"worker.start_failed"'; then
+  echo "FAILED worker reported worker.start_failed" >&2
+  exit 1
+fi
 
 # Images are tagged per commit, so a superseded deploy leaves four of them
 # behind; a host whose disk fills with old builds is a fleet failure this

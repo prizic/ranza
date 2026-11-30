@@ -146,8 +146,8 @@ pnpm decisions        # docs/decisions.html: every feature's questions and settl
 `pnpm check` must pass before any commit. It does **not** touch a database, so
 `db:test`, `test:integration` and `test:browser` are separate and must be run
 when changing schema, policies, auth, or a screen somebody presses a button on.
-CI runs `db:test`, `db:drift` and `test:browser` in their own job against a real
-PostgreSQL; `test:integration` still runs only by hand.
+CI runs `db:test`, `test:integration`, `db:drift` and `test:browser` in their
+own job against a real PostgreSQL.
 
 **`test:integration` and `test:browser` both refuse a database that is not
 local**, through the same parsed-host check `db:setup` and `db:drift` use — so

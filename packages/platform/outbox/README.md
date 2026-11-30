@@ -33,6 +33,22 @@ An event type and a payload are opaque here. This module never learns what one
 means — that translation is a host adapter's job, which is what lets it serve a
 product with an entirely different vocabulary.
 
+## An event that was given up on
+
+After its attempts (eight) an event is left dead, not deleted. The dispatcher
+exposes what an operator needs:
+
+```ts
+await dispatcher.countDeadLetters(); // how many, for an alert
+await dispatcher.listDeadLetters(50); // oldest first, without payloads
+await dispatcher.replayDeadLetter(eventId); // true if one was put back
+```
+
+Replay clears `dead_at`, `attempts` and the lease and makes the event available
+now. It refuses an event that is not dead or was delivered, and a consumer that
+had already succeeded is skipped on the next pass rather than repeated. Retry
+delays double with each failure and are spread by a quarter either way.
+
 ## What a payload may carry
 
 Identifiers and facts. Not names, not contact details, not anything a handler

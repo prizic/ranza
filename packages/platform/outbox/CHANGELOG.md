@@ -9,6 +9,19 @@ everything lands under Unreleased.
 
 ## Unreleased
 
+### Added
+
+- `countDeadLetters`, `listDeadLetters(limit)` and `replayDeadLetter(eventId)` on
+  the dispatcher. A dead letter was never deleted and nothing read it; now it can
+  be counted, listed (without its payload) and put back in the queue once its
+  cause is fixed. Replay resets only the dispatch columns, and only for an event
+  that is dead and was never delivered.
+
+### Changed
+
+- Retry delays are spread by a quarter either way, so events that failed together
+  do not all come due in the same second and fail together again.
+
 ### Fixed
 
 - `outbox.deliveries` references `outbox.events (id, organization_id)` rather

@@ -13,6 +13,8 @@ mechanism.
 | `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed |
 | `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                   |
 | `apply.sh`           | On the host: build, migrate, set the runtime role passwords, start, verify                                                                     |
+| `backup.sh`          | On the host: a custom-format `pg_dump`, its checksum and a row-count manifest, pruned to the newest `BACKUP_KEEP`                              |
+| `restore-verify.sh`  | On the host: restores a backup into a temporary database and asserts what a restore must preserve, then drops it                               |
 
 ## Deploying
 
@@ -22,8 +24,9 @@ deploy/push.sh
 
 That is the whole procedure. `push.sh` sends a `git archive` of `HEAD` — never
 the working tree, so what runs is a commit somebody can `git show` — and
-`apply.sh` refuses to report success until both applications answer over HTTPS
-and the worker has survived its own boot checks.
+`apply.sh` refuses to report success until both applications answer `/api/ready`
+over HTTPS — which means both of their database roles answered a query — and the
+worker has survived its own boot checks.
 
 `pnpm check` must pass before the commit exists, as always. Nothing here
 re-runs it.
@@ -50,3 +53,10 @@ on every deploy, so rotating one is editing `.env` and deploying.
 `DIRECT_URL`, the owner connection, is given to the `migrate` service and to
 nothing else. The applications refuse to start when `DATABASE_URL` equals it;
 not handing it to them at all is the stronger version of that check.
+
+## Backups, and operating it
+
+[`docs/runbooks/production-operations.md`](../docs/runbooks/production-operations.md)
+is the page for `backup.sh` and `restore-verify.sh`, the readiness probes the
+containers' healthchecks now ask, reading the logs, dead letters, rotating a
+secret, and what a deploy looks like from the outside.

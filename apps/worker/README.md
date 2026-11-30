@@ -31,6 +31,20 @@ That check is not paranoia about configuration. A privileged connection does not
 fail; it works, with every policy silently not applying, which is a failure this
 repository has already had in production once and could not see.
 
+## What it reports
+
+Every line is one JSON object (`@ranza/observability`), at `LOG_LEVEL` and above
+(default `info`). Each scheduled pass is a unit: it gets a `requestId` that is on
+every line it writes, a duration and an outcome in the metrics, and a pass that
+throws is logged as `worker.pass_failed` and does not take the process down.
+
+A `worker.heartbeat` line every minute carries uptime, memory, the metrics
+snapshot and `deadLetters`, the number of outbox events given up on. It is
+written at `error` while that number is above zero. SIGTERM lets the passes in
+flight finish, releases the connection pool and exits 0; an uncaught exception
+does the same and exits 1. How to read the lines and what to do about a dead
+letter: [`docs/runbooks/production-operations.md`](../../docs/runbooks/production-operations.md).
+
 ## The rules
 
 |                |                                                                                              |
@@ -55,6 +69,8 @@ src/
   main.ts                 the standalone context, and shutdown hooks
   worker.module.ts        scheduling, and the job modules
   composition.ts          the only file that reads env or opens a connection
+  telemetry.ts            observePass, and Nest's own lines in our JSON shape
+  heartbeat/              the minute line, and the dead-letter count
   composition.module.ts   provides the composition once, to every job module
   tokens.ts               the composition's injection token
   business-day/
