@@ -63,6 +63,7 @@ model User {
   brandLogosSet           OrganizationBrandLogo[]
   brandDomainsAdded       BrandCustomDomain[]
   propertyBrandsSet       PropertyBrandOverride[]
+  storefrontListingsSet   StorefrontProperty[]
   featureConfigurationsSet FeatureConfiguration[]
   savedViews              WorkspaceSavedView[]
   guestNotesWritten       GuestNote[]
@@ -181,6 +182,8 @@ model Property {
   onboardingItems      OnboardingChecklistItem[]
   brandDomains         BrandCustomDomain[]
   brandOverrides       PropertyBrandOverride[]
+  storefrontListings   StorefrontProperty[]
+  storefrontLeads      StorefrontLead[]
   featureConfigurations FeatureConfiguration[]
   savedViews           WorkspaceSavedView[]
   housekeepingSettings HousekeepingSetting[]
@@ -1009,6 +1012,7 @@ model Reservation {
   /// At most one, by `payment_plans_reservation_key`: a change of plan is a
   /// revision of it.
   paymentPlans PaymentPlan[]
+  storefrontBookings StorefrontBooking[]
 
   @@unique([id, propertyId, organizationId])
   @@unique([reference], map: "reservations_reference_key")
@@ -3149,4 +3153,91 @@ model CrmFeedback {
   @@index([guestId], map: "crm_feedback_guest_idx", where: raw("guest_id IS NOT NULL"))
   @@index([stayId], map: "crm_feedback_stay_idx", where: raw("stay_id IS NOT NULL"))
   @@map("crm_feedback")
+}
+
+/// What a Property says about itself on its public page, and whether the page is
+/// public (ADR 0082). Written only by `app.storefront_save_property_listing()`;
+/// read publicly only through `app.storefront_resolve_property()`.
+model StorefrontProperty {
+  propertyId           String   @id @map("property_id") @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  /// The address segment, `/p/<slug>`. Unique across the product.
+  slug                 String
+  isPublished          Boolean  @default(false) @map("is_published")
+  headlineTr           String?  @map("headline_tr")
+  headlineEn           String?  @map("headline_en")
+  headlineAr           String?  @map("headline_ar")
+  descriptionTr        String?  @map("description_tr")
+  descriptionEn        String?  @map("description_en")
+  descriptionAr        String?  @map("description_ar")
+  city                 String?
+  countryCode          String   @default("TR") @map("country_code")
+  checkInTime          String   @default("14:00") @map("check_in_time")
+  checkOutTime         String   @default("12:00") @map("check_out_time")
+  cancellationPolicyTr String?  @map("cancellation_policy_tr")
+  cancellationPolicyEn String?  @map("cancellation_policy_en")
+  cancellationPolicyAr String?  @map("cancellation_policy_ar")
+  /// `instant_confirmed` takes the room; `request_only` records a quote the desk
+  /// confirms.
+  bookingMode          String   @default("instant_confirmed") @map("booking_mode")
+  updatedBy            String   @map("updated_by") @db.Uuid
+  updatedAt            DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_properties_property_fkey")
+  updater  User     @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([slug], map: "storefront_properties_slug_unique")
+  @@map("storefront_properties")
+}
+
+/// A counter per bucket and window for the public storefront's writes. No role
+/// is granted anything: only `app.storefront_consume_rate_limit()` reads or
+/// writes it.
+model StorefrontRateLimit {
+  bucketKey       String   @id @map("bucket_key")
+  windowStartedAt DateTime @default(now()) @map("window_started_at") @db.Timestamptz(6)
+  requestCount    Int      @default(0) @map("request_count")
+
+  @@map("storefront_rate_limits")
+}
+
+/// The reservation a public booking key produced, so a repeat of the request is
+/// answered with it and creates nothing. No role is granted anything.
+model StorefrontBooking {
+  organizationId  String   @map("organization_id") @db.Uuid
+  idempotencyKey  String   @map("idempotency_key")
+  propertyId      String   @map("property_id") @db.Uuid
+  reservationId   String   @map("reservation_id") @db.Uuid
+  requestDigest   String   @map("request_digest")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  reservation Reservation @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_bookings_reservation_fkey")
+
+  @@id([organizationId, idempotencyKey])
+  @@unique([reservationId], map: "storefront_bookings_reservation_key")
+  @@map("storefront_bookings")
+}
+
+/// A person asking for a demo or putting a question to a Property, taken from the
+/// public storefront by `app.storefront_submit_lead()`. The public cannot read it.
+model StorefrontLead {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// `platform_demo` or `property_inquiry`.
+  leadKind      String   @map("lead_kind")
+  organizationId String? @map("organization_id") @db.Uuid
+  propertyId    String?  @map("property_id") @db.Uuid
+  fullName      String   @map("full_name")
+  email         String
+  phone         String?
+  companyName   String?  @map("company_name")
+  propertyCount Int?     @map("property_count")
+  locale        String   @default("tr")
+  message       String?
+  sourceHost    String?  @map("source_host")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  property Property? @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_leads_property_fkey")
+
+  @@index([propertyId, createdAt(sort: Desc)], map: "storefront_leads_property_idx", where: raw("property_id IS NOT NULL"))
+  @@map("storefront_leads")
 }

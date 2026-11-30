@@ -18,7 +18,7 @@
 -- `grant insert (every, column) on t` are byte-identical in it. That is how
 -- this defect survived six migrations and every audit run against the schema.
 begin;
-select plan(39);
+select plan(40);
 
 -- ---------------------------------------------------------------------------
 -- The shape of every write grant (IG-01)
@@ -452,8 +452,26 @@ select is_empty(
       cross join lateral (select regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as body) as code
      where n.nspname = 'app' and p.prosecdef
        and code.body ~* '(insert|update|delete)\s'
-       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id)'$$,
+       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id|storefront_property_by_slug)'$$,
   'every security definer function in app that writes also checks its caller');
+
+-- The storefront's two public writers have no caller to ask about, which is the
+-- point of them: anybody may call them. What stands in for the caller check is
+-- the Property's own: app.storefront_property_by_slug() (published, an
+-- operating Organization in good standing, the Entitlement, direct_booking on),
+-- named in the sweep above only so these two are not read as unchecked. This
+-- asserts they really are the only functions that rely on that, so the name is
+-- not a way to pass the sweep for a writer that reaches Staff data.
+select set_eq(
+  $$select p.proname::text
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      cross join lateral (select regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as body) as code
+     where n.nspname = 'app' and p.prosecdef
+       and code.body ~* '(insert|update|delete)\s'
+       and code.body ~* 'storefront_property_by_slug'
+       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id)'$$,
+  array['storefront_submit_lead', 'storefront_create_direct_booking'],
+  'the two public storefront writers rely on the published-listing gate, and nothing else does (SF-S1-*)');
 
 -- The assertion above is no longer vacuous, and that is the whole reason the
 -- two numbers below are pinned. It swept eleven functions and none of them
@@ -578,8 +596,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  236,
-  'the definer sweep looked at 236 functions; change this number deliberately');
+  242,
+  'the definer sweep looked at 242 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -590,8 +608,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  128,
-  'one hundred and twenty-eight of them write, which is what makes the assertion above a test');
+  131,
+  'one hundred and thirty-one of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -665,6 +683,20 @@ select is(
 -- tr_gib_folio_lines() ask their caller, and tr_gib_invoice_basis() is the one
 -- definition of what an invoice of a Folio is made of, executable by nobody, which
 -- the others call.
+--
+-- The public storefront (20260916023100, 20260916023200, ADR 0082) brought six,
+-- and three write. They are the first definers whose caller has no identity, so
+-- none asks one: storefront_resolve_property(), storefront_list_properties()
+-- and storefront_search_availability() read what a published Property says and
+-- sells, through the published-listing gate (storefront_property_by_slug(), an
+-- invoker nobody may execute), and return no identifier but the offered room's.
+-- storefront_submit_lead() and storefront_create_direct_booking() write a lead
+-- and a booking and name that same gate before anything, and count the caller
+-- first. storefront_save_property_listing() is the Staff command that publishes
+-- a page, and asks reach, configuration.manage and both capabilities itself.
+-- app.reservation_is_priced_when_taken() was replaced, not added, so a booking
+-- taken with nobody signed in is stamped with its price.
+--
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
@@ -982,8 +1014,11 @@ select set_eq(
         'update_crm_campaign', 'cancel_crm_campaign', 'send_crm_campaign',
         'record_crm_interaction', 'record_crm_feedback',
         'respond_to_crm_feedback', 'preview_crm_audience',
-        'crm_campaign_delivery', 'crm_account_production'],
-  'and they are exactly the two hundred and thirty-six the design gives a reason for');
+        'crm_campaign_delivery', 'crm_account_production',
+        'storefront_resolve_property', 'storefront_list_properties',
+        'storefront_search_availability', 'storefront_create_direct_booking',
+        'storefront_submit_lead', 'storefront_save_property_listing'],
+  'and they are exactly the two hundred and forty-two the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
@@ -1021,7 +1056,9 @@ select set_eq(
         'app.instalments_ready', 'app.post_due_instalments',
         'app.export_guests', 'app.export_reservations', 'app.export_units',
         'app.export_folio_lines',
-        'app.guardian_alert_candidates', 'app.preventive_maintenance_candidates'],
+        'app.guardian_alert_candidates', 'app.preventive_maintenance_candidates',
+        'app.storefront_property_by_slug', 'app.storefront_resolve_property',
+        'app.storefront_list_properties'],
   'app.capability_is_available() is called by exactly the functions that mean gates 1-3');
 
 -- A policy is where app.can_use_capability() is consulted, so a policy is the
