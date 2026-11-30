@@ -28,7 +28,7 @@ Reservations, Stays and Folios.
 ```text
 apps/                     separately deployable applications
   operator-workspace/     the main authenticated application
-  storefront/             public marketing and lead capture
+  storefront/             the public site: Property pages, direct booking, demo requests (port 3003)
   guest-portal/           where a Guest or Resident sees their own Stay
   control-plane/          Prizic personnel: provision and suspend Organizations, support, audit
   worker/                 everything that is not inside a request (NestJS, no HTTP)
@@ -57,6 +57,7 @@ packages/
     guest-services/       service requests, priorities and guest request queue
     branding/             an Organization's colour and logo, drawn by the Portal
     imports/              rooms from a spreadsheet, previewed, then made by their uploader
+    storefront/           a Property's public page, availability search and direct booking
   adapters/               Ranza-to-platform mappings
     ranza-notifications/  Ranza's facts as messages in three languages, queued
     ranza-tasks/          tasks and handovers in a Property's terms: reach, departments, the people

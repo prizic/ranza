@@ -135,6 +135,10 @@ as $$
 #variable_conflict use_column
 declare
   listing record;
+  v_org uuid;
+  v_property uuid;
+  v_door text := 'sf:lead-demo';
+  v_door_limit integer := 300;
   v_full_name text := pg_catalog.btrim(p_full_name);
   v_email text := pg_catalog.lower(pg_catalog.btrim(p_email));
   v_phone text := nullif(pg_catalog.btrim(p_phone), '');
@@ -168,18 +172,17 @@ begin
       return next;
       return;
     end if;
+    v_org := listing.organization_id;
+    v_property := listing.property_id;
+    v_door := 'sf:lead-property:' || v_property::text;
+    v_door_limit := 60;
   end if;
 
   -- The caller first, then the door: a flood from one address is stopped by the
   -- first, and a flood spread over many by the second.
   if not app.storefront_consume_rate_limit(
            'sf:lead:' || p_rate_limit_key, 5, 3600)
-     or not app.storefront_consume_rate_limit(
-           case when p_lead_kind = 'platform_demo'
-                then 'sf:lead-demo'
-                else 'sf:lead-property:' || listing.property_id::text end,
-           case when p_lead_kind = 'platform_demo' then 300 else 60 end,
-           3600) then
+     or not app.storefront_consume_rate_limit(v_door, v_door_limit, 3600) then
     outcome := 'rate_limited';
     return next;
     return;
@@ -189,20 +192,17 @@ begin
     (lead_kind, organization_id, property_id, full_name, email, phone,
      company_name, property_count, locale, message, source_host)
   values (
-    p_lead_kind,
-    case when p_lead_kind = 'property_inquiry' then listing.organization_id end,
-    case when p_lead_kind = 'property_inquiry' then listing.property_id end,
+    p_lead_kind, v_org, v_property,
     v_full_name, v_email, v_phone, v_company, p_property_count, p_locale,
     v_message, v_host)
   returning id into v_lead;
 
   -- Ids only, like every event: the queue is read across Organizations.
-  if p_lead_kind = 'property_inquiry' then
+  if v_org is not null then
     insert into outbox.events (organization_id, event_type, payload)
     values (
-      listing.organization_id, 'storefront.lead_received',
-      pg_catalog.jsonb_build_object(
-        'leadId', v_lead, 'propertyId', listing.property_id));
+      v_org, 'storefront.lead_received',
+      pg_catalog.jsonb_build_object('leadId', v_lead, 'propertyId', v_property));
   end if;
 
   outcome := 'accepted';
