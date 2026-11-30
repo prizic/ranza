@@ -102,21 +102,21 @@ Stated plainly, because the pack looks more certified than it is:
 Each boundary of the pgTAP suite was broken in a rolled-back copy and the suite
 re-run (the header of `turkey_pack.test.sql` lists them). Red counts:
 
-| Break                                                                 | Red    | What went red                                                                 |
-| --------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------- |
-| a. `turkey_pack` capability check removed from `tr_kbs_save_settings` | 8      | TR-S4-02                                                                      |
-| b. `compliance.kbs` check removed from `tr_kbs_record_dispatch`       | 1      | TR-S4-01 (found missing: the front desk's `record_dispatch` was not asserted) |
-| c. `tr_kbs_dispatches_guard_trg` dropped                              | 4      | TR-S1-12                                                                      |
-| d. idempotency lookup removed from `tr_kbs_record_dispatch`           | aborts | TR-S1-09, on the unique key: the second defence                               |
-| e. masking removed (number stored whole)                              | 3      | TR-S1-08                                                                      |
-| f. `tr_gib_documents_guard_trg` dropped                               | 8      | TR-S2-08                                                                      |
-| g. totals check removed from `tr_gib_issue_document`                  | 9      | TR-S2-05                                                                      |
-| h. `tr_gib_series_guard_trg` dropped                                  | 4      | TR-S2-11                                                                      |
-| i. one-live-per-Folio index dropped                                   | 4      | TR-S2-04                                                                      |
-| j. legal-hold branch removed from `tr_kvkk_resolve_request`           | aborts | TR-S3-04, because `anonymize_guest` refuses a hold itself                     |
-| k. `anonymize_guest` call replaced by a bare update                   | 7      | TR-S3-05                                                                      |
-| l. `compliance.gib` relaxed to `compliance.view` on document reads    | 1      | TR-S2-14                                                                      |
-| m. organization clause removed from `tr_kvkk_requests_read`           | none   | see below                                                                     |
+| Break                                                                 | Red    | What went red                                             |
+| --------------------------------------------------------------------- | ------ | --------------------------------------------------------- |
+| a. `turkey_pack` capability check removed from `tr_kbs_save_settings` | 8      | TR-S4-02                                                  |
+| b. `compliance.kbs` check removed from `tr_kbs_record_dispatch`       | 1      | TR-S4-01                                                  |
+| c. `tr_kbs_dispatches_guard_trg` dropped                              | 4      | TR-S1-12                                                  |
+| d. idempotency lookup removed from `tr_kbs_record_dispatch`           | aborts | TR-S1-09, on the unique key: the second defence           |
+| e. masking removed (number stored whole)                              | 3      | TR-S1-08                                                  |
+| f. `tr_gib_documents_guard_trg` dropped                               | 8      | TR-S2-08                                                  |
+| g. totals check removed from `tr_gib_issue_document`                  | 9      | TR-S2-05                                                  |
+| h. `tr_gib_series_guard_trg` dropped                                  | 4      | TR-S2-11                                                  |
+| i. one-live-per-Folio index dropped                                   | 4      | TR-S2-04                                                  |
+| j. legal-hold branch removed from `tr_kvkk_resolve_request`           | aborts | TR-S3-04, because `anonymize_guest` refuses a hold itself |
+| k. `anonymize_guest` call replaced by a bare update                   | 7      | TR-S3-05                                                  |
+| l. `compliance.gib` relaxed to `compliance.view` on document reads    | 1      | TR-S2-14                                                  |
+| m. organization clause removed from `tr_kvkk_requests_read`           | none   | see below                                                 |
 
 **m is a finding, not a pass.** The clause is subsumed by
 `has_organization_permission`, which is asked about the row's own Organization,
@@ -135,8 +135,8 @@ database level; the pgTAP break i covers the index and the advisory lock was not
 removed on its own.
 
 One defect was found by running rather than by reading: the module selected
-`void`-returning functions through `$queryRaw`, which Prisma cannot read. Four
-functions now go through `$executeRaw`.
+`void`-returning functions through `$queryRaw`, which Prisma cannot read. The
+void-returning functions now go through `$executeRaw`.
 
 ## Consequences
 
