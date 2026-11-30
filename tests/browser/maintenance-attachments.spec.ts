@@ -4,7 +4,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "./hydration";
 
 import { psql } from "./local-database";
-import { signIn, testProperty } from "./front-desk";
+import { EMAIL, signIn, testProperty } from "./front-desk";
 import { png } from "../unit/branding-images";
 
 /**
@@ -24,16 +24,22 @@ import { png } from "../unit/branding-images";
 
 function aRequest(propertyId: string): { number: number; title: string } {
   const title = `The tap drips ${randomUUID().slice(0, 8)}`;
-  const number = psql(
-    `insert into public.maintenance_requests
-       (organization_id, property_id, title, accommodation_unit_id, priority)
-     select unit.organization_id, unit.property_id, '${title}', unit.id, 'urgent'
-       from public.accommodation_units as unit
-      where unit.property_id = '${propertyId}'
-      order by unit.created_at limit 1
-     returning number`,
+  // Written as the Staff Member the screen signs in as: the database stamps who
+  // reported a problem from the acting user and refuses a report with none.
+  const output = psql(
+    `select app.set_request_context(
+       (select id from public.users where lower(email) = lower('${EMAIL}')));
+     with made as (
+       insert into public.maintenance_requests
+         (organization_id, property_id, title, accommodation_unit_id, priority)
+       select unit.organization_id, unit.property_id, '${title}', unit.id, 'urgent'
+         from public.accommodation_units as unit
+        where unit.property_id = '${propertyId}'
+        order by unit.created_at limit 1
+       returning number)
+     select number from made`,
   );
-  return { number: Number(number), title };
+  return { number: Number(output.split("\n").pop()), title };
 }
 
 async function openRequest(
@@ -79,7 +85,7 @@ test("a photograph is attached by choosing it, and reads back as it was sent", a
 
   await expect(dialog.getByText("1 file added.")).toBeVisible();
   await expect(dialog.getByText("Under the sink")).toBeVisible();
-  const link = dialog.getByRole("link", { name: "Open sink.png" });
+  const link = dialog.getByRole("link", { name: /^Open .?sink\.png.?$/ });
   await expect(link).toBeVisible();
 
   // The bytes come back as they went in, from the address the page links.
