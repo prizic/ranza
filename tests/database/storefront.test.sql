@@ -763,18 +763,18 @@ select is(
 
 select is(
   (select count(*)::int from public.reservations
-    where guest_id = (select id from public.guests where email = 'new.guest@example.test')
+    where guest_id = (select id from public.guests where email = 'new.guest@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a')
       and booking_source = 'direct_web'),
   1,
   'SF-S4-26: and there is one, however many times the key was pressed');
 
 select is(
-  (select phone from public.guests where email = 'ada@example.test'),
+  (select phone from public.guests where email = 'ada@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a'),
   '+90 555 000 0001',
   'SF-S4-27: a booking that names an existing guest does not rewrite their profile');
 
 select is(
-  (select count(*)::int from public.guests where email = 'ada@example.test'),
+  (select count(*)::int from public.guests where email = 'ada@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a'),
   1,
   'SF-S4-28: nor create a second of them');
 
@@ -782,7 +782,7 @@ select is(
   (select count(*)::int from outbox.events
     where event_type = 'reservation.direct_booked'
       and payload ->> 'reservationId' = (select id::text from public.reservations
-            where guest_id = (select id from public.guests where email = 'new.guest@example.test'))),
+            where guest_id = (select id from public.guests where email = 'new.guest@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a'))),
   1,
   'SF-S4-29: a booking leaves one reservation.direct_booked event');
 
@@ -790,7 +790,7 @@ select is(
   (select count(*)::int from outbox.events
     where event_type = 'reservation.created'
       and payload ->> 'reservationId' = (select id::text from public.reservations
-            where guest_id = (select id from public.guests where email = 'new.guest@example.test'))),
+            where guest_id = (select id from public.guests where email = 'new.guest@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a'))),
   1,
   'SF-S4-30: and the reservation.created a desk''s booking would leave');
 
@@ -799,7 +799,7 @@ select is(
      from outbox.events, lateral jsonb_object_keys(payload) as key
     where event_type = 'reservation.direct_booked'
       and payload ->> 'reservationId' = (select id::text from public.reservations
-            where guest_id = (select id from public.guests where email = 'new.guest@example.test'))),
+            where guest_id = (select id from public.guests where email = 'new.guest@example.test' and organization_id = '5f200000-0000-4000-8000-00000000000a'))),
   'accommodationUnitId,bookingMode,guestId,propertyId,reservationId',
   'SF-S4-31: the event holds ids and the mode and no name or address');
 

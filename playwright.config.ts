@@ -8,6 +8,7 @@ import {
   DATABASE_URL,
 } from "./tests/browser/local-database";
 import { portalUrl } from "./tests/browser/portal-url";
+import { storefrontUrl } from "./tests/browser/storefront-url";
 
 /**
  * The Operator Workspace in a browser.
@@ -37,6 +38,14 @@ const WORKSPACE = new URL(process.env.WORKSPACE_URL ?? "http://localhost:3000")
  * and a port of its own: `tests/browser/portal.ts` reads the same address.
  */
 const PORTAL = portalUrl();
+
+/**
+ * The public storefront, which the Workspace's Configuration card links to and
+ * the specs about a Property's page open in the same browser (ADR 0082). It
+ * has no sign-in and holds `ranza_app` alone, so unlike the other two it is
+ * given no auth database and no secret.
+ */
+const STOREFRONT = storefrontUrl();
 
 export default defineConfig({
   testDir: "./tests/browser",
@@ -116,6 +125,7 @@ export default defineConfig({
         // The desk's invitation link names the Portal, which is a server of its
         // own here (RANZ-87).
         PORTAL_URL: PORTAL,
+        STOREFRONT_URL: STOREFRONT,
         // The harness makes its accounts through the public sign-up route and
         // signs them in over and over, and none of them enrols a second factor.
         // Each of these defaults to the safe answer and each is refused at
@@ -149,6 +159,13 @@ export default defineConfig({
         RANZA_ENFORCE_PRIVILEGED_MFA: "false",
         RANZA_DISABLE_AUTH_RATE_LIMIT: "true",
       },
+    },
+    {
+      command: `pnpm --filter @ranza/storefront exec next dev --port ${new URL(STOREFRONT).port}`,
+      url: `${STOREFRONT}/api/ready`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: { DATABASE_URL },
     },
   ],
 });
