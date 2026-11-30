@@ -188,6 +188,12 @@ export interface CloseTheDay {
   nightsNotCharged: NightNotCharged[];
   /** The viewer holds `front_desk.close_day`. The policy still decides. */
   mayClose: boolean;
+  /**
+   * The viewer holds `front_desk.reopen_day` (ADR 0068). The one day that can
+   * be reopened is the first of `recent`, the most recent close in effect; the
+   * database decides, and refuses any other.
+   */
+  mayReopen: boolean;
   recent: ClosedDay[];
 }
 
@@ -226,6 +232,35 @@ export class CloseReasonRequiredError extends BusinessDayCloseError {
   constructor(message: string) {
     super(message);
     this.name = "CloseReasonRequiredError";
+  }
+}
+
+/** What reopening a day produced. */
+export interface BusinessDayReopened {
+  closeId: string;
+  reopeningId: string;
+  businessDate: string;
+}
+
+/** Why a closed day stayed closed. Each is the desk's to act on, or not. */
+export type ReopenRefusal =
+  /** Out of reach, not permitted, or no such Property: one answer. */
+  | "not_permitted"
+  /** The reason is not between its bounds. */
+  | "reason"
+  /** That day has no close in effect: it was reopened already, or never closed. */
+  | "not_closed"
+  /** A later day is closed, so this is not the most recent one. */
+  | "not_latest";
+
+/** A closed day that could not be reopened. */
+export class ReopenDayError extends Error {
+  constructor(
+    message: string,
+    readonly reason: ReopenRefusal = "not_permitted",
+  ) {
+    super(message);
+    this.name = "ReopenDayError";
   }
 }
 

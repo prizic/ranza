@@ -165,7 +165,8 @@ export async function readContext(
                       end
                  from (select max(close.business_date) as day
                          from public.business_day_closes as close
-                        where close.property_id = property.id) as last_close),
+                        where close.property_id = property.id
+                          and close.reopened_at is null) as last_close),
              0)::int as "daysWaiting",
            app.can_use_capability(property.id, 'front_office', 'front_desk')
              and app.has_organization_permission(property.organization_id, 'front_desk.close_day') as "mayCloseDay"
@@ -275,6 +276,7 @@ export async function readNights(
       select close.business_date as day
         from public.business_day_closes as close
        where close.property_id = ${propertyId}::uuid
+         and close.reopened_at is null
          and close.business_date between ${start}::date and ${end}::date
     )
     select to_char(days.day, 'YYYY-MM-DD') as "day",

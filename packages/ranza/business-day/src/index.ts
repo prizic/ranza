@@ -10,10 +10,12 @@ export {
   CloseInputError,
   CloseReasonRequiredError,
   DayAlreadyClosedError,
+  ReopenDayError,
 } from "./contracts";
 export type {
   AutomaticCloseOutcome,
   BusinessDayClosed,
+  BusinessDayReopened,
   ClosedDay,
   CloseTheDay,
   DayCloserReport,
@@ -24,5 +26,6 @@ export type {
   NightsToCharge,
   OpenArrival,
   OpenDeparture,
+  ReopenRefusal,
   WaitingDay,
 } from "./contracts";

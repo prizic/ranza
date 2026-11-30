@@ -8,7 +8,10 @@ import {
   CloseInputError,
   CloseReasonRequiredError,
   DayAlreadyClosedError,
+  ReopenDayError,
   type BusinessDayClosed,
+  type BusinessDayReopened,
+  type ReopenRefusal,
   type ClosedDay,
   type CloseTheDay,
   type DaysWaiting,
@@ -78,6 +81,21 @@ function raised(error: unknown, code: string): boolean {
   );
 }
 
+/** What each SQLSTATE `app.reopen_business_day()` raises means to a desk. */
+const REOPEN_REFUSALS: readonly (readonly [string, ReopenRefusal])[] = [
+  ["RZB01", "reason"],
+  ["RZB02", "not_closed"],
+  ["RZB03", "not_latest"],
+  [INSUFFICIENT_PRIVILEGE, "not_permitted"],
+];
+
+function reopenRefusalOf(error: unknown): ReopenRefusal | null {
+  for (const [code, refusal] of REOPEN_REFUSALS) {
+    if (raised(error, code)) return refusal;
+  }
+  return null;
+}
+
 /** `YYYY-MM-DD` that names a day that exists, or null. */
 function calendarDay(value: string): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -116,6 +134,7 @@ async function backlogIn(
       select max(close.business_date) as day
       from public.business_day_closes as close
       where close.property_id = property.id
+        and close.reopened_at is null
     ) as last_close
     cross join lateral (
       select case
@@ -178,6 +197,7 @@ export function createBusinessDayModule(deps: BusinessDayDeps) {
           timezone: string;
           cutoff: string;
           mayClose: boolean;
+          mayReopen: boolean;
           mayCancel: boolean;
           mayReadMoney: boolean;
           currency: string;
@@ -187,6 +207,8 @@ export function createBusinessDayModule(deps: BusinessDayDeps) {
                to_char(property.business_date_cutoff, 'HH24:MI')  as "cutoff",
                app.has_organization_permission(
                  property.organization_id, 'front_desk.close_day') as "mayClose",
+               app.has_organization_permission(
+                 property.organization_id, 'front_desk.reopen_day') as "mayReopen",
                app.has_organization_permission(
                  property.organization_id, 'front_desk.cancel')    as "mayCancel",
                -- Money on this screen follows the Today screen's rule: a
@@ -386,6 +408,7 @@ export function createBusinessDayModule(deps: BusinessDayDeps) {
         from public.business_day_closes as close
         left join public.users as account on account.id = close.closed_by
         where close.property_id = ${propertyId}::uuid
+          and close.reopened_at is null
         order by close.business_date desc
         limit 7
       `;
@@ -412,6 +435,7 @@ export function createBusinessDayModule(deps: BusinessDayDeps) {
         nightsToCharge,
         nightsNotCharged,
         mayClose: head.mayClose,
+        mayReopen: head.mayReopen,
         recent: recent.map((row) => ({
           ...row,
           roomRevenueMinor: head.mayReadMoney
@@ -545,7 +569,87 @@ export function createBusinessDayModule(deps: BusinessDayDeps) {
     });
   }
 
-  return { daysWaiting, getCloseTheDay, closeDay };
+  /**
+   * Reopens the most recent closed day, with the reason the audit record will
+   * carry (CD-DEF-02, ADR 0068).
+   *
+   * The database decides: `app.reopen_business_day()` asks the five gates and
+   * `front_desk.reopen_day`, and refuses a day that is not closed or not the
+   * latest. Nothing is deleted; the close stays, marked reopened, and closing
+   * the day again is the ordinary close.
+   */
+  async function reopenDay(
+    userId: string,
+    propertyId: string,
+    businessDate: string,
+    reason: string,
+  ): Promise<BusinessDayReopened> {
+    const day = calendarDay(businessDate);
+    if (!day) throw new CloseInputError("that is not a calendar day");
+    const explanation = reason.trim();
+    const length = [...explanation].length;
+    if (length < CLOSE_REASON.min || length > CLOSE_REASON.max) {
+      throw new ReopenDayError(
+        `a reason must be between ${CLOSE_REASON.min} and ${CLOSE_REASON.max} characters`,
+        "reason",
+      );
+    }
+
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      let reopened: {
+        organizationId: string;
+        closeId: string;
+        reopeningId: string;
+      }[];
+      try {
+        reopened = await tx.$queryRaw`
+          select out_organization_id as "organizationId",
+                 out_close_id        as "closeId",
+                 out_reopening_id    as "reopeningId"
+            from app.reopen_business_day(
+                   ${propertyId}::uuid, ${day}::date, ${explanation})
+        `;
+      } catch (error: unknown) {
+        const refusal = reopenRefusalOf(error);
+        // Not one the database raised on purpose: a defect, and it travels on.
+        if (refusal === null) throw error;
+        throw new ReopenDayError("that day cannot be reopened", refusal);
+      }
+
+      const [row] = reopened;
+      if (!row) throw new ReopenDayError("that day cannot be reopened");
+
+      await publishWithin(tx, {
+        organizationId: row.organizationId,
+        eventType: "business_day.reopened",
+        payload: {
+          closeId: row.closeId,
+          reopeningId: row.reopeningId,
+          propertyId,
+          businessDate: day,
+        },
+      });
+
+      await recordWithin(tx, {
+        organizationId: row.organizationId,
+        locationId: propertyId,
+        actorId: userId,
+        action: "business_day.reopened",
+        subjectType: "business_day_close",
+        subjectId: row.closeId,
+        reason: explanation,
+        context: { propertyId, businessDate: day },
+      });
+
+      return {
+        closeId: row.closeId,
+        reopeningId: row.reopeningId,
+        businessDate: day,
+      };
+    });
+  }
+
+  return { daysWaiting, getCloseTheDay, closeDay, reopenDay };
 }
 
 export type BusinessDayModule = ReturnType<typeof createBusinessDayModule>;

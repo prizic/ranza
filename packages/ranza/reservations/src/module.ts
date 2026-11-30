@@ -1197,6 +1197,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
              and not exists (
                select 1 from public.business_day_closes as close
                 where close.property_id = stay.property_id
+                  and close.reopened_at is null
                   and close.business_date = due.business_date)
         ) as pending
         where stay.property_id = ${propertyId}::uuid

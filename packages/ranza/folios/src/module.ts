@@ -207,7 +207,8 @@ function folioQuery(
       to_char(today.day, 'YYYY-MM-DD')      as "today",
       (select to_char(max(close.business_date), 'YYYY-MM-DD')
          from public.business_day_closes as close
-        where close.property_id = folio.property_id)
+        where close.property_id = folio.property_id
+          and close.reopened_at is null)
                                             as "lastClosedOn",
       reservation.nightly_rate_minor::text  as "nightlyRateMinor",
       ${pending ? "pending.nights" : "0"}   as "pendingNights",
@@ -248,6 +249,7 @@ function folioQuery(
          and not exists (
            select 1 from public.business_day_closes as close
             where close.property_id = stay.property_id
+              and close.reopened_at is null
               and close.business_date = due.business_date)
     ) as pending`
         : ""

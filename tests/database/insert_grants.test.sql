@@ -534,8 +534,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  114,
-  'the definer sweep looked at 114 functions; change this number deliberately');
+  115,
+  'the definer sweep looked at 115 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -546,8 +546,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  42,
-  'forty-two of them write, which is what makes the assertion above a test');
+  43,
+  'forty-three of them write, which is what makes the assertion above a test');
 
 -- Part B: the inventory itself, so a hundred-and-eighth definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -722,6 +722,10 @@ select is(
 -- trigger that keeps a Stay's history, a definer because a request has no
 -- insert grant on it, and writes the actor from app.current_user_id(): the
 -- forty-second.
+--
+-- reopen_business_day() (20260916015700) reopens the latest closed day. It asks
+-- the five gates and front_desk.reopen_day itself, and is the forty-third writer:
+-- the one thing that marks a close reopened and writes the record of it.
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app' and p.prosecdef$$,
@@ -784,8 +788,8 @@ select set_eq(
         'import_counts_follow_rows', 'import_closing_leaves_rows',
         'imports_past_retention', 'forget_import_rows',
         'organization_is_operating', 'set_request_context',
-        'reverse_check_out', 'stay_status_is_recorded'],
-  'and they are exactly the hundred and sixteen the design gives a reason for');
+        'reverse_check_out', 'stay_status_is_recorded', 'reopen_business_day'],
+  'and they are exactly the hundred and seventeen the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

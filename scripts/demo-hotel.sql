@@ -60,7 +60,8 @@ begin
   -- Nothing may begin on or before a day that has been closed, so the history
   -- starts the day after the last close.
   select coalesce(max(c.business_date) + 1, b - 30) into open_from
-    from public.business_day_closes c where c.property_id = v_property;
+    from public.business_day_closes c
+   where c.property_id = v_property and c.reopened_at is null;
 
   -- Somebody to have reported things, and somebody to give work to.
   select user_id into actor from public.organization_memberships

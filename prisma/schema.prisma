@@ -34,6 +34,7 @@ model User {
   invitesSent             StaffInvitation[]        @relation("StaffInvitationAuthor")
   wageChangesMade         HrWageChange[]           @relation("WageChangeAuthor")
   closedDays              BusinessDayClose[]
+  reopenedDays            BusinessDayReopening[]
   stayStatusChanges       StayStatusHistory[]
   attendanceSettingsMade  AttendanceSetting[]      @relation("AttendanceSettingAuthor")
   leavesGranted           AttendanceLeave[]        @relation("LeaveGrantor")
@@ -142,6 +143,7 @@ model Property {
   housekeepingSettings HousekeepingSetting[]
   stayoverSettings     HousekeepingStayoverSetting[]
   closes               BusinessDayClose[]
+  dayReopenings        BusinessDayReopening[]
   /// At most one: `attendance_settings.property_id` is its primary key.
   attendanceSettings   AttendanceSetting[]
   imports              Import[]
@@ -1273,12 +1275,35 @@ model BusinessDayClose {
   roomNightsUnposted  Int      @default(0) @map("room_nights_unposted")
   /// Which, and why: `{stayId, reason}`.
   unposted            Json     @default("[]")
+  /// When this close was undone (ADR 0068). Null for a close in effect; set once, by `app.reopen_business_day`.
+  reopenedAt          DateTime? @map("reopened_at") @db.Timestamptz(6)
 
-  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  closer   User?    @relation(fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property  Property                 @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  closer    User?                    @relation(fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reopening BusinessDayReopening?
 
-  @@unique([propertyId, businessDate])
+  /// One close in effect per Property and day; a reopened close no longer counts, so the day can be closed again.
+  @@unique([propertyId, businessDate], map: "business_day_closes_effective_day_key", where: { reopenedAt: null })
   @@map("business_day_closes")
+}
+
+/// Who reopened a closed business day and why (CD-DEF-02, ADR 0068). Append-only for every role; written only by `app.reopen_business_day`.
+model BusinessDayReopening {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  closeId        String   @unique @map("close_id") @db.Uuid
+  businessDate   DateTime @map("business_date") @db.Date
+  reopenedBy     String   @map("reopened_by") @db.Uuid
+  reason         String
+  reopenedAt     DateTime @default(now()) @map("reopened_at") @db.Timestamptz(6)
+
+  property Property         @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  close    BusinessDayClose @relation(fields: [closeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reopener User             @relation(fields: [reopenedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([propertyId, businessDate])
+  @@map("business_day_reopenings")
 }
 
 /// A Property's curfew for the roll call (LA-S1-*). No row means the
