@@ -1,6 +1,8 @@
 export { renderMessage, TEMPLATE_KEYS } from "./render";
 export type {
   BookingConfirmationData,
+  GuardianAbsenceData,
+  GuardianLeaveData,
   OverdueInstalmentData,
   PasswordResetData,
   PortalInvitationData,
@@ -15,6 +17,14 @@ export {
   queuePortalInvitationEmail,
   queueStaffInvitationEmail,
 } from "./queue";
+export { createGuardianAlerts, GUARDIAN_ALERTS_JOB } from "./guardian-alerts";
+export type {
+  GuardianAlertFailure,
+  GuardianAlertKind,
+  GuardianAlerts,
+  GuardianAlertsDeps,
+  GuardianAlertReport,
+} from "./guardian-alerts";
 export { createPasswordResetSender } from "./password-reset";
 export type {
   PasswordResetInput,

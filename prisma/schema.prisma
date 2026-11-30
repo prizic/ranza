@@ -739,6 +739,11 @@ model GuestParticulars {
   studyYear        Int?      @map("study_year") @db.SmallInt
   guardianName     String?   @map("guardian_name")
   guardianPhone    String?   @map("guardian_phone")
+  /// Where the guardian is written to, besides the phone (RANZ-112).
+  guardianEmail    String?   @map("guardian_email")
+  /// Whether the guardian is told of an overdue instalment, a decided leave
+  /// and an unexcused absence. On unless somebody turns it off.
+  guardianAlerts   Boolean   @default(true) @map("guardian_alerts")
   emergencyName    String?   @map("emergency_name")
   emergencyPhone   String?   @map("emergency_phone")
   /// ISO 3166-1 alpha-2 (PA-S2-*).

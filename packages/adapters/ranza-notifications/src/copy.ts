@@ -44,6 +44,18 @@ export interface Copy {
     bodyGuardian: string;
     contact: string;
   };
+  guardianLeave: {
+    subjectApproved: string;
+    subjectDeclined: string;
+    bodyApproved: string;
+    bodyDeclined: string;
+    contact: string;
+  };
+  guardianAbsence: {
+    subject: string;
+    body: string;
+    contact: string;
+  };
   ignoreIfUnexpected: string;
 }
 
@@ -85,6 +97,20 @@ export const COPY: Record<NotificationLocale, Copy> = {
         "Your instalment of {amount}, due on {dueDate}, has not been received. Please settle it at the front desk or contact us.",
       bodyGuardian:
         "The instalment of {amount} for {resident}, due on {dueDate}, has not been received. Please settle it at the front desk or contact us.",
+      contact: "{organization}",
+    },
+    guardianLeave: {
+      subjectApproved: "Leave approved for {resident} — {organization}",
+      subjectDeclined:
+        "Leave request for {resident} was declined — {organization}",
+      bodyApproved: "Leave for {resident} has been approved for {period}.",
+      bodyDeclined:
+        "The leave {resident} asked for, {period}, was not approved. Please contact the residence for details.",
+      contact: "{organization}",
+    },
+    guardianAbsence: {
+      subject: "{resident} was not in at the roll call — {organization}",
+      body: "{resident} was not in at the roll call on the night of {night} and had no leave recorded for it. Please contact the residence.",
       contact: "{organization}",
     },
     ignoreIfUnexpected:
@@ -130,6 +156,20 @@ export const COPY: Record<NotificationLocale, Copy> = {
         "{resident} adına {dueDate} tarihinde ödenmesi gereken {amount} tutarındaki taksit henüz alınmadı. Lütfen resepsiyonda ödemeyi yapın veya bizimle iletişime geçin.",
       contact: "{organization}",
     },
+    guardianLeave: {
+      subjectApproved: "{resident} için izin onaylandı — {organization}",
+      subjectDeclined:
+        "{resident} için izin talebi onaylanmadı — {organization}",
+      bodyApproved: "{resident} için {period} tarihlerindeki izin onaylandı.",
+      bodyDeclined:
+        "{resident} adına yapılan {period} tarihli izin talebi onaylanmadı. Ayrıntılar için lütfen yurt yönetimiyle iletişime geçin.",
+      contact: "{organization}",
+    },
+    guardianAbsence: {
+      subject: "{resident} yoklamada yurtta değildi — {organization}",
+      body: "{resident}, {night} gecesi yoklama saatinde yurtta değildi ve o gece için kayıtlı bir izni yoktu. Lütfen yurt yönetimiyle iletişime geçin.",
+      contact: "{organization}",
+    },
     ignoreIfUnexpected:
       "Bu e-postayı beklemiyorsanız dikkate almayabilirsiniz.",
   },
@@ -170,6 +210,20 @@ export const COPY: Record<NotificationLocale, Copy> = {
         "لم نستلم بعد القسط البالغ {amount} الذي استحق في {dueDate}. يرجى تسويته لدى مكتب الاستقبال أو التواصل معنا.",
       bodyGuardian:
         "لم نستلم بعد القسط البالغ {amount} الخاص بـ {resident}، والذي استحق في {dueDate}. يرجى تسويته لدى مكتب الاستقبال أو التواصل معنا.",
+      contact: "{organization}",
+    },
+    guardianLeave: {
+      subjectApproved: "تمت الموافقة على إجازة {resident} — {organization}",
+      subjectDeclined:
+        "لم تتم الموافقة على طلب إجازة {resident} — {organization}",
+      bodyApproved: "تمت الموافقة على إجازة {resident} للفترة {period}.",
+      bodyDeclined:
+        "لم تتم الموافقة على طلب الإجازة الذي قدمه {resident} للفترة {period}. يرجى التواصل مع السكن لمعرفة التفاصيل.",
+      contact: "{organization}",
+    },
+    guardianAbsence: {
+      subject: "{resident} لم يكن في السكن عند التفقد — {organization}",
+      body: "لم يكن {resident} في السكن عند التفقد في ليلة {night} ولم تكن له إجازة مسجلة لتلك الليلة. يرجى التواصل مع السكن.",
       contact: "{organization}",
     },
     ignoreIfUnexpected: "إذا لم تكن تتوقع هذه الرسالة فيمكنك تجاهلها.",

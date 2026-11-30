@@ -121,6 +121,17 @@ export interface GuestParticulars {
   studyYear: number | null;
   guardianName: string | null;
   guardianPhone: string | null;
+  /**
+   * Where the guardian is written to besides the telephone (RANZ-112). Absent
+   * from a caller that never asks for one; blank keeps what is on file.
+   */
+  guardianEmail?: string | null;
+  /**
+   * Whether the guardian is told of an overdue instalment, a decided leave and
+   * an unexcused night. Absent keeps what is on file, which is on until turned
+   * off.
+   */
+  guardianAlerts?: boolean | null;
   emergencyName: string | null;
   emergencyPhone: string | null;
   /** ISO 3166-1 alpha-2, upper case. */
@@ -141,9 +152,11 @@ export interface GuestParticulars {
  */
 export type StoredGuestParticulars = Omit<
   GuestParticulars,
-  "documentNumber"
+  "documentNumber" | "guardianEmail" | "guardianAlerts"
 > & {
   documentLastFour: string | null;
+  guardianEmail: string | null;
+  guardianAlerts: boolean;
 };
 
 export type GuestParticularsField = keyof GuestParticulars;

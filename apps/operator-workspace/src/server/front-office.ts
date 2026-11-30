@@ -581,6 +581,13 @@ function particularsField(form: FormData): GuestParticulars | null {
     studyYear: year === null ? null : Number(year),
     guardianName: optional(form, "guardianName"),
     guardianPhone: optional(form, "guardianPhone"),
+    guardianEmail: optional(form, "guardianEmail"),
+    // A checkbox that is on is the default and records nothing, so only the
+    // desk turning it off is a decision to keep.
+    guardianAlerts:
+      form.has("guardianAlertsShown") && !form.has("guardianAlerts")
+        ? false
+        : null,
     emergencyName: optional(form, "emergencyName"),
     emergencyPhone: optional(form, "emergencyPhone"),
     nationality,

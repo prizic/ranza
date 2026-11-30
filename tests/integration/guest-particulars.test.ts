@@ -122,7 +122,12 @@ const PARTICULARS = {
 
 /** What is read back: the last four, never the number. */
 const { documentNumber: _number, ...WITHOUT_NUMBER } = PARTICULARS;
-const STORED = { ...WITHOUT_NUMBER, documentLastFour: "0146" };
+const STORED = {
+  ...WITHOUT_NUMBER,
+  documentLastFour: "0146",
+  guardianEmail: null,
+  guardianAlerts: true,
+};
 
 const studentIn = (guestName: string, room: number) => ({
   propertyId: PROPERTY,
@@ -138,6 +143,32 @@ const studentIn = (guestName: string, room: number) => ({
 });
 
 describe("a student's particulars, with their registration", () => {
+  it("PS-S4-50: record a guardian's email and an alerts switch with the booking, in the form it is written to", async () => {
+    const created = await reservations.createReservation(OWNER, {
+      ...studentIn("Elif Öğrenci", 10),
+      particulars: {
+        ...PARTICULARS,
+        guardianEmail: "  Veli.Elif@Example.Test ",
+        guardianAlerts: false,
+      },
+    });
+    expect(
+      await reservations.guestParticulars(OWNER, created.reservationId),
+    ).toMatchObject({
+      guardianEmail: "veli.elif@example.test",
+      guardianAlerts: false,
+    });
+  });
+
+  it("PS-S4-51: refuse a guardian's email that is not an address, naming the field", async () => {
+    await expect(
+      reservations.createReservation(OWNER, {
+        ...studentIn("Mert Öğrenci", 11),
+        particulars: { ...PARTICULARS, guardianEmail: "not an address" },
+      }),
+    ).rejects.toMatchObject({ field: "guardianEmail" });
+  });
+
   it("are recorded with the booking and read back for it by whoever may read them", async () => {
     const created = await reservations.createReservation(OWNER, {
       ...studentIn("Zeynep Öğrenci", 0),

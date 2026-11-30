@@ -1,4 +1,5 @@
-export { enqueueMessageWithin } from "./enqueue";
+export { enqueueMessageWithin, enqueueWorkerMessageWithin } from "./enqueue";
+export type { WorkerQueueClient } from "./enqueue";
 export { listMessages } from "./list";
 export type { ListMessagesQuery, NotificationReadClient } from "./list";
 export { createNotificationDispatcher } from "./dispatch";

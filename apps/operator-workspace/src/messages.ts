@@ -829,6 +829,11 @@ export interface Messages {
     studyYear: string;
     guardianName: string;
     guardianPhone: string;
+    /** Where the guardian is written to, and whether they are (RANZ-112). */
+    guardianEmail: string;
+    guardianAlerts: string;
+    guardianAlertsHint: string;
+    guardianAlertsOff: string;
     emergencyName: string;
     emergencyPhone: string;
     nationality: string;
@@ -4672,6 +4677,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       studyYear: "Sınıf",
       guardianName: "Veli",
       guardianPhone: "Velinin telefonu",
+      guardianEmail: "Velinin e-postası",
+      guardianAlerts: "Veliye bildirim gönder",
+      guardianAlertsHint:
+        "Geciken taksit, onaylanan veya reddedilen izin ve izinsiz yoklama dışı kalma durumlarında veliye e-posta veya SMS gönderilir.",
+      guardianAlertsOff: "Bildirimler kapalı",
       emergencyName: "Acil durumda aranacak kişi",
       emergencyPhone: "Acil durum telefonu",
       nationality: "Uyruk",
@@ -8935,6 +8945,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       studyYear: "Year of study",
       guardianName: "Guardian",
       guardianPhone: "Guardian's telephone",
+      guardianEmail: "Guardian's email",
+      guardianAlerts: "Tell the guardian",
+      guardianAlertsHint:
+        "The guardian is written to, by email or SMS, about an overdue instalment, a leave that was approved or declined, and a night they were not in without leave.",
+      guardianAlertsOff: "Alerts off",
       emergencyName: "Emergency contact",
       emergencyPhone: "Emergency telephone",
       nationality: "Nationality",
@@ -13179,6 +13194,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       studyYear: "السنة الدراسية",
       guardianName: "وليّ الأمر",
       guardianPhone: "هاتف وليّ الأمر",
+      guardianEmail: "البريد الإلكتروني لوليّ الأمر",
+      guardianAlerts: "إبلاغ وليّ الأمر",
+      guardianAlertsHint:
+        "يُراسَل وليّ الأمر بالبريد الإلكتروني أو الرسائل النصية عند تأخر قسط، أو عند الموافقة على إجازة أو رفضها، أو عند غياب ليلة دون إجازة.",
+      guardianAlertsOff: "التنبيهات متوقفة",
       emergencyName: "جهة الاتصال في الطوارئ",
       emergencyPhone: "هاتف الطوارئ",
       nationality: "الجنسية",

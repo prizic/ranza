@@ -20,6 +20,8 @@ export const TEMPLATE_KEYS = [
   "password_reset",
   "booking_confirmation",
   "overdue_instalment_alert",
+  "guardian_leave_alert",
+  "guardian_absence_alert",
 ] as const;
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
 
@@ -67,12 +69,35 @@ export interface OverdueInstalmentData {
   dueDate: string;
 }
 
+/** The guardian of a Resident, told how a request for nights away was decided. */
+export interface GuardianLeaveData {
+  recipientName?: string | undefined;
+  residentName: string;
+  organizationName: string;
+  decision: "approved" | "declined";
+  /** `YYYY-MM-DD`, the first night away. */
+  fromNight: string;
+  /** `YYYY-MM-DD`, the last night away. */
+  toNight: string;
+}
+
+/** The guardian of a Resident, told they were not in at the roll call. */
+export interface GuardianAbsenceData {
+  recipientName?: string | undefined;
+  residentName: string;
+  organizationName: string;
+  /** `YYYY-MM-DD`, the night they were not in. */
+  night: string;
+}
+
 export type TemplateData = {
   staff_invitation: StaffInvitationData;
   portal_invitation: PortalInvitationData;
   password_reset: PasswordResetData;
   booking_confirmation: BookingConfirmationData;
   overdue_instalment_alert: OverdueInstalmentData;
+  guardian_leave_alert: GuardianLeaveData;
+  guardian_absence_alert: GuardianAbsenceData;
 };
 
 export interface RenderedMessage {
@@ -208,6 +233,54 @@ function layoutFor<K extends TemplateKey>(
           paragraphs: [
             fill(guardian ? c.bodyGuardian : c.bodyResident, values),
           ],
+          closing: [fill(c.contact, values)],
+        },
+      };
+    }
+    case "guardian_leave_alert": {
+      const d = data as GuardianLeaveData;
+      const c = copy.guardianLeave;
+      const from = formatCalendarDate(d.fromNight, locale);
+      const to = formatCalendarDate(d.toNight, locale);
+      const approved = d.decision === "approved";
+      const values = {
+        organization: d.organizationName,
+        resident: d.residentName,
+        period: d.fromNight === d.toNight ? from : `${from} – ${to}`,
+      };
+      const subject = fill(
+        approved ? c.subjectApproved : c.subjectDeclined,
+        values,
+      );
+      return {
+        subject,
+        layout: {
+          ...base,
+          title: subject,
+          greeting: greetingFor(locale, d.recipientName),
+          paragraphs: [
+            fill(approved ? c.bodyApproved : c.bodyDeclined, values),
+          ],
+          closing: [fill(c.contact, values)],
+        },
+      };
+    }
+    case "guardian_absence_alert": {
+      const d = data as GuardianAbsenceData;
+      const c = copy.guardianAbsence;
+      const values = {
+        organization: d.organizationName,
+        resident: d.residentName,
+        night: formatCalendarDate(d.night, locale),
+      };
+      const subject = fill(c.subject, values);
+      return {
+        subject,
+        layout: {
+          ...base,
+          title: subject,
+          greeting: greetingFor(locale, d.recipientName),
+          paragraphs: [fill(c.body, values)],
           closing: [fill(c.contact, values)],
         },
       };

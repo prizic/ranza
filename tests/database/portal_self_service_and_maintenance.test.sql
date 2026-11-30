@@ -20,7 +20,7 @@
 -- transaction, the altered object printed first, and the named assertions seen
 -- red; see the commit message of the slice for the output.
 begin;
-select plan(117);
+select plan(144);
 
 insert into public.users (id, email) values
   ('d9000001-0000-4000-8000-000000000001', 'ps-manager@example.test'),
@@ -787,7 +787,8 @@ select app.set_request_context('d9100001-0000-4000-8000-000000000001');
 -- nothing.
 set local role none;
 select set_config('ps.first_request',
-  (select id::text from public.attendance_leave_requests), true);
+  (select id::text from public.attendance_leave_requests
+    where organization_id = 'd9a00001-0000-4000-8000-000000000001'), true);
 set local role ranza_app;
 select app.set_request_context('d9100001-0000-4000-8000-000000000001');
 
@@ -1141,6 +1142,233 @@ select is(
   (select wifi_password from app.resident_property_portal_info(
      'd9d00001-0000-4000-8000-000000000001')),
   null, 'PS-S1-49: a manager who is not a Resident reads no Stay through the Resident path');
+
+-- ---------------------------------------------------------------------------
+-- Guardian alerts: who is told what, and by whom it is asked (RANZ-112)
+-- ---------------------------------------------------------------------------
+
+set local role none;
+
+insert into public.guest_particulars
+  (guest_id, organization_id, guardian_name, guardian_phone, guardian_email)
+values
+  ('d9e00001-0000-4000-8000-000000000001', 'd9a00001-0000-4000-8000-000000000001',
+   'Mr Veli', '+905551112233', 'veli@example.test');
+
+-- The roll call, as the desk calls it: absent two nights ago and excused by
+-- leave, absent three nights ago and in by the second call, absent last night
+-- with nothing to excuse it.
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+
+insert into public.attendance_leaves
+  (organization_id, property_id, stay_id, from_night, to_night)
+values
+  ('d9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+   'd9d00001-0000-4000-8000-000000000001',
+   app.property_today('d9b00001-0000-4000-8000-000000000001') - 2,
+   app.property_today('d9b00001-0000-4000-8000-000000000001') - 2);
+insert into public.attendance_leave_reasons
+  (leave_id, organization_id, property_id, reason)
+select id, organization_id, property_id, 'A night with her aunt'
+  from public.attendance_leaves
+ where from_night = app.property_today('d9b00001-0000-4000-8000-000000000001') - 2;
+
+insert into public.attendance_marks
+  (organization_id, property_id, stay_id, night, status)
+select 'd9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+       'd9d00001-0000-4000-8000-000000000001',
+       app.property_today('d9b00001-0000-4000-8000-000000000001') + mark.night_offset,
+       mark.status
+  from (values (-1, 'absent'), (-2, 'absent'), (-3, 'absent'), (-3, 'present'))
+       as mark (night_offset, status);
+
+select ok(
+  has_function_privilege('ranza_worker', 'app.guardian_alerts_pending()', 'execute')
+    and has_function_privilege('ranza_worker', 'app.organizations_with_guardian_alerts_due()', 'execute')
+    and has_function_privilege('ranza_worker', 'notifications.enqueue_for_worker(uuid, text, text, text, text, text, text, text, text)', 'execute'),
+  'PS-S4-01: the worker may ask what a guardian is to be told, and queue it');
+
+select ok(
+  not has_function_privilege('ranza_app', 'app.guardian_alerts_pending()', 'execute')
+    and not has_function_privilege('ranza_app', 'app.organizations_with_guardian_alerts_due()', 'execute')
+    and not has_function_privilege('ranza_app', 'notifications.enqueue_for_worker(uuid, text, text, text, text, text, text, text, text)', 'execute')
+    and not has_function_privilege('ranza_auth', 'app.guardian_alerts_pending()', 'execute')
+    and not has_function_privilege('ranza_app', 'app.guardian_alert_candidates(uuid)', 'execute')
+    and not has_function_privilege('ranza_worker', 'app.guardian_alert_candidates(uuid)', 'execute'),
+  'PS-S4-02: no request, no credential role, and not even the worker may read a guardian''s contact except through the two functions');
+
+set local role ranza_worker;
+
+select throws_ok(
+  $$ select * from app.guardian_alerts_pending() $$,
+  '42501', null,
+  'PS-S4-03: with no Organization context the worker is told nothing');
+
+select throws_ok(
+  $$ select notifications.enqueue_for_worker(
+       'd9a00001-0000-4000-8000-000000000001', 'email', 'veli@example.test', 'tr',
+       'guardian_test', 'Subject', 'Body', null, 'test-key-1') $$,
+  '42501', null,
+  'PS-S4-03: nor may it queue anything');
+
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'guardian-alerts-test');
+
+select results_eq(
+  $$ select kind, subject_id, resident_name, guardian_name, guardian_phone,
+            guardian_email, amount_minor, currency, locale
+       from app.guardian_alerts_pending() where kind = 'instalment_overdue' $$,
+  $$ values ('instalment_overdue'::text, 'd9f30001-0000-4000-8000-000000000001'::text,
+             'Portal Student A'::text, 'Mr Veli'::text, '+905551112233'::text,
+             'veli@example.test'::text, 60000::bigint, 'TRY'::text, 'tr'::text) $$,
+  'PS-S4-04: an instalment the standing calls overdue is due to the guardian, with what is still owed on it');
+
+select results_eq(
+  $$ select leave_status from app.guardian_alerts_pending()
+      where kind = 'leave_decided' order by leave_status $$,
+  $$ values ('approved'::text), ('declined') $$,
+  'PS-S4-05: a leave decided either way is due to the guardian');
+
+select results_eq(
+  $$ select (night - app.property_today('d9b00001-0000-4000-8000-000000000001'))::int
+       from app.guardian_alerts_pending() where kind = 'absence' $$,
+  $$ values (-1) $$,
+  'PS-S4-06: of three absent nights, only the one with no leave and no later answer present is due: one excused by leave and one answered present are not');
+
+select is(
+  (select count(*)::int from app.guardian_alerts_pending() where kind = 'instalment_overdue'
+     and subject_id = 'd9f30002-0000-4000-8000-000000000001'),
+  0, 'PS-S4-07: an instalment still to come is not due');
+
+select is(
+  (select count(*)::int from app.guardian_alerts_pending() where stay_id <> 'd9d00001-0000-4000-8000-000000000001'),
+  0, 'PS-S4-08: and nothing for a Resident whose guardian has not been recorded');
+
+select is(
+  notifications.enqueue_for_worker(
+    'd9a00001-0000-4000-8000-000000000001', 'email', 'veli@example.test', 'tr',
+    'guardian_overdue_alert', 'Subject', 'Body', null,
+    'guardian_overdue_v1:d9f30001-0000-4000-8000-000000000001:email'),
+  true, 'PS-S4-09: the worker queues a message in its own Organization');
+
+select is(
+  notifications.enqueue_for_worker(
+    'd9a00001-0000-4000-8000-000000000001', 'email', 'veli@example.test', 'tr',
+    'guardian_overdue_alert', 'Subject', 'Body', null,
+    'guardian_overdue_v1:d9f30001-0000-4000-8000-000000000001:email'),
+  false, 'PS-S4-10: the same cause queued again is one message and says so');
+
+select is(
+  (select count(*)::int from app.guardian_alerts_pending() where kind = 'instalment_overdue'),
+  0, 'PS-S4-11: once a message for an instalment exists, it is no longer due, on any channel');
+
+select throws_ok(
+  $$ select notifications.enqueue_for_worker(
+       'd9a00002-0000-4000-8000-000000000001', 'email', 'veli@example.test', 'tr',
+       'guardian_test', 'Subject', 'Body', null, 'test-key-2') $$,
+  '42501', null,
+  'PS-S4-12: the worker cannot queue into an Organization its transaction is not scoped to');
+
+select app.set_worker_context('d9a00002-0000-4000-8000-000000000001', 'guardian-alerts-test');
+select is(
+  (select count(*)::int from app.guardian_alerts_pending()),
+  0, 'PS-S4-13: a worker scoped to another Organization is told nothing of the first''s guardians');
+
+select ok(
+  (select count(*) from app.organizations_with_guardian_alerts_due()) = 1
+    and (select organization_id from app.organizations_with_guardian_alerts_due())
+        = 'd9a00001-0000-4000-8000-000000000001',
+  'PS-S4-14: the worker learns which Organization has somebody to write to, and which only');
+
+-- Turned off, then suspended.
+set local role none;
+update public.guest_particulars set guardian_alerts = false
+ where guest_id = 'd9e00001-0000-4000-8000-000000000001';
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'guardian-alerts-test');
+select is(
+  (select count(*)::int from app.guardian_alerts_pending()),
+  0, 'PS-S4-15: a guardian whose alerts are off is told nothing');
+
+set local role none;
+update public.guest_particulars set guardian_alerts = true
+ where guest_id = 'd9e00001-0000-4000-8000-000000000001';
+update public.guest_particulars set guardian_email = null, guardian_phone = null
+ where guest_id = 'd9e00001-0000-4000-8000-000000000001';
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'guardian-alerts-test');
+select is(
+  (select count(*)::int from app.guardian_alerts_pending()),
+  0, 'PS-S4-16: nor one with no email and no phone to tell');
+
+set local role none;
+update public.guest_particulars set guardian_email = 'veli@example.test'
+ where guest_id = 'd9e00001-0000-4000-8000-000000000001';
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'guardian-alerts-test');
+select cmp_ok(
+  (select count(*)::int from app.guardian_alerts_pending()), '>', 0,
+  'PS-S4-17: control: with the contact back, the guardian is due something');
+set local role none;
+update public.organizations set status = 'suspended'
+ where id = 'd9a00001-0000-4000-8000-000000000001';
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'guardian-alerts-test');
+select is(
+  (select count(*)::int from app.guardian_alerts_pending()),
+  0, 'PS-S4-17: nor anybody of an Organization that has been suspended');
+
+set local role none;
+update public.organizations set status = 'active'
+ where id = 'd9a00001-0000-4000-8000-000000000001';
+
+-- Recording the contact.
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+
+select lives_ok(
+  $$ select app.record_guardian_contact(
+       'd9e00001-0000-4000-8000-000000000001', '  Veli.New@Example.Test ', false) $$,
+  'PS-S4-18: the desk records the guardian''s email and turns alerts off');
+
+select results_eq(
+  $$ select guardian_email, guardian_alerts, guardian_phone
+       from public.guest_particulars
+      where guest_id = 'd9e00001-0000-4000-8000-000000000001' $$,
+  $$ values ('veli.new@example.test'::text, false, null::text) $$,
+  'PS-S4-19: it is kept in the form it will be written to');
+
+select lives_ok(
+  $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', null, true) $$,
+  'PS-S4-20: turning alerts back on leaves the email as it was');
+
+select is(
+  (select guardian_email from public.guest_particulars
+    where guest_id = 'd9e00001-0000-4000-8000-000000000001'),
+  'veli.new@example.test', 'PS-S4-20: untouched');
+
+select throws_ok(
+  $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', 'not an address') $$,
+  '23514', null,
+  'PS-S4-21: something that is not an address is refused by the table');
+
+select app.set_request_context('d9000003-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', 'x@example.test') $$,
+  '42501', null,
+  'PS-S4-22: a housekeeper, who does not take bookings, cannot record it');
+
+select app.set_request_context('d9000004-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', 'x@example.test') $$,
+  '42501', null,
+  'PS-S4-22: nor another Organization''s manager');
+
+select app.set_request_context('d9100001-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', 'x@example.test') $$,
+  '42501', null,
+  'PS-S4-22: nor the Resident, who could otherwise point their own guardian''s alerts anywhere');
 
 -- The history is the table's own and not only a missing grant: the owner has
 -- every grant, so only the trigger refuses.

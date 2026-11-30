@@ -125,6 +125,31 @@ export function GuestParticularsFields({
             </label>
           </div>
         ))}
+        <label className="grid gap-1.5 text-sm font-medium">
+          {t("guardianEmail")}
+          <Input
+            autoComplete="off"
+            className={fieldClassName}
+            maxLength={254}
+            name="guardianEmail"
+            type="email"
+          />
+        </label>
+        <div className="grid content-start gap-1.5 text-sm">
+          <input name="guardianAlertsShown" type="hidden" value="1" />
+          <label className="flex items-center gap-2 font-medium">
+            <input
+              className="size-4 accent-primary"
+              defaultChecked
+              name="guardianAlerts"
+              type="checkbox"
+            />
+            {t("guardianAlerts")}
+          </label>
+          <span className="text-muted-foreground">
+            {t("guardianAlertsHint")}
+          </span>
+        </div>
       </div>
     </DialogSection>
   );

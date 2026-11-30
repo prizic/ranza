@@ -1,3 +1,7 @@
+import {
+  createGuardianAlerts,
+  type GuardianAlerts,
+} from "@ranza/adapter-notifications";
 import { createDayCloser, type DayCloser } from "@ranza/business-day";
 import {
   assertUnprivileged,
@@ -147,6 +151,7 @@ export interface Composition {
   notifications: NotificationDispatcher;
   closer: DayCloser;
   instalments: InstalmentPoster;
+  guardianAlerts: GuardianAlerts;
   dataExport: ExportRunner;
   webhooks: WebhookDelivery;
   imports: ImportSweeper;
@@ -196,6 +201,7 @@ export async function createComposition(): Promise<Composition> {
     }),
     closer: createDayCloser({ db }),
     instalments: createInstalmentPoster({ db }),
+    guardianAlerts: createGuardianAlerts({ db }),
     dataExport: createExportRunner({ db }),
     webhooks: createWebhookDelivery({ db, allowLoopbackHttp }),
     imports: createImportSweeper({ db }),

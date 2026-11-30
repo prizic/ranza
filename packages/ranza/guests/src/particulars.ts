@@ -42,6 +42,9 @@ function trimmed(value: string | null): string | null {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** As `guest_particulars_guardian_email_check` reads an address. */
+const GUARDIAN_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const GUARDIAN_EMAIL_MAX = 254;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 const OTHER_DOCUMENT_NUMBER = /^[A-Z0-9]+$/;
 
@@ -159,7 +162,27 @@ function normalize(input: GuestParticulars): GuestParticulars {
 
 /** Whether nothing was typed, so there is nothing to record. */
 function isBlank(particulars: GuestParticulars): boolean {
-  return Object.values(particulars).every((value) => value === null);
+  return Object.values(particulars).every(
+    (value) => value === null || value === undefined,
+  );
+}
+
+/** The guardian's address and whether they are written to, or nothing typed. */
+function guardianContactOf(input: GuestParticulars): {
+  email: string | null;
+  alerts: boolean | null;
+} {
+  const email = trimmed(input.guardianEmail ?? null)?.toLowerCase() ?? null;
+  if (
+    email !== null &&
+    (email.length > GUARDIAN_EMAIL_MAX || !GUARDIAN_EMAIL.test(email))
+  ) {
+    throw new GuestParticularsError(
+      "that is not an email address",
+      "guardianEmail",
+    );
+  }
+  return { email, alerts: input.guardianAlerts ?? null };
 }
 
 /**
@@ -174,26 +197,24 @@ export async function recordParticularsWithin(
   input: GuestParticulars,
 ): Promise<void> {
   const particulars = normalize(input);
-  if (isBlank(particulars)) return;
+  const contact = guardianContactOf(input);
+  if (
+    isBlank(particulars) &&
+    contact.email === null &&
+    contact.alerts === null
+  ) {
+    return;
+  }
 
   try {
-    // From the call rather than of it: the function returns void, which the
-    // driver cannot hand back as a column.
-    await tx.$queryRaw`
-      select 1 as "recorded" from app.record_guest_particulars(
-        ${guestId}::uuid,
-        ${particulars.dateOfBirth}::date,
-        ${particulars.institution},
-        ${particulars.studyYear}::smallint,
-        ${particulars.guardianName},
-        ${particulars.guardianPhone},
-        ${particulars.emergencyName},
-        ${particulars.emergencyPhone},
-        ${particulars.nationality},
-        ${particulars.documentType},
-        ${particulars.documentNumber}
-      )
-    `;
+    if (!isBlank(particulars))
+      await recordParticulars(tx, guestId, particulars);
+    if (contact.email !== null || contact.alerts !== null) {
+      await tx.$queryRaw`
+        select 1 as "recorded" from app.record_guardian_contact(
+          ${guestId}::uuid, ${contact.email}, ${contact.alerts}::boolean)
+      `;
+    }
   } catch (error: unknown) {
     if (raised(error, INSUFFICIENT_PRIVILEGE)) {
       throw new GuestWriteError("the particulars were not recorded");
@@ -208,6 +229,30 @@ export async function recordParticularsWithin(
   }
 }
 
+async function recordParticulars(
+  tx: GuestWriteClient,
+  guestId: string,
+  particulars: GuestParticulars,
+): Promise<void> {
+  // From the call rather than of it: the function returns void, which the
+  // driver cannot hand back as a column.
+  await tx.$queryRaw`
+    select 1 as "recorded" from app.record_guest_particulars(
+      ${guestId}::uuid,
+      ${particulars.dateOfBirth}::date,
+      ${particulars.institution},
+      ${particulars.studyYear}::smallint,
+      ${particulars.guardianName},
+      ${particulars.guardianPhone},
+      ${particulars.emergencyName},
+      ${particulars.emergencyPhone},
+      ${particulars.nationality},
+      ${particulars.documentType},
+      ${particulars.documentNumber}
+    )
+  `;
+}
+
 /**
  * Which field a check the checks above did not foresee refused. The one the
  * function raises itself is a date of birth in the future, and it is the
@@ -215,6 +260,9 @@ export async function recordParticularsWithin(
  */
 function violatedField(error: unknown): GuestParticularsField {
   const text = String((error as { message?: unknown }).message ?? "");
+  if (text.includes("guest_particulars_guardian_email_check")) {
+    return "guardianEmail";
+  }
   if (text.includes("guest_particulars_nationality_check"))
     return "nationality";
   if (text.includes("guest_particulars_document_number_check")) {
@@ -238,6 +286,8 @@ export async function readParticularsWithin(
            study_year::int                      as "studyYear",
            guardian_name                        as "guardianName",
            guardian_phone                       as "guardianPhone",
+           guardian_email                       as "guardianEmail",
+           guardian_alerts                      as "guardianAlerts",
            emergency_name                       as "emergencyName",
            emergency_phone                      as "emergencyPhone",
            nationality                          as "nationality",

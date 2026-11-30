@@ -47,3 +47,44 @@ export async function enqueueMessageWithin(
 
   return { enqueued: written === 1 };
 }
+
+/** What the worker's queueing needs of a transaction: it reads one answer back. */
+export interface WorkerQueueClient extends TenantClient {
+  $queryRawUnsafe<TResult = unknown>(
+    query: string,
+    ...values: unknown[]
+  ): Promise<TResult>;
+}
+
+/**
+ * Queueing, for the worker, inside the Organization context its transaction was
+ * scoped to by `app.set_worker_context()` (RANZ-112).
+ *
+ * The same message and the same idempotency as `enqueueMessageWithin`, by a
+ * different door: a request queues under its own membership, and the worker is
+ * nobody's member. The database refuses an Organization the transaction is not
+ * scoped to, so this cannot be pointed at somebody else's queue, and says which
+ * of "queued" and "already queued" happened because the function it calls can
+ * read the row back where a request cannot.
+ */
+export async function enqueueWorkerMessageWithin(
+  tx: WorkerQueueClient,
+  message: EnqueueMessage,
+): Promise<{ enqueued: boolean }> {
+  assertEnqueueable(message);
+
+  const [row] = await tx.$queryRawUnsafe<{ enqueued: boolean }[]>(
+    `select notifications.enqueue_for_worker(
+       $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9) as enqueued`,
+    message.organizationId,
+    message.channel,
+    message.recipient.trim(),
+    message.locale,
+    message.templateKey,
+    message.subject ?? "",
+    message.bodyText,
+    message.bodyHtml ?? null,
+    message.idempotencyKey,
+  );
+  return { enqueued: row?.enqueued === true };
+}

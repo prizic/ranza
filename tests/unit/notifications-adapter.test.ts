@@ -51,6 +51,20 @@ const DATA: TemplateData = {
     currency: "TRY",
     dueDate: "2026-11-15",
   },
+  guardian_leave_alert: {
+    recipientName: "Mr Veli",
+    residentName: "Amal",
+    organizationName: "Deniz Yurdu",
+    decision: "approved",
+    fromNight: "2026-12-04",
+    toNight: "2026-12-06",
+  },
+  guardian_absence_alert: {
+    recipientName: "Mr Veli",
+    residentName: "Amal",
+    organizationName: "Deniz Yurdu",
+    night: "2026-12-03",
+  },
 };
 
 describe("every template in every language", () => {
@@ -452,5 +466,80 @@ describe("the password reset sender", () => {
     await expect(run(input(provider("/en/x")))).rejects.toThrow(
       /was not sent: 422/,
     );
+  });
+});
+
+describe("guardian alerts (RANZ-112)", () => {
+  it("PS-S4-30: says the decision of a leave, and the nights it covers, in each language", () => {
+    for (const locale of LOCALES) {
+      const approved = renderMessage(
+        "guardian_leave_alert",
+        locale,
+        DATA.guardian_leave_alert,
+      );
+      const declined = renderMessage("guardian_leave_alert", locale, {
+        ...DATA.guardian_leave_alert,
+        decision: "declined",
+      });
+      expect(approved.bodyText).not.toBe(declined.bodyText);
+      expect(approved.subject).not.toBe(declined.subject);
+      expect(approved.bodyText).toContain("Amal");
+      expect(approved.bodyText).toMatch(/2026|٢٠٢٦/);
+    }
+  });
+
+  it("PS-S4-31: names one night once, and a stretch of nights as a range", () => {
+    const one = renderMessage("guardian_leave_alert", "en", {
+      ...DATA.guardian_leave_alert,
+      toNight: DATA.guardian_leave_alert.fromNight,
+    });
+    const many = renderMessage(
+      "guardian_leave_alert",
+      "en",
+      DATA.guardian_leave_alert,
+    );
+    expect(one.bodyText).not.toContain("–");
+    expect(many.bodyText).toContain("–");
+  });
+
+  it("PS-S4-32: never carries the reason for a leave, which is the Resident's and the desk's", () => {
+    const message = renderMessage("guardian_leave_alert", "tr", {
+      ...DATA.guardian_leave_alert,
+      reason: "a doctor's appointment",
+    } as never);
+    expect(message.bodyText).not.toContain("doctor");
+    expect(message.bodyHtml).not.toContain("doctor");
+  });
+
+  it("PS-S4-33: an absence names the night and tells the guardian to contact the residence", () => {
+    for (const locale of LOCALES) {
+      const message = renderMessage(
+        "guardian_absence_alert",
+        locale,
+        DATA.guardian_absence_alert,
+      );
+      expect(message.bodyText).toContain("Amal");
+      expect(message.bodyText).toMatch(/2026|٢٠٢٦/);
+    }
+  });
+
+  it("PS-S4-34: an sms is the text alone, with no subject and no markup", () => {
+    for (const key of [
+      "guardian_leave_alert",
+      "guardian_absence_alert",
+    ] as const) {
+      const sms = renderMessage(key, "tr", DATA[key] as never, "sms");
+      expect(sms.subject).toBe("");
+      expect(sms.bodyHtml).toBeNull();
+      expect(sms.bodyText.length).toBeGreaterThan(20);
+    }
+  });
+
+  it("PS-S4-35: a resident's name with markup in it is text, not markup", () => {
+    const message = renderMessage("guardian_absence_alert", "en", {
+      ...DATA.guardian_absence_alert,
+      residentName: "<script>alert(1)</script>",
+    });
+    expect(message.bodyHtml).not.toContain("<script>");
   });
 });

@@ -14,6 +14,8 @@ interface Particulars {
   studyYear: number | null;
   guardianName: string | null;
   guardianPhone: string | null;
+  guardianEmail?: string | null;
+  guardianAlerts?: boolean;
   emergencyName: string | null;
   emergencyPhone: string | null;
   nationality: string | null;
@@ -133,6 +135,11 @@ export function GuestParticularsFacts({
       ],
       [t("guardianName"), particulars.guardianName],
       [t("guardianPhone"), phone(particulars.guardianPhone)],
+      [t("guardianEmail"), particulars.guardianEmail ?? null],
+      [
+        t("guardianAlerts"),
+        particulars.guardianAlerts === false ? t("guardianAlertsOff") : null,
+      ],
       [t("emergencyName"), particulars.emergencyName],
       [t("emergencyPhone"), phone(particulars.emergencyPhone)],
     ] as const
