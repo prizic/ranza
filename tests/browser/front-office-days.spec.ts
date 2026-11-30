@@ -307,7 +307,7 @@ test.describe("Close the day, in English", () => {
 
     const dialog = page.getByRole("dialog");
     const final = dialog.getByText(
-      "Reopening a closed day is not available yet, so check the date before you close it.",
+      "Only an owner or manager can reopen a closed day, and only while it is the latest closed day, so check the date before you close it.",
     );
     const charges = dialog.getByText(
       /The close charges the night of every Guest/,
@@ -418,7 +418,7 @@ test.describe("In Arabic", () => {
       .first()
       .click();
     await expect(
-      page.getByRole("dialog").getByText(/إعادة فتح يوم مغلق غير متاحة بعد/),
+      page.getByRole("dialog").getByText(/لا يعيد فتح يوم مغلق إلا المالك أو المدير/),
     ).toBeVisible();
   });
 });

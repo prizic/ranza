@@ -57,6 +57,7 @@ export const KNOWN_ACTIONS = [
   "housekeeping.stayover_undone",
   "housekeeping.stayover_set",
   "business_day.closed",
+  "business_day.reopened",
   "maintenance_request.reported",
   "maintenance_request.moved",
   "maintenance_request.cancelled",
@@ -195,6 +196,7 @@ export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];
 export const CORRECTIONS: readonly KnownAction[] = [
   "reservation.check_in_reversed",
   "stay.check_out_reversed",
+  "business_day.reopened",
   "folio.line_reversed",
 ];
 

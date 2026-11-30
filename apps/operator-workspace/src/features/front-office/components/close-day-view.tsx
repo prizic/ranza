@@ -43,6 +43,7 @@ import {
 import { CloseDayCheckOut } from "./close-day-check-out";
 import type { FrontDeskReach } from "../reach";
 import { CloseDayDialog } from "./close-day-dialog";
+import { ReopenDayDialog } from "./reopen-day-dialog";
 import { FrontDeskRowMenu } from "./row-menu";
 
 /** How many waiting days are listed with what holds each (a month of them). */
@@ -565,6 +566,26 @@ export function CloseDayView({
           <p className="text-muted-foreground">{t("closeDay.recentEmpty")}</p>
         ) : (
           <>
+            {/* The one day that can be reopened is the latest close, so the
+                action sits above the list that names it and not on a row that
+                a phone lays out as a card. Only for who holds the permission:
+                the database still decides. */}
+            {day.mayReopen && day.recent[0] ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+                <p className="text-step--1 text-muted-foreground">
+                  {t("closeDay.reopenHint", {
+                    date: shortDay(day.recent[0].businessDate, locale),
+                  })}
+                </p>
+                <ReopenDayDialog
+                  businessDate={day.recent[0].businessDate}
+                  dateLabel={shortDay(day.recent[0].businessDate, locale)}
+                  key={day.recent[0].businessDate}
+                  locale={locale}
+                  propertyId={day.propertyId}
+                />
+              </div>
+            ) : null}
             {/* Below 640 px each close is a card: seven columns do not fit a
                 phone, and the ones that fell off the edge were the room
                 nights and what was left open (CLOSE-10). */}

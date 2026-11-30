@@ -8,6 +8,7 @@ import {
   CloseInputError,
   CloseReasonRequiredError,
   DayAlreadyClosedError,
+  ReopenDayError,
 } from "@ranza/business-day";
 import { getComposition } from "./composition";
 import { requireViewer } from "./viewer";
@@ -195,6 +196,79 @@ export async function closeWaitingDays(
       revalidatePath(`/${locale}/close-day`);
       return index === 0 ? outcome : "partial";
     }
+  }
+
+  revalidatePath(`/${locale}/close-day`);
+  return "done";
+}
+
+/**
+ * What the reopen dialog shows afterwards (ADR 0068).
+ *
+ * `notClosed` and `notLatest` are what a stale page produces — another desk
+ * reopened it, or a later day closed — and each says to refresh. Everything the
+ * database refuses for the caller itself is `refused`, one answer. `failed` is
+ * a fault, recorded, with nothing changed.
+ */
+export type ReopenDayOutcome =
+  | "idle"
+  | "done"
+  | "reasonTooShort"
+  | "reasonTooLong"
+  | "notClosed"
+  | "notLatest"
+  | "refused"
+  | "failed";
+
+const REOPEN_OUTCOME = {
+  not_permitted: "refused",
+  reason: "reasonTooShort",
+  not_closed: "notClosed",
+  not_latest: "notLatest",
+} as const;
+
+/**
+ * Reopening the most recent closed day, from the Close the day screen.
+ *
+ * Same funnel and the same absence of an application check as closing: whether
+ * this viewer may, and whether this is the day that can be, are the database's
+ * answers. The reason's bounds are measured here as well, so the dialog can
+ * say which way it missed.
+ */
+export async function reopenBusinessDay(
+  _previous: ReopenDayOutcome,
+  form: FormData,
+): Promise<ReopenDayOutcome> {
+  const locale = String(form.get("locale") ?? "");
+  if (!isSupportedLocale(locale)) return "failed";
+  const viewer = await requireViewer(locale);
+
+  const reason = String(form.get("reason") ?? "").trim();
+  const length = [...reason].length;
+  if (length < CLOSE_REASON.min) return "reasonTooShort";
+  if (length > CLOSE_REASON.max) return "reasonTooLong";
+
+  const propertyId = String(form.get("property") ?? "");
+  const businessDate = String(form.get("day") ?? "");
+  try {
+    await getComposition().businessDay.reopenDay(
+      viewer.userId,
+      propertyId,
+      businessDate,
+      reason,
+    );
+  } catch (error) {
+    if (is(error, ReopenDayError)) {
+      const refusal = (error as ReopenDayError).reason;
+      return REOPEN_OUTCOME[refusal];
+    }
+    if (is(error, CloseInputError)) return "refused";
+    console.error(
+      "reopening a business day failed unexpectedly",
+      { propertyId, businessDate },
+      error,
+    );
+    return "failed";
   }
 
   revalidatePath(`/${locale}/close-day`);

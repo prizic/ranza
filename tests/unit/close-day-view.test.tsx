@@ -35,6 +35,7 @@ import {
 vi.mock("../../apps/operator-workspace/src/server/close-day", () => ({
   closeBusinessDay: vi.fn(),
   closeWaitingDays: vi.fn(),
+  reopenBusinessDay: vi.fn(),
 }));
 // The in-place check-out reads the Departures list over the network; its own
 // behaviour is proven in the browser suite, here it is a button in its place.
@@ -83,6 +84,7 @@ const DUE: CloseTheDay = {
   nightsToCharge: { nights: 3, amountMinor: 450000, currency: "TRY" },
   nightsNotCharged: [],
   mayClose: true,
+  mayReopen: false,
   recent: [],
 };
 
@@ -490,7 +492,7 @@ describe("the dialog promises nothing that is not built either", () => {
   };
 
   for (const locale of supportedLocales) {
-    it(`the close dialog says a close is final until reopening exists, in ${locale}`, () => {
+    it(`the close dialog says who can reopen a closed day, and that it is the latest only, in ${locale}`, () => {
       show({ ...DUE, notArrived: [ARRIVAL] }, locale);
       fireEvent.click(screen.getAllByRole("button")[0]!);
       const dialog = screen.getByRole("dialog");
@@ -657,5 +659,47 @@ describe("a line that holds the day open names its booking (audit 2026-11-07, A-
         ?.getAttribute("href"),
     ).toBe(BOOKING);
     expect(screen.queryByText(messages.en.showOnRoomMap)).toBeNull();
+  });
+
+  describe("reopening the latest closed day (CD-DEF-02)", () => {
+    const LATEST = {
+      closeId: "d9000005-0000-4000-8000-000000000021",
+      businessDate: "2026-09-22",
+      closedAt: new Date("2026-09-23T04:01:00Z"),
+      closedBy: "deniz@example.test",
+      automatic: false,
+      arrived: 1,
+      departed: 1,
+      nightsOccupied: 3,
+      foliosLeftOpen: 0,
+      leftOpen: 0,
+      reason: null,
+      roomNightsCharged: 3,
+      roomRevenueMinor: null,
+      roomRevenueCurrency: null,
+      roomNightsNotCharged: 0,
+    };
+
+    it("is offered once, for the latest close, to a viewer who may", () => {
+      show({
+        ...DUE,
+        mayReopen: true,
+        recent: [
+          LATEST,
+          { ...LATEST, closeId: "x", businessDate: "2026-09-21" },
+        ],
+      });
+      const buttons = screen.getAllByRole("button", { name: /^Reopen / });
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]).toHaveTextContent("Reopen Sep 22");
+    });
+
+    it("is not offered to a viewer who may not, or when nothing is closed", () => {
+      show({ ...DUE, mayReopen: false, recent: [LATEST] });
+      expect(screen.queryByRole("button", { name: /^Reopen / })).toBeNull();
+      cleanup();
+      show({ ...DUE, mayReopen: true, recent: [] });
+      expect(screen.queryByRole("button", { name: /^Reopen / })).toBeNull();
+    });
   });
 });

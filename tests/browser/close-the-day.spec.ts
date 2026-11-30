@@ -173,7 +173,9 @@ test("a day with items open asks for a reason, and what it promises is built", a
   await expect(
     dialog.getByRole("heading", { name: /1 item is still open/ }),
   ).toBeVisible();
-  await expect(dialog.getByText(/not available yet/)).toBeVisible();
+  await expect(
+    dialog.getByText(/Only an owner or manager can reopen a closed day/),
+  ).toBeVisible();
   // Required: the button is muted, and says why, until a reason is written.
   await expect(dialog.getByRole("button", { name: /^Close / })).toBeDisabled();
   await expect(dialog.getByText("Add a reason to continue")).toBeVisible();
@@ -430,4 +432,67 @@ test("the close the day screen is in the rail, and mirrors in Arabic", async ({
   await page.goto(`/ar/close-day?property=${propertyId}`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByText(/جاهز للإغلاق/)).toBeVisible();
+});
+
+test("the latest closed day is reopened with a reason, and closed again (CD-DEF-02)", async ({
+  page,
+}) => {
+  const propertyId = aProperty();
+  await signIn(page);
+
+  await page.goto(`/en/close-day?property=${propertyId}`);
+  await page.getByRole("button", { name: /^Close / }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Close / })
+    .click();
+  await expect(page.getByText(/ is still open$/)).toBeVisible();
+
+  // The only close there is, so it is the latest: the screen offers to undo it.
+  const reopen = page.getByRole("button", { name: /^Reopen / });
+  await expect(reopen).toHaveCount(1);
+  await reopen.click();
+
+  const dialog = page.getByRole("dialog");
+  const confirm = dialog
+    .getByRole("button", { name: /^Reopen /, exact: false })
+    .last();
+  // Nothing can be sent without the reason the record will carry.
+  await expect(confirm).toBeDisabled();
+  await dialog
+    .getByLabel("Why is the day being reopened?")
+    .fill("closed before the late check-out");
+  await confirm.click();
+
+  // The day is waiting again, and the worker is not to close it behind the desk.
+  await expect(page.getByText(/is ready to close/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Reopen / })).toHaveCount(0);
+  expect(
+    psql(
+      `select (close.reopened_at is not null)::text || '|' || reopening.reason
+         from public.business_day_closes as close
+         join public.business_day_reopenings as reopening on reopening.close_id = close.id
+        where close.property_id = '${propertyId}'`,
+    ),
+  ).toBe("true|closed before the late check-out");
+  expect(
+    psql(
+      `select count(*) from app.properties_due_for_close()
+        where property_id = '${propertyId}'`,
+    ),
+  ).toBe("0");
+
+  // Closed again, as any day: one close in effect beside the one it undid.
+  await page.getByRole("button", { name: /^Close / }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /^Close / })
+    .click();
+  await expect(page.getByText(/ is still open$/)).toBeVisible();
+  expect(
+    psql(
+      `select count(*)::text || '|' || (count(*) filter (where reopened_at is null))::text
+         from public.business_day_closes where property_id = '${propertyId}'`,
+    ),
+  ).toBe("2|1");
 });

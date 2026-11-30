@@ -595,6 +595,7 @@ export interface Messages {
       | "amend"
       | "closeDay"
       | "reverseCheckOut"
+      | "reopenDay"
       | "manageFolio"
       | "closeFolio"
       | "postCharge"
@@ -3263,7 +3264,7 @@ export interface Messages {
       | "stayover_set",
       string
     >;
-    business_day: Record<"closed", string>;
+    business_day: Record<"closed" | "reopened", string>;
     property: Record<"configured", string>;
     organization: Record<"configured", string>;
     price_list: Record<"changed", string>;
@@ -3410,8 +3411,8 @@ export interface Messages {
   /**
    * Close the day (ADR 0034). `{date}` is a business date, already formatted;
    * `{time}` is the Property's cutoff. Nothing here mentions Accounting or says
-   * a close cannot be undone: nothing receives the day's totals yet, and
-   * reopening a day is designed and deferred.
+   * a close cannot be undone: nothing receives the day's totals yet, and the
+   * most recent closed day can be reopened by an owner or manager (ADR 0068).
    */
   closeDay: {
     at: string;
@@ -3500,6 +3501,19 @@ export interface Messages {
     refused: string;
     recentTitle: string;
     recentEmpty: string;
+    reopenHint: string;
+    reopenAction: string;
+    reopening: string;
+    reopenTitle: string;
+    reopenSummary: string;
+    reopenWhy: string;
+    reopenReasonExample: string;
+    keepClosed: string;
+    reopenNotClosed: string;
+    reopenNotLatest: string;
+    reopenRefused: string;
+    reopenFailed: string;
+    reopenDone: string;
     day: string;
     closedBy: string;
     automatically: string;
@@ -4381,6 +4395,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "Rezervasyon ve konaklama değiştirme, oda taşıma",
         closeDay: "Günü kapatma (iş günü sonu)",
         reverseCheckOut: "Yapılmış bir çıkışı geri alma",
+        reopenDay: "Kapatılmış son günü yeniden açma",
         manageFolio: "Folyo (misafir hesabı) açma ve kapatma",
         closeFolio:
           "Bakiyesi olan bir folyoyu kapatma, kapalı folyoyu yeniden açma",
@@ -7377,7 +7392,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         stayover_undone: "Dolu oda temizliği geri alındı",
         stayover_set: "Dolu oda temizlik düzeni değiştirildi",
       },
-      business_day: { closed: "Gün kapatıldı" },
+      business_day: { closed: "Gün kapatıldı", reopened: "Gün yeniden açıldı" },
       property: { configured: "Tesis ayarları değiştirildi" },
       organization: { configured: "Organizasyon yeniden adlandırıldı" },
       price_list: { changed: "Gecelik fiyatlar değiştirildi" },
@@ -7665,7 +7680,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       dialogOpen:
         "{n, plural, one {# kayıt hâlâ açık. Gerekçenizle birlikte kapanışa kaydedilir.} other {# kayıt hâlâ açık. Gerekçenizle birlikte kapanışa kaydedilir.}}",
       final:
-        "Kapatılmış bir günü yeniden açmak henüz mümkün değil; kapatmadan önce tarihi kontrol edin.",
+        "Kapatılmış bir günü yalnızca sahip ya da yönetici, en son kapatılan gün olduğu sürece yeniden açabilir; kapatmadan önce tarihi kontrol edin.",
       keepOpen: "Şimdi değil",
       dismissed: "Tamam",
       reasonHint:
@@ -7680,6 +7695,25 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Bu gün şu anda kapatılamıyor. Bu pencereyi kapattığınızda sayfa kapatılabilecek günü gösterecek.",
       recentTitle: "Son kapatılan günler",
       recentEmpty: "Bu tesiste henüz kapatılmış bir gün yok.",
+      reopenHint:
+        "En son kapatılan gün, {date}, yanlışlıkla kapatıldıysa yeniden açılabilir.",
+      reopenAction: "{date} gününü yeniden aç",
+      reopening: "Yeniden açılıyor",
+      reopenTitle: "Bu gün yeniden açılsın mı?",
+      reopenSummary:
+        "Gün yeniden açık sayılır: o güne kayıt girilebilir ve gün tekrar kapatılabilir. Önceki kapanış silinmez, kayıtta kalır; gecelik ücretler geri alınmaz, yeniden kapatmada yalnızca eksik olanlar işlenir. Otomatik kapanış bu günü kendiliğinden kapatmaz.",
+      reopenWhy: "Gün neden yeniden açılıyor?",
+      reopenReasonExample:
+        "Örneğin: Kapanıştan sonra bir çıkış düzeltilmeliydi",
+      keepClosed: "Kapalı kalsın",
+      reopenNotClosed: "Bu gün artık kapalı değil. Sayfayı yenileyin.",
+      reopenNotLatest:
+        "Bu, en son kapatılan gün değil; önce sonrakini yeniden açın. Sayfayı yenileyin.",
+      reopenRefused: "Bu gün yeniden açılamıyor.",
+      reopenFailed:
+        "Gün yeniden açılamadı; bir sorun oluştu ve kaydedildi. Biraz sonra tekrar deneyin.",
+      reopenDone:
+        "Gün yeniden açıldı. Kapanış bekleyen günler arasında; hazır olduğunda yeniden kapatın.",
       day: "Gün",
       closedBy: "Kapatan",
       automatically: "Otomatik",
@@ -8595,6 +8629,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "Change bookings and stays, and move Guests",
         closeDay: "Close the day (end of the business day)",
         reverseCheckOut: "Undo a check-out that was made",
+        reopenDay: "Reopen the latest closed day",
         manageFolio: "Open and close a Folio (a guest’s bill)",
         closeFolio:
           "Close a Folio that still has a balance, and reopen a closed one",
@@ -11600,7 +11635,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         stayover_undone: "Cleaning of a room in use taken back",
         stayover_set: "Schedule for cleaning rooms in use changed",
       },
-      business_day: { closed: "Day closed" },
+      business_day: { closed: "Day closed", reopened: "Day reopened" },
       property: { configured: "Property settings changed" },
       organization: { configured: "Organization renamed" },
       price_list: { changed: "Nightly rates changed" },
@@ -11889,7 +11924,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       dialogOpen:
         "{n, plural, one {# item is still open. It is recorded with the close, with your reason.} other {# items are still open. They are recorded with the close, with your reason.}}",
       final:
-        "Reopening a closed day is not available yet, so check the date before you close it.",
+        "Only an owner or manager can reopen a closed day, and only while it is the latest closed day, so check the date before you close it.",
       keepOpen: "Not now",
       dismissed: "Done",
       reasonHint:
@@ -11903,6 +11938,25 @@ export const messages: Record<SupportedLocale, Messages> = {
         "This day cannot be closed right now. Dismiss this and the page will show the day that can be closed.",
       recentTitle: "Recently closed",
       recentEmpty: "No day has been closed here yet.",
+      reopenHint:
+        "The latest closed day, {date}, can be reopened if it was closed by mistake.",
+      reopenAction: "Reopen {date}",
+      reopening: "Reopening",
+      reopenTitle: "Reopen this day?",
+      reopenSummary:
+        "The day counts as open again: it takes entries and can be closed again. The earlier close is not deleted and stays on the record; room nights are not taken back, and closing again charges only the ones still missing. The automatic close will not close this day by itself.",
+      reopenWhy: "Why is the day being reopened?",
+      reopenReasonExample:
+        "For example: A check-out had to be corrected after the close",
+      keepClosed: "Keep it closed",
+      reopenNotClosed: "That day is no longer closed. Refresh the page.",
+      reopenNotLatest:
+        "That is not the latest closed day; reopen the later one first. Refresh the page.",
+      reopenRefused: "That day cannot be reopened.",
+      reopenFailed:
+        "The day could not be reopened: something went wrong, and it was recorded. Try again in a moment.",
+      reopenDone:
+        "The day is open again. It is among the days waiting to close; close it again when it is ready.",
       day: "Day",
       closedBy: "Closed by",
       automatically: "Automatically",
@@ -12796,6 +12850,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "تعديل الحجوزات والإقامات ونقل النزلاء",
         closeDay: "إغلاق اليوم (نهاية يوم العمل)",
         reverseCheckOut: "التراجع عن مغادرة سُجّلت",
+        reopenDay: "إعادة فتح آخر يوم مغلق",
         manageFolio: "فتح وإغلاق الحساب (فاتورة النزيل)",
         closeFolio: "إغلاق حساب لا يزال عليه رصيد، وإعادة فتح حساب مغلق",
         postCharge: "تسجيل رسم على الحساب",
@@ -15732,7 +15787,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         stayover_undone: "تم التراجع عن تنظيف غرفة مشغولة",
         stayover_set: "تم تغيير جدول تنظيف الغرف المشغولة",
       },
-      business_day: { closed: "أُغلق اليوم" },
+      business_day: { closed: "أُغلق اليوم", reopened: "أُعيد فتح اليوم" },
       property: { configured: "تم تغيير إعدادات المنشأة" },
       organization: { configured: "تمت إعادة تسمية المؤسسة" },
       price_list: { changed: "تم تغيير أسعار الليلة" },
@@ -16023,7 +16078,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       dialogOpen:
         "{n, plural, zero {لا شيء مفتوح.} one {ما زال عنصر واحد مفتوحًا. سيُسجَّل مع الإغلاق مع سببك.} two {ما زال عنصران مفتوحين. سيُسجَّلان مع الإغلاق مع سببك.} few {ما زالت # عناصر مفتوحة. ستُسجَّل مع الإغلاق مع سببك.} many {ما زال # عنصرًا مفتوحًا. ستُسجَّل مع الإغلاق مع سببك.} other {ما زال # عنصر مفتوحًا. ستُسجَّل مع الإغلاق مع سببك.}}",
       final:
-        "إعادة فتح يوم مغلق غير متاحة بعد، لذا تحقّق من التاريخ قبل الإغلاق.",
+        "لا يعيد فتح يوم مغلق إلا المالك أو المدير، وفقط ما دام آخر يوم مغلق، لذا تحقّق من التاريخ قبل الإغلاق.",
       keepOpen: "ليس الآن",
       dismissed: "تم",
       reasonHint:
@@ -16036,6 +16091,23 @@ export const messages: Record<SupportedLocale, Messages> = {
         "لا يمكن إغلاق هذا اليوم الآن. أغلق هذه النافذة وستعرض الصفحة اليوم الذي يمكن إغلاقه.",
       recentTitle: "أيام أُغلقت مؤخرًا",
       recentEmpty: "لم يُغلق أي يوم هنا بعد.",
+      reopenHint: "يمكن إعادة فتح آخر يوم مغلق، {date}، إن أُغلق بالخطأ.",
+      reopenAction: "إعادة فتح {date}",
+      reopening: "جارٍ إعادة الفتح",
+      reopenTitle: "هل تريد إعادة فتح هذا اليوم؟",
+      reopenSummary:
+        "يعود اليوم مفتوحًا: يقبل التسجيل ويمكن إغلاقه من جديد. لا يُحذف الإغلاق السابق ويبقى في السجل؛ ولا تُسترد ليالي الغرف، وعند الإغلاق مجددًا تُحتسب الليالي الناقصة فقط. ولن يغلق الإغلاق التلقائي هذا اليوم من تلقاء نفسه.",
+      reopenWhy: "لماذا يُعاد فتح اليوم؟",
+      reopenReasonExample: "مثال: كان لا بد من تصحيح مغادرة بعد الإغلاق",
+      keepClosed: "إبقاؤه مغلقًا",
+      reopenNotClosed: "هذا اليوم لم يعد مغلقًا. حدّث الصفحة.",
+      reopenNotLatest:
+        "هذا ليس آخر يوم مغلق؛ أعد فتح اليوم الأحدث أولًا. حدّث الصفحة.",
+      reopenRefused: "لا يمكن إعادة فتح هذا اليوم.",
+      reopenFailed:
+        "تعذّرت إعادة فتح اليوم: حدث خطأ وتم تسجيله. حاول مجددًا بعد قليل.",
+      reopenDone:
+        "أُعيد فتح اليوم. هو الآن بين الأيام المنتظرة للإغلاق؛ أغلقه من جديد حين يكون جاهزًا.",
       day: "اليوم",
       closedBy: "أُغلق بواسطة",
       automatically: "تلقائيًا",
