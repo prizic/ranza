@@ -7,7 +7,7 @@
 --
 -- Dates are the Property's own today, never a fixed day.
 begin;
-select plan(141);
+select plan(144);
 
 insert into public.users (id, email) values
   ('d8000001-0000-4000-8000-000000000001', 'tx-manager@example.test'),
@@ -448,6 +448,36 @@ select throws_ok(
   $$select app.refund_payment('d8e00000-0000-4000-8000-000000000003', 100, 'cash', 'Not our Folio', null)$$,
   '42501', NULL,
   'TX-S5-10: a Folio of another Organization cannot be refunded');
+
+-- The two refund caps agree for every line an application path can post, since
+-- credit comes only from payments there. They diverge for a credit the migration
+-- role writes straight in (a data fix): the Folio then holds credit nobody paid.
+reset role;
+select app.set_request_context('d8000001-0000-4000-8000-000000000001');
+select lives_ok(
+  $$insert into public.folio_lines
+      (organization_id, property_id, folio_id, line_type, description, amount_minor)
+    values ('d8a00000-0000-4000-8000-000000000001', 'd8c00000-0000-4000-8000-000000000001',
+            'd8e00000-0000-4000-8000-000000000002', 'credit', 'Data fix, credit nobody paid', -2000)$$,
+  'TX-S5-11: fixture, 20.00 of credit that was never paid, written by the migration role');
+set local role ranza_app;
+select app.set_request_context('d8000001-0000-4000-8000-000000000001');
+select throws_ok(
+  $$select app.refund_payment('d8e00000-0000-4000-8000-000000000002', 1000, 'cash', 'Not paid, so not refundable', null)$$,
+  'RZT03', 'a refund cannot exceed what was paid and not yet refunded',
+  'TX-S5-12: credit held does not make an unpaid amount refundable: the paid cap binds, not the credit cap');
+
+-- Put the Folio back where the sections below expect it: nothing owed.
+reset role;
+select app.set_request_context('d8000001-0000-4000-8000-000000000001');
+select lives_ok(
+  $$insert into public.folio_lines
+      (organization_id, property_id, folio_id, line_type, description, amount_minor)
+    values ('d8a00000-0000-4000-8000-000000000001', 'd8c00000-0000-4000-8000-000000000001',
+            'd8e00000-0000-4000-8000-000000000002', 'charge', 'Data fix, the credit taken back', 2000)$$,
+  'TX-S5-13: fixture, the data fix is undone by an equal charge');
+set local role ranza_app;
+select app.set_request_context('d8000001-0000-4000-8000-000000000001');
 
 -- ---------------------------------------------------------------------------
 -- 6. Split Folios: the second never takes the first one's place
