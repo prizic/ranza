@@ -51,7 +51,15 @@ const FRONT_OFFICE = [
 
 /** The pages each shipped role is offered, besides Today. */
 const OFFERED: Record<string, string[]> = {
-  housekeeping: ["guest-experience", "housekeeping", "maintenance", "tasks"],
+  // Inventory: the shipped Housekeeping role holds inventory.view, to see the
+  // linen and supplies it works from and change none of them (INV-S1-06).
+  housekeeping: [
+    "guest-experience",
+    "housekeeping",
+    "maintenance",
+    "tasks",
+    "inventory",
+  ],
   finance: ["departures", "finance", "maintenance", "analytics", "data-export"],
   front_desk: [
     ...FRONT_OFFICE,
