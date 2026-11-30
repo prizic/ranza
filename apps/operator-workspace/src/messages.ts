@@ -30,6 +30,10 @@ import {
 } from "./features/imports/messages";
 import { tasksMessages, type TasksMessages } from "./features/tasks/messages";
 import {
+  inventoryMessages,
+  type InventoryMessages,
+} from "./features/inventory/messages";
+import {
   portalDeskMessages,
   type PortalDeskMessages,
 } from "./features/portal-desk/messages";
@@ -658,6 +662,9 @@ export interface Messages {
       | "manageMaintenance"
       | "takeOutOfOrder"
       | "manageEquipment"
+      | "viewInventory"
+      | "manageInventory"
+      | "adjustInventory"
       | "readAudit"
       | "manageConfiguration"
       | "manageRates"
@@ -2565,6 +2572,7 @@ export interface Messages {
   /** The desk layouts of Today (docs/features/today-layouts). */
   todayLayouts: TodayLayoutsMessages;
   imports: ImportsMessages;
+  inventory: InventoryMessages;
   portalDesk: PortalDeskMessages;
   brandingPresentation: BrandingPresentationMessages;
   featureConfig: FeatureConfigMessages;
@@ -3570,6 +3578,7 @@ export interface Messages {
     | "rooms"
     | "maintenance"
     | "work"
+    | "inventory"
     | "staff"
     | "hr"
     | "settings",
@@ -3765,6 +3774,19 @@ export interface Messages {
       string
     >;
     ap: Record<"bill_recorded" | "payment_recorded" | "bill_voided", string>;
+    inventory: Record<
+      | "location_created"
+      | "location_changed"
+      | "item_created"
+      | "item_changed"
+      | "movement_posted"
+      | "movement_reversed"
+      | "stock_transferred"
+      | "stock_count_started"
+      | "stock_count_posted"
+      | "stock_count_cancelled",
+      string
+    >;
   };
   auditSubject: Record<
     | "reservation"
@@ -3808,6 +3830,10 @@ export interface Messages {
     | "ap_bill"
     | "brand_custom_domain"
     | "feature_configuration",
+    | "inventory_location"
+    | "inventory_item"
+    | "inventory_movement"
+    | "inventory_stock_count",
     string
   >;
 
@@ -5105,6 +5131,11 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageMaintenance: "Bakım taleplerini yönetme",
         takeOutOfOrder: "Odaları hizmet dışı bırakma ve geri alma",
         manageEquipment: "Ekipman kaydını yönetme",
+        viewInventory: "Stok miktarlarını ve hareketlerini görme",
+        manageInventory:
+          "Stok kalemlerini ve konumlarını tanımlama, giriş, çıkış, devir ve fire kaydetme, sayım yapma",
+        adjustInventory:
+          "Bir stok hareketini geri alma ve sayım farkını işleme",
         readAudit: "Denetim kaydını okuma",
         manageConfiguration: "Tesis ve Kuruluş ayarlarını değiştirme",
         manageRates: "Gecelik fiyatları belirleme",
@@ -6242,6 +6273,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.tr,
     imports: importsMessages.tr,
+    inventory: inventoryMessages.tr,
     portalDesk: portalDeskMessages.tr,
     brandingPresentation: brandingPresentationMessages.tr,
     featureConfig: featureConfigMessages.tr,
@@ -8286,6 +8318,14 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "yeni değer",
     auditInspectionFollowsOrganization: "Organizasyonun ayarı",
     auditContext: {
+      movementType: "Hareket türü",
+      deltaMilli: "Miktar değişimi (birimin binde biri)",
+      quantityMilli: "Taşınan miktar (birimin binde biri)",
+      counted: "Sayılan kalem sayısı",
+      uom: "Ölçü birimi",
+      locationType: "Konum türü",
+      adjustments: "Düzeltme sayısı",
+      active: "Kullanımda",
       amountMinor: "Tutar",
       balanceMinor: "Kapanıştaki bakiye",
       totalGrossMinor: "Toplam brüt",
@@ -8684,6 +8724,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
       },
+      inventory: {
+        location_created: "Stok konumu eklendi",
+        location_changed: "Stok konumu değiştirildi",
+        item_created: "Stok kalemi eklendi",
+        item_changed: "Stok kalemi değiştirildi",
+        movement_posted: "Stok hareketi kaydedildi",
+        movement_reversed: "Stok hareketi geri alındı",
+        stock_transferred: "Stok konumlar arasında aktarıldı",
+        stock_count_started: "Stok sayımı başlatıldı",
+        stock_count_posted: "Stok sayımı işlendi",
+        stock_count_cancelled: "Stok sayımı iptal edildi",
+      },
     },
     auditArea: {
       bookings: "Rezervasyonlar ve konaklamalar",
@@ -8691,6 +8743,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       rooms: "Odalar ve kat hizmetleri",
       maintenance: "Bakım",
       work: "Görevler ve vardiya notları",
+      inventory: "Stok",
       staff: "Ekip ve roller",
       hr: "İK ve bordro",
       settings: "Ayarlar ve sistem",
@@ -8737,6 +8790,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       ap_bill: "Borç faturası",
       brand_custom_domain: "Özel alan adı",
       feature_configuration: "Yapılandırma değeri",
+      inventory_location: "Stok konumu",
+      inventory_item: "Stok kalemi",
+      inventory_movement: "Stok hareketi",
+      inventory_stock_count: "Stok sayımı",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -10136,6 +10193,11 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageMaintenance: "Work maintenance requests",
         takeOutOfOrder: "Take rooms out of order and back",
         manageEquipment: "Keep the equipment register",
+        viewInventory: "See stock levels and movements",
+        manageInventory:
+          "Set up items and locations, and record receipts, issues, transfers, wastage and counts",
+        adjustInventory:
+          "Reverse a stock movement and post a count's differences",
         readAudit: "Reading the audit log",
         manageConfiguration: "Change Property and Organization settings",
         manageRates: "Set nightly rates",
@@ -11275,6 +11337,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.en,
     imports: importsMessages.en,
+    inventory: inventoryMessages.en,
     portalDesk: portalDeskMessages.en,
     brandingPresentation: brandingPresentationMessages.en,
     featureConfig: featureConfigMessages.en,
@@ -13327,6 +13390,14 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "changed to",
     auditInspectionFollowsOrganization: "The Organization's setting",
     auditContext: {
+      movementType: "Movement type",
+      deltaMilli: "Change in quantity (thousandths of the unit)",
+      quantityMilli: "Quantity moved (thousandths of the unit)",
+      counted: "Items counted",
+      uom: "Unit of measure",
+      locationType: "Location type",
+      adjustments: "Adjustments made",
+      active: "In use",
       amountMinor: "Amount",
       balanceMinor: "Balance at closing",
       totalGrossMinor: "Total gross",
@@ -13725,6 +13796,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "Payment plan made",
         revised: "Payment plan revised",
       },
+      inventory: {
+        location_created: "Stock location added",
+        location_changed: "Stock location changed",
+        item_created: "Stock item added",
+        item_changed: "Stock item changed",
+        movement_posted: "Stock movement recorded",
+        movement_reversed: "Stock movement reversed",
+        stock_transferred: "Stock transferred between locations",
+        stock_count_started: "Stock count started",
+        stock_count_posted: "Stock count posted",
+        stock_count_cancelled: "Stock count cancelled",
+      },
     },
     auditArea: {
       bookings: "Bookings and stays",
@@ -13732,6 +13815,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       rooms: "Rooms and housekeeping",
       maintenance: "Maintenance",
       work: "Tasks and handovers",
+      inventory: "Inventory",
       staff: "Staff and roles",
       hr: "HR and payroll",
       settings: "Settings and system",
@@ -13778,6 +13862,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       ap_bill: "Supplier bill",
       brand_custom_domain: "Custom domain",
       feature_configuration: "Configuration value",
+      inventory_location: "Stock location",
+      inventory_item: "Stock item",
+      inventory_movement: "Stock movement",
+      inventory_stock_count: "Stock count",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -15153,6 +15241,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageMaintenance: "إدارة طلبات الصيانة",
         takeOutOfOrder: "إخراج الغرف من الخدمة وإعادتها",
         manageEquipment: "إدارة سجل المعدات",
+        viewInventory: "الاطلاع على كميات المخزون وحركاته",
+        manageInventory:
+          "تعريف الأصناف والمواقع، وتسجيل الاستلام والصرف والنقل والهالك والجرد",
+        adjustInventory: "عكس حركة مخزون وترحيل فروقات الجرد",
         readAudit: "قراءة سجل التدقيق",
         manageConfiguration: "تغيير إعدادات المنشأة والمؤسسة",
         manageRates: "تحديد أسعار الليلة",
@@ -16255,6 +16347,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.ar,
     imports: importsMessages.ar,
+    inventory: inventoryMessages.ar,
     portalDesk: portalDeskMessages.ar,
     brandingPresentation: brandingPresentationMessages.ar,
     featureConfig: featureConfigMessages.ar,
@@ -18260,6 +18353,14 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "تغيّر إلى",
     auditInspectionFollowsOrganization: "إعداد المؤسسة",
     auditContext: {
+      movementType: "نوع الحركة",
+      deltaMilli: "التغيّر في الكمية (بالألف من الوحدة)",
+      quantityMilli: "الكمية المنقولة (بالألف من الوحدة)",
+      counted: "عدد الأصناف المعدودة",
+      uom: "وحدة القياس",
+      locationType: "نوع الموقع",
+      adjustments: "عدد التعديلات",
+      active: "قيد الاستخدام",
       amountMinor: "المبلغ",
       balanceMinor: "الرصيد عند الإغلاق",
       totalGrossMinor: "إجمالي الراتب الإجمالي",
@@ -18658,6 +18759,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
       },
+      inventory: {
+        location_created: "أُضيف موقع مخزون",
+        location_changed: "عُدّل موقع مخزون",
+        item_created: "أُضيف صنف مخزون",
+        item_changed: "عُدّل صنف مخزون",
+        movement_posted: "سُجّلت حركة مخزون",
+        movement_reversed: "عُكست حركة مخزون",
+        stock_transferred: "نُقل مخزون بين موقعين",
+        stock_count_started: "بدأ جرد المخزون",
+        stock_count_posted: "رُحّل جرد المخزون",
+        stock_count_cancelled: "أُلغي جرد المخزون",
+      },
     },
     auditArea: {
       bookings: "الحجوزات والإقامات",
@@ -18665,6 +18778,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       rooms: "الغرف والتدبير المنزلي",
       maintenance: "الصيانة",
       work: "المهام وملاحظات التسليم",
+      inventory: "المخزون",
       staff: "الفريق والأدوار",
       hr: "الموارد البشرية والرواتب",
       settings: "الإعدادات والنظام",
@@ -18711,6 +18825,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       ap_bill: "فاتورة مورّد",
       brand_custom_domain: "نطاق مخصّص",
       feature_configuration: "قيمة الإعداد",
+      inventory_location: "موقع مخزون",
+      inventory_item: "صنف مخزون",
+      inventory_movement: "حركة مخزون",
+      inventory_stock_count: "جرد مخزون",
     },
     attendance: {
       tonight: "الليلة، {date}",

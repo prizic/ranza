@@ -26,6 +26,7 @@ export interface SubjectReach {
   imports: boolean;
   guests: boolean;
   ledger: boolean;
+  inventory: boolean;
 }
 
 export function subjectHref(
@@ -93,6 +94,11 @@ export function subjectHref(
     case "webhook_endpoint":
     case "failed_operation":
       return reach.integrations ? here("integrations") : null;
+    case "inventory_location":
+    case "inventory_item":
+    case "inventory_movement":
+    case "inventory_stock_count":
+      return reach.inventory ? here("inventory") : null;
     default:
       return null;
   }

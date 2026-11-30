@@ -154,6 +154,8 @@ describe("Front Office opens a page that opens at the Property named (D-11)", ()
 });
 
 describe("a destination with nothing behind it yet (D-11)", () => {
+  // Inventory is built (RANZ-3B) and no longer says Soon; it stays here for the
+  // two gate checks every destination must pass, which do not render the screen.
   const SOON = [
     ["inventory", InventoryPage],
     ["food-and-beverage", FoodAndBeveragePage],
@@ -182,13 +184,15 @@ describe("a destination with nothing behind it yet (D-11)", () => {
       );
     });
 
-    it(`D-11: ${segment} is the Soon screen at a Property that has it`, async () => {
-      opensAt({ [segment]: [KADIKOY, MODA] });
-      await render_(Page, { property: KADIKOY.propertyId });
-      expect(screen.getByText(messages.en.planned)).toBeInTheDocument();
-      expect(
-        screen.getByRole("link", { name: messages.en.denied.goToToday }),
-      ).toBeInTheDocument();
-    });
+    if (segment !== "inventory") {
+      it(`D-11: ${segment} is the Soon screen at a Property that has it`, async () => {
+        opensAt({ [segment]: [KADIKOY, MODA] });
+        await render_(Page, { property: KADIKOY.propertyId });
+        expect(screen.getByText(messages.en.planned)).toBeInTheDocument();
+        expect(
+          screen.getByRole("link", { name: messages.en.denied.goToToday }),
+        ).toBeInTheDocument();
+      });
+    }
   }
 });

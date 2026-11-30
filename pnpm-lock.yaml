@@ -181,6 +181,9 @@ importers:
       '@ranza/accommodation':
         specifier: workspace:*
         version: link:../../packages/ranza/accommodation
+      '@ranza/adapter-inventory':
+        specifier: workspace:*
+        version: link:../../packages/adapters/ranza-inventory
       '@ranza/adapter-notifications':
         specifier: workspace:*
         version: link:../../packages/adapters/ranza-notifications

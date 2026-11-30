@@ -100,24 +100,43 @@ const SQL_AUDIT_INSERT =
 const SQL_AUDIT_CASE =
   /insert into audit\.records\s*\([^)]*\)\s*values\s*\(\s*[^,]+,\s*[^,]+,\s*case when [^']+then\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'\s*else\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'\s*end/g;
 
-function actionsWrittenBySql(): string[] {
+/**
+ * The inventory module's commands are security-definer functions in
+ * `packages/platform`'s own schema and record through `inventory.record_audit(`,
+ * with the action as its third argument and the facts as one
+ * `jsonb_build_object(` literal (ADR 0075).
+ */
+const SQL_INVENTORY_AUDIT_CALL =
+  /inventory\.record_audit\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'[^;]*?jsonb_build_object\(([^;]*?)\)\);/g;
+
+function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => {
-      const sql = readFileSync(
-        path.join(migrations, entry.name, "migration.sql"),
-        "utf8",
-      );
-      return [
-        ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
-        ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
-        ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
-          match[1]!,
-          match[2]!,
-        ]),
-      ];
-    });
+    .map((entry) =>
+      readFileSync(path.join(migrations, entry.name, "migration.sql"), "utf8"),
+    );
+}
+
+function actionsWrittenBySql(): string[] {
+  return migrationSources().flatMap((sql) => [
+    ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
+    ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
+    ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
+      match[1]!,
+      match[2]!,
+    ]),
+    ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].map((match) => match[1]!),
+  ]);
+}
+
+/** The keys of each `jsonb_build_object('key', value, ...)` an inventory command records. */
+function sqlContextKeys(): string[] {
+  return migrationSources().flatMap((sql) =>
+    [...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].flatMap((match) =>
+      [...match[2]!.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!),
+    ),
+  );
 }
 
 /**
@@ -209,7 +228,10 @@ function contextKeysWrittenBy(file: string): string[] {
   return keys;
 }
 
-const contextKeys = new Set(allWriterSources.flatMap(contextKeysWrittenBy));
+const contextKeys = new Set([
+  ...allWriterSources.flatMap(contextKeysWrittenBy),
+  ...sqlContextKeys(),
+]);
 
 describe("the modules and the screen agree on what a record says", () => {
   it("finds the contexts at all", () => {

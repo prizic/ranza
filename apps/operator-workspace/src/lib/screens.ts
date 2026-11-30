@@ -346,12 +346,12 @@ export const SCREENS: Screen[] = [
   {
     segment: "inventory",
     capability: "inventory",
-    permission: "configuration.manage",
+    permission: ["inventory.view", "inventory.manage", "inventory.adjust"],
     requires: "inventory",
     module: "inventory",
     icon: Warehouse,
     blueprint: "5.7",
-    built: false,
+    built: true,
     section: "management",
   },
   {

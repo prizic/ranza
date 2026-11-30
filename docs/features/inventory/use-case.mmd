@@ -1,0 +1,101 @@
+%% Slices decide implementation order and nothing else:
+%%   s1 the Property's locations and items, and who may reach them
+%%   s2 receipts, issues and wastage on an append-only ledger
+%%   s3 transfers between two locations
+%%   s4 safe retries: an idempotency key on every command
+%%   s5 reversing a movement
+%%   s6 stock counts and their variances
+%%   s7 audit and events
+%%   s8 permissions, grants and forced row-level security
+%%   s9 reading: balances, valuation, the paged ledger
+%%   s10 the workspace screen
+%% A flowchart rather than usecase-beta: see .claude/skills/feature-design/SKILL.md step b.
+%% UML directions: include points base --> included. extend points extension --> base.
+%% Refusals and contention are test cases, not use cases: they are rows in edge-cases.csv.
+%% State transitions are in states.mmd and are deliberately not repeated here.
+%%
+%% Proposed, not approved: every row in edge-cases.csv is `proposed` until the
+%% product owner accepts ADR 0075 (docs/adr/0075-platform-inventory-and-immutable-stock-movements.md).
+%%
+%% The ledger is the stock. Nothing edits a movement; a mistake is answered by a
+%% reversal, which needs its own permission. Quantities are whole milli-units.
+flowchart TD
+
+  VIEWER["Staff Member holding inventory.view<br/>reads stock, the ledger and counts"]
+  STOCKER["Staff Member holding inventory.manage<br/>sets up and moves stock"]
+  ADJUSTER["Staff Member holding inventory.adjust<br/>reverses movements and posts counts"]
+
+  subgraph Catalogue["Catalogue"]
+    LOC(["Add or retire a location"])
+    ITEM(["Add, edit or retire an item"])
+  end
+
+  subgraph Moves["Moving stock"]
+    RECEIVE(["Receive stock"])
+    ISSUE(["Issue stock"])
+    WASTE(["Write off wastage"])
+    TRANSFER(["Transfer between locations"])
+    REASON(["Give a reason"])
+    CONFIRM(["Review, then confirm"])
+    GUARD(["Refuse below zero"])
+    REPLAY(["Replay a retried request"])
+  end
+
+  subgraph Corrections["Correcting"]
+    REVERSE(["Reverse a movement"])
+    COUNT(["Start a count and enter figures"])
+    POST(["Post a count"])
+  end
+
+  subgraph Reading["Reading"]
+    BALANCES(["Stock on hand, valuation, low stock"])
+    LEDGER(["The movements ledger"])
+    COUNTS(["Counts and their variances"])
+  end
+
+  AUDIT(["Write the audit record and the event"])
+
+  STOCKER --> LOC
+  STOCKER --> ITEM
+  STOCKER --> RECEIVE
+  STOCKER --> ISSUE
+  STOCKER --> WASTE
+  STOCKER --> TRANSFER
+  STOCKER --> COUNT
+  ADJUSTER --> REVERSE
+  ADJUSTER --> POST
+  VIEWER --> BALANCES
+  VIEWER --> LEDGER
+  VIEWER --> COUNTS
+
+  RECEIVE -.->|include| REASON
+  ISSUE -.->|include| REASON
+  WASTE -.->|include| REASON
+  TRANSFER -.->|include| REASON
+  REVERSE -.->|include| REASON
+  RECEIVE -.->|include| CONFIRM
+  ISSUE -.->|include| CONFIRM
+  WASTE -.->|include| CONFIRM
+  TRANSFER -.->|include| CONFIRM
+  REVERSE -.->|include| CONFIRM
+  POST -.->|include| CONFIRM
+
+  ISSUE -.->|include| GUARD
+  WASTE -.->|include| GUARD
+  TRANSFER -.->|include| GUARD
+  REVERSE -.->|include| GUARD
+  POST -.->|include| GUARD
+
+  RECEIVE -.->|include| AUDIT
+  ISSUE -.->|include| AUDIT
+  WASTE -.->|include| AUDIT
+  TRANSFER -.->|include| AUDIT
+  REVERSE -.->|include| AUDIT
+  POST -.->|include| AUDIT
+  LOC -.->|include| AUDIT
+  ITEM -.->|include| AUDIT
+
+  REPLAY -.->|extend| RECEIVE
+  REPLAY -.->|extend| ISSUE
+  REPLAY -.->|extend| WASTE
+  REPLAY -.->|extend| TRANSFER

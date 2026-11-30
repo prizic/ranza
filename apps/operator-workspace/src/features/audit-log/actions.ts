@@ -181,6 +181,16 @@ export const KNOWN_ACTIONS = [
   "ap.bill_recorded",
   "ap.payment_recorded",
   "ap.bill_voided",
+  "inventory.location_created",
+  "inventory.location_changed",
+  "inventory.item_created",
+  "inventory.item_changed",
+  "inventory.movement_posted",
+  "inventory.movement_reversed",
+  "inventory.stock_transferred",
+  "inventory.stock_count_started",
+  "inventory.stock_count_posted",
+  "inventory.stock_count_cancelled",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -196,6 +206,7 @@ export const AUDIT_AREAS = [
   "rooms",
   "maintenance",
   "work",
+  "inventory",
   "staff",
   "hr",
   "settings",
@@ -226,6 +237,7 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   maintenance_setting: "maintenance",
   maintenance_equipment: "maintenance",
   maintenance_vendor: "maintenance",
+  inventory: "inventory",
   announcement: "settings",
   portal_info: "settings",
   task: "work",
@@ -298,6 +310,10 @@ export const KNOWN_SUBJECTS = [
   "ap_bill",
   "brand_custom_domain",
   "feature_configuration",
+  "inventory_location",
+  "inventory_item",
+  "inventory_movement",
+  "inventory_stock_count",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];
@@ -360,6 +376,7 @@ const REASON_EXPECTED: readonly KnownAction[] = [
   ...CORRECTIONS,
   "reservation.cancelled",
   "stay.moved",
+  "inventory.movement_reversed",
 ];
 
 export function expectsReason(action: string): boolean {

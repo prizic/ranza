@@ -17,6 +17,14 @@
  */
 
 export const CONTEXT_KEYS = [
+  "movementType",
+  "deltaMilli",
+  "quantityMilli",
+  "counted",
+  "uom",
+  "locationType",
+  "adjustments",
+  "active",
   "amountMinor",
   "balanceMinor",
   "totalGrossMinor",
@@ -219,6 +227,11 @@ export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "assigned",
   "hasDueDate",
   "hasReason",
+  "itemId",
+  "locationId",
+  "toLocationId",
+  "pairedMovementId",
+  "reversalId",
 ]);
 
 /**

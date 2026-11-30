@@ -1,56 +1,57 @@
 import { notFound } from "next/navigation";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
-import { PlannedScreen } from "@ranza/ui";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { gateOf, screenFor } from "../../../../lib/screens";
+import { setRequestLocale } from "next-intl/server";
+import { gateOf } from "../../../../lib/screens";
+import { InventoryScreen } from "../../../../features/inventory/components/inventory-screen";
 import { frontDeskProperty } from "../../../../server/front-desk";
-import { ScreenDenied } from "../screen-denied";
-import { HomeButton } from "../workspace-home";
+import {
+  INVENTORY_FIELD_LIMITS,
+  inventoryScreen,
+  readInventoryQuery,
+} from "../../../../server/inventory-screen";
 import {
   requireViewer,
   screenProperties,
   whyDenied,
 } from "../../../../server/viewer";
-
-const SEGMENT = "inventory";
+import { ScreenDenied } from "../screen-denied";
 
 /**
- * Inventory — a destination with nothing behind it yet.
+ * Inventory (RANZ-3B, blueprint 5.7): what a Property holds, where it is, what
+ * it is worth, and every change to it, in four tabs.
  *
- * The route is real and the gate is real: a viewer whose Organization is not
- * entitled to it sees the empty state, exactly as they would for a capability
- * that exists. What is missing is the workflow, and blueprint section 13
- * forbids building the tables for one ahead of the workflow that needs them.
- *
- * docs/handover/operator-workspace-screens.md says what this screen must do
- * and what has to exist first.
+ * Gated like every built screen: the Organization must be entitled to
+ * inventory, the Property must have the capability, and the viewer must hold
+ * one of the three inventory permissions there. A viewer who fails any of them
+ * sees the reason; the database decides the rest, so a read the gate let
+ * through still returns nothing a role may not see.
  */
-export default async function Page({
+export default async function InventoryPage({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ property?: string }>;
+  searchParams: Promise<{
+    property?: string;
+    tab?: string;
+    low?: string;
+    location?: string;
+    item?: string;
+    type?: string;
+    cursor?: string;
+    count?: string;
+  }>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
   setRequestLocale(locale);
   await requireViewer(locale);
 
-  const t = await getTranslations();
-  const screen = screenFor(SEGMENT);
-  if (!screen) notFound();
-
-  // Same gate as every built screen, asked about the Property named in the
-  // address when one is: entitlement is not waived because the workflow is
-  // unfinished, and a Property that has not bought this says so, not "soon"
-  // (audit 2026-11-07, D-11). The Property is written into the address, as it
-  // is on built screens, so the Go to Today button carries one that was checked.
   const search = await searchParams;
   const property = await frontDeskProperty(
     await screenProperties(gateOf("inventory")),
     search,
-    localizeHref(locale, SEGMENT),
+    localizeHref(locale, "inventory"),
   );
 
   if (!property) {
@@ -62,17 +63,25 @@ export default async function Page({
     );
   }
 
+  const query = readInventoryQuery(search);
+  const data = await inventoryScreen(
+    {
+      organizationId: property.organizationId,
+      propertyId: property.propertyId,
+    },
+    query,
+  );
+
   return (
-    <PlannedScreen
-      action={<HomeButton locale={locale} />}
-      heading={t("planned")}
-      lead={t("plannedLead")}
-      summary={
-        t.has(`screenSummary.${SEGMENT}`) ? t(`screenSummary.${SEGMENT}`) : ""
-      }
-      title={
-        t.has(`navigation.${SEGMENT}`) ? t(`navigation.${SEGMENT}`) : SEGMENT
-      }
+    <InventoryScreen
+      data={data}
+      limits={INVENTORY_FIELD_LIMITS}
+      locale={locale}
+      organizationId={property.organizationId}
+      propertyId={property.propertyId}
+      propertyName={property.propertyName}
+      query={query}
+      timeZone={property.timezone}
     />
   );
 }

@@ -122,6 +122,18 @@ export function parseAmount(
 ): ParsedAmount {
   const digits = minorDigits(currency);
   if (digits === null) return { ok: false, fault: "format" };
+  return parseDecimal(value, digits, locale);
+}
+
+/**
+ * A typed number as whole units of 10^-`digits`, by the same reading as an
+ * amount: a quantity of 12.5 kg at three places is 12500.
+ */
+export function parseDecimal(
+  value: string,
+  digits: number,
+  locale?: string,
+): ParsedAmount {
   const split = splitTyped(asciiDigits(value.trim()), locale);
   if (!split || split.whole.length > 12) {
     return { ok: false, fault: split ? "size" : "format" };

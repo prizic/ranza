@@ -1,0 +1,32 @@
+%% Every allowed transition is drawn and labelled with the command that causes
+%% it. Anything not drawn is forbidden.
+%%
+%% Three lifecycles. A stock count, a movement as the ledger sees it, and a
+%% location or item as the catalogue sees it. A movement itself has no state
+%% column: whether it has been reversed is read from the reversal that names
+%% it, so nothing has to keep it true and nothing can drift (INV-S5-03).
+%%
+%% Stock on hand has no state either. It is the sum of the ledger, and "low" is
+%% a comparison against the item's reorder level made when it is read.
+stateDiagram-v2
+
+  state "Stock count" as C {
+    [*] --> Draft : start (inventory.manage)
+    Draft --> Draft : enter or replace a counted figure
+    Draft --> Posted : post (inventory.adjust, needs at least one counted line)
+    Draft --> Cancelled : cancel
+    Posted --> [*]
+    Cancelled --> [*]
+  }
+
+  state "Movement in the ledger" as M {
+    [*] --> Posted_ : receipt, issue, wastage, transfer pair, count adjustment
+    Posted_ --> Reversed : reverse (inventory.adjust, reason) writes the opposite movement
+    Reversed --> [*]
+  }
+
+  state "Location or item" as L {
+    [*] --> InUse : create
+    InUse --> Retired : retire
+    Retired --> InUse : restore
+  }

@@ -10,6 +10,7 @@ import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
 import { createTasksModule } from "@ranza/adapter-tasks";
+import { createPropertyInventory } from "@ranza/adapter-inventory";
 import {
   createPasswordResetSender,
   queuePortalInvitationEmail,
@@ -254,6 +255,8 @@ function compose() {
     businessDay: createBusinessDayModule({ db: tenantDb }),
     attendance: createAttendanceModule({ db: tenantDb }),
     maintenance: createMaintenanceModule({ db: tenantDb, ...withFiles }),
+    // Stock is held at a Property: the adapter says so, the database gates it.
+    inventory: createPropertyInventory({ db: tenantDb }),
     rates: createRatesModule({ db: tenantDb }),
     guestServices: createGuestServicesModule({ db: tenantDb }),
     // The people the Organization has served: read as a whole, corrected,

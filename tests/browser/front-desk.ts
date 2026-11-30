@@ -72,6 +72,8 @@ export function testProperty(): string {
     // Maintenance, for its board and the Rooms hand-over.
     maintenance: true,
     configuration: true,
+    // Inventory, for its four tabs.
+    inventory: true,
   });
 }
 

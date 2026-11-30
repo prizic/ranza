@@ -27,6 +27,7 @@ const ALL: SubjectReach = {
   imports: true,
   guests: true,
   ledger: true,
+  inventory: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -66,6 +67,10 @@ const OPENS: Record<string, string> = {
   accounting_period: "/en/ledger?property=p1&tab=periods",
   ar_invoice: "/en/ledger?property=p1&tab=receivables",
   ap_bill: "/en/ledger?property=p1&tab=payables",
+  inventory_location: "/en/inventory?property=p1",
+  inventory_item: "/en/inventory?property=p1",
+  inventory_movement: "/en/inventory?property=p1",
+  inventory_stock_count: "/en/inventory?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [
