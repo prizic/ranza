@@ -21,10 +21,13 @@ const en = {
     "Off, the page does not exist for anyone. On, anyone with the address can see the rooms and book.",
   mode: "How a booking is taken",
   modes: {
-    instant_confirmed:
-      "Confirmed at once: the room is held when the guest books",
+    instant_confirmed: "Confirmed at once",
+    request_only: "Request only",
+  },
+  modeHints: {
+    instant_confirmed: "The room is held when the guest books.",
     request_only:
-      "Request only: the front desk confirms each request, and no room is held until it does",
+      "The front desk confirms each request, and no room is held until it does.",
   },
   headline: "Headline",
   description: "Description",
@@ -80,9 +83,12 @@ const tr: Widen<StorefrontMessages> = {
     "Kapalıyken sayfa kimse için yoktur. Açıkken adresi bilen herkes odaları görür ve rezervasyon yapar.",
   mode: "Rezervasyon nasıl alınır",
   modes: {
-    instant_confirmed: "Hemen onaylı: misafir rezervasyon yapınca oda tutulur",
-    request_only:
-      "Yalnızca talep: her talebi ön büro onaylar, onaylanana kadar oda tutulmaz",
+    instant_confirmed: "Hemen onaylı",
+    request_only: "Yalnızca talep",
+  },
+  modeHints: {
+    instant_confirmed: "Misafir rezervasyon yapınca oda tutulur.",
+    request_only: "Her talebi ön büro onaylar, onaylanana kadar oda tutulmaz.",
   },
   headline: "Başlık",
   description: "Açıklama",
@@ -133,9 +139,12 @@ const ar: Widen<StorefrontMessages> = {
     "عند الإيقاف لا وجود للصفحة لأحد. عند التشغيل يرى كل من يملك العنوان الغرف ويحجز.",
   mode: "كيف يُقبل الحجز",
   modes: {
-    instant_confirmed: "تأكيد فوري: تُحجز الغرفة عند حجز الضيف",
-    request_only:
-      "طلب فقط: يؤكد مكتب الاستقبال كل طلب، ولا تُحجز غرفة حتى يؤكده",
+    instant_confirmed: "تأكيد فوري",
+    request_only: "طلب فقط",
+  },
+  modeHints: {
+    instant_confirmed: "تُحجز الغرفة عند حجز الضيف.",
+    request_only: "يؤكد مكتب الاستقبال كل طلب، ولا تُحجز غرفة حتى يؤكده.",
   },
   headline: "العنوان الرئيسي",
   description: "الوصف",

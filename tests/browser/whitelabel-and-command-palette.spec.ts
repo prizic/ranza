@@ -372,17 +372,20 @@ test("WL-S2-14: revoking an Entitlement removes the module's capabilities from t
   try {
     await signIn(page, OWNER_EMAIL);
     await page.goto(`/en/configuration?property=${property}`);
-    await expect(rows).toHaveCount(15);
+    // Not a fixed number: every capability the catalogue gains is one more
+    // row here, and what this proves is that revoking removes exactly the
+    // module's own.
     await expect(
       page.getByRole("button", { name: "Switch off Analytics" }),
     ).toBeVisible();
+    const before = await rows.count();
 
     psql(
       `update public.entitlements set status = 'revoked'
         where organization_id = '${organization}' and module_key = 'analytics'`,
     );
     await page.goto(`/en/configuration?property=${property}`);
-    await expect(rows).toHaveCount(14);
+    await expect(rows).toHaveCount(before - 1);
     await expect(page.locator("#feature-capabilities")).not.toContainText(
       "Analytics",
     );

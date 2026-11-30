@@ -176,7 +176,11 @@ export function StorefrontCard({
               required
             />
           </Field>
-          <Field htmlFor="storefront-mode" label={t("mode")}>
+          <Field
+            hint={t(`modeHints.${mode}`)}
+            htmlFor="storefront-mode"
+            label={t("mode")}
+          >
             <Select
               disabled={readOnly}
               onValueChange={(value) =>
@@ -184,7 +188,10 @@ export function StorefrontCard({
               }
               value={mode}
             >
-              <SelectTrigger id="storefront-mode">
+              <SelectTrigger
+                aria-describedby="storefront-mode-hint"
+                id="storefront-mode"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
