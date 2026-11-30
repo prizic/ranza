@@ -3,6 +3,10 @@ import { calendarDay, isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { EmptyState } from "@ranza/ui";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AccountsTable } from "../../../../features/ledger/components/accounts-table";
+import { AdjustmentDialog } from "../../../../features/ledger/components/adjustment-dialog";
+import { DocumentsPanel } from "../../../../features/ledger/components/documents-panel";
+import { PeriodsPanel } from "../../../../features/ledger/components/periods-panel";
+import { StatementsPanel } from "../../../../features/ledger/components/statements-panel";
 import { EntryPanel } from "../../../../features/ledger/components/entry-panel";
 import { JournalTable } from "../../../../features/ledger/components/journal-table";
 import { LedgerFilters } from "../../../../features/ledger/components/ledger-filters";
@@ -13,6 +17,16 @@ import {
   readLedgerSearch,
 } from "../../../../features/ledger/query";
 import { gateOf } from "../../../../lib/screens";
+import {
+  isReversible,
+  mayKeepTheBooks,
+  openChartOfAccounts,
+  payablesView,
+  propertyCurrency,
+  periodsView,
+  receivablesView,
+  statementsView,
+} from "../../../../server/accounting";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import {
   accountsView,
@@ -29,9 +43,10 @@ import { ScreenDenied } from "../screen-denied";
 const SEGMENT = "ledger";
 
 /**
- * The ledger: the books the Organization's Folios post to, read.
+ * The ledger: the books the Organization's Folios post to, and the statements,
+ * periods and subledgers kept on them (ADR 0078).
  *
- * Read only, and the Organization's: an entry carries no Property, so the
+ * The Organization's: an entry carries no Property, so the
  * `?property=` in the address says which Organization's books these are and
  * that the viewer may read them there (ACC-S2-05), and nothing narrows by it.
  * The journal and the chart are tabs of one route. `?entry=` opens one entry
@@ -75,6 +90,8 @@ export default async function LedgerPage({
 
   const search = readLedgerSearch(raw);
   const organizationId = property.organizationId;
+  const today = calendarDay(property.timezone);
+  const maySave = await mayKeepTheBooks(organizationId);
   const foliosOpenAt = new Set(
     (await screenProperties(gateOf("finance"))).map(
       (opened) => opened.propertyId,
@@ -93,9 +110,11 @@ export default async function LedgerPage({
         {heading}
         {view ? (
           <EntryPanel
+            mayReverse={maySave && isReversible(view.entry)}
             propertyId={property.propertyId}
             route={route}
             timeZone={property.timezone}
+            today={today}
             view={view}
           />
         ) : (
@@ -112,10 +131,15 @@ export default async function LedgerPage({
     );
   }
 
-  const today = calendarDay(property.timezone);
   const tabHrefs = {
     journal: ledgerHref(route, property.propertyId, {}),
     accounts: ledgerHref(route, property.propertyId, { tab: "accounts" }),
+    statements: ledgerHref(route, property.propertyId, { tab: "statements" }),
+    periods: ledgerHref(route, property.propertyId, { tab: "periods" }),
+    receivables: ledgerHref(route, property.propertyId, {
+      tab: "receivables",
+    }),
+    payables: ledgerHref(route, property.propertyId, { tab: "payables" }),
   };
   const tabs = (
     <div className="mt-4">
@@ -125,6 +149,100 @@ export default async function LedgerPage({
   const lag = (
     <p className="mt-3 text-step--1 text-muted-foreground">{t("ledger.lag")}</p>
   );
+
+  if (search.tab === "statements") {
+    const view = await statementsView(organizationId, {
+      report: search.report ?? "trial",
+      currency: search.currency,
+      from: search.from,
+      to: search.to,
+      asOf: search.asOf ?? today,
+    });
+    return (
+      <>
+        {heading}
+        {tabs}
+        <StatementsPanel
+          propertyId={property.propertyId}
+          route={route}
+          search={search}
+          today={today}
+          view={view}
+        />
+      </>
+    );
+  }
+
+  if (search.tab === "periods") {
+    const { periods } = await periodsView(organizationId);
+    return (
+      <>
+        {heading}
+        {tabs}
+        <PeriodsPanel
+          maySave={maySave}
+          organizationId={organizationId}
+          periods={periods}
+          today={today}
+        />
+      </>
+    );
+  }
+
+  if (search.tab === "receivables" || search.tab === "payables") {
+    const receivable = search.tab === "receivables";
+    const query = { status: search.status };
+    const view = receivable
+      ? await receivablesView(organizationId, query)
+      : await payablesView(organizationId, query);
+    const rows = view.rows.map((row) =>
+      "invoiceNumber" in row
+        ? {
+            id: row.id,
+            number: row.invoiceNumber,
+            party: row.counterpartyName,
+            issuedOn: row.issueDate,
+            dueOn: row.dueDate,
+            currency: row.currency,
+            amountMinor: row.amountMinor,
+            paidMinor: row.paidMinor,
+            outstandingMinor: row.outstandingMinor,
+            status: row.status,
+          }
+        : {
+            id: row.id,
+            number: row.billNumber,
+            party: row.vendorName,
+            issuedOn: row.billDate,
+            dueOn: row.dueDate,
+            currency: row.currency,
+            amountMinor: row.amountMinor,
+            paidMinor: row.paidMinor,
+            outstandingMinor: row.outstandingMinor,
+            status: row.status,
+          },
+    );
+    return (
+      <>
+        {heading}
+        {tabs}
+        <DocumentsPanel
+          currencies={view.currencies}
+          defaultCurrency={
+            view.currencies[0] ?? (await propertyCurrency(property.propertyId))
+          }
+          kind={receivable ? "receivable" : "payable"}
+          maySave={maySave}
+          organizationId={organizationId}
+          propertyId={property.propertyId}
+          route={route}
+          rows={rows}
+          status={search.status}
+          today={today}
+        />
+      </>
+    );
+  }
 
   if (search.tab === "accounts") {
     const view = await accountsView(organizationId, search);
@@ -154,18 +272,26 @@ export default async function LedgerPage({
     );
   }
 
-  const view = await journalView(
-    organizationId,
-    {
-      from: search.from,
-      to: search.to,
-      accountId: search.account,
-      sourceType: search.source,
-      currency: search.currency,
-      cursor: search.cursor,
-    },
-    foliosOpenAt,
-  );
+  const readJournal = () =>
+    journalView(
+      organizationId,
+      {
+        from: search.from,
+        to: search.to,
+        accountId: search.account,
+        sourceType: search.source,
+        currency: search.currency,
+        cursor: search.cursor,
+      },
+      foliosOpenAt,
+    );
+  let view = await readJournal();
+  // A new Organization has no chart until something posts, and an adjusting
+  // entry may be its first act; whoever keeps the books gets the chart now.
+  if (maySave && view.accounts.length === 0) {
+    await openChartOfAccounts(organizationId);
+    view = await readJournal();
+  }
   const withoutCursor = { ...search, cursor: undefined };
   const olderHref = view.nextCursor
     ? ledgerHref(route, property.propertyId, {
@@ -181,6 +307,20 @@ export default async function LedgerPage({
     <>
       {heading}
       {tabs}
+      {maySave ? (
+        <div className="mt-4 flex justify-end">
+          <AdjustmentDialog
+            accounts={view.accounts}
+            currency={
+              view.currencies[0] ??
+              (await propertyCurrency(property.propertyId))
+            }
+            locale={locale}
+            organizationId={organizationId}
+            today={today}
+          />
+        </div>
+      ) : null}
       <LedgerFilters
         accounts={view.accounts}
         actionHref={route}

@@ -14,8 +14,19 @@ const SHIPPED: Readonly<Record<string, string>> = {
   "1010": "Bank Account",
   "1020": "Payment Card Clearing",
   "1200": "Accounts Receivable",
+  "1210": "Trade Receivables",
+  "1250": "Folio Transfer Clearing",
+  "2000": "Accounts Payable",
+  "2100": "Salaries Payable",
+  "2110": "Statutory Payroll Taxes and Social Security Payable",
+  "2200": "Tax Payable",
+  "2300": "Guest Deposits Held",
+  "3000": "Owner Equity",
   "4000": "Accommodation Revenue",
   "4100": "Other Revenue",
+  "4900": "Discounts and Allowances",
+  "5000": "General Expenses",
+  "5100": "Salaries and Wages Expense",
 };
 
 export function accountLabel(

@@ -18,6 +18,7 @@ import { formatDate, formatMoney, localizeHref } from "@ranza/i18n";
 import type { SupportedLocale } from "@ranza/i18n";
 import type { JournalRow } from "../../../server/ledger";
 import { ledgerHref, type LedgerSearch } from "../query";
+import { useSourceLabel } from "../source-label";
 
 /**
  * One page of the journal, newest first.
@@ -97,6 +98,15 @@ export function JournalTable({
                   >
                     {entry.description}
                   </Link>
+                  {entry.reversedByEntryId ? (
+                    <span className="block text-step--1 font-normal text-muted-foreground">
+                      {t("reversedMarker")}
+                    </span>
+                  ) : entry.reversesEntryId ? (
+                    <span className="block text-step--1 font-normal text-muted-foreground">
+                      {t("reversalMarker")}
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell>
                   <SourceCell entry={entry} locale={locale} />
@@ -142,9 +152,7 @@ function SourceCell({
   entry: JournalRow;
   locale: SupportedLocale;
 }) {
-  const t = useTranslations("ledger");
-  const label =
-    entry.sourceType === "folio_line" ? t("sourceFolioLine") : entry.sourceType;
+  const label = useSourceLabel()(entry.sourceType);
   return entry.folio ? (
     <Link
       className="relative z-10 text-muted-foreground hover:text-foreground hover:underline"

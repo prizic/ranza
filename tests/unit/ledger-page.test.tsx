@@ -56,6 +56,16 @@ vi.mock("../../apps/operator-workspace/src/server/ledger", () => ({
   entryView,
   journalView,
 }));
+vi.mock("../../apps/operator-workspace/src/server/accounting", () => ({
+  isReversible: vi.fn(() => false),
+  mayKeepTheBooks: vi.fn(async () => false),
+  openChartOfAccounts: vi.fn(),
+  payablesView: vi.fn(),
+  propertyCurrency: vi.fn(async () => "TRY"),
+  periodsView: vi.fn(),
+  receivablesView: vi.fn(),
+  statementsView: vi.fn(),
+}));
 vi.mock(
   "../../apps/operator-workspace/src/features/ledger/components/journal-table",
   () => ({

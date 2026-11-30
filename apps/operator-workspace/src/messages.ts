@@ -633,6 +633,7 @@ export interface Messages {
       | "postPayment"
       | "reversePayment"
       | "viewLedger"
+      | "manageAccounting"
       | "administerStaff"
       | "defineRoles"
       | "configureAccommodation"
@@ -4043,6 +4044,179 @@ export interface Messages {
     accountsEmptyDescription: string;
     /** `{currency}`. */
     inCurrency: string;
+    statementsTab: string;
+    periodsTab: string;
+    receivablesTab: string;
+    payablesTab: string;
+    cancel: string;
+    saving: string;
+    reason: string;
+    reasonHint: string;
+    report: string;
+    from: string;
+    to: string;
+    asOf: string;
+    showReport: string;
+    status: string;
+    allStatuses: string;
+    total: string;
+    opening: string;
+    period: string;
+    closing: string;
+    revenue: string;
+    expenses: string;
+    totalRevenue: string;
+    totalExpenses: string;
+    netIncome: string;
+    assets: string;
+    liabilities: string;
+    equity: string;
+    currentEarnings: string;
+    totalAssets: string;
+    totalLiabilities: string;
+    totalEquity: string;
+    totalLiabilitiesAndEquity: string;
+    customer: string;
+    supplier: string;
+    paid: string;
+    outstanding: string;
+    overdue: string;
+    paymentSubmit: string;
+    method: string;
+    reference: string;
+    paidOn: string;
+    taxId: string;
+    dueOn: string;
+    issuedOn: string;
+    billedOn: string;
+    invoiceNumber: string;
+    billNumber: string;
+    perCurrencyNote: string;
+    pickAccount: string;
+    statementsEmptyTitle: string;
+    statementsEmptyDescription: string;
+    trialBalanced: string;
+    trialUnbalanced: string;
+    sheetBalanced: string;
+    sheetUnbalanced: string;
+    agingEmptyTitle: string;
+    agingEmptyDescription: string;
+    reports: Record<
+      "trial" | "profit" | "balance" | "receivablesAging" | "payablesAging",
+      string
+    >;
+    bucket: Record<
+      "current" | "days1to30" | "days31to60" | "days61to90" | "over90",
+      string
+    >;
+    adjustTrigger: string;
+    adjustEyebrow: string;
+    adjustTitle: string;
+    adjustDebit: string;
+    adjustCredit: string;
+    adjustDate: string;
+    adjustMemo: string;
+    adjustMemoHint: string;
+    adjustSubmit: string;
+    reverseTrigger: string;
+    reverseEyebrow: string;
+    reverseTitle: string;
+    reverseEffect: string;
+    reverseDate: string;
+    reverseSubmit: string;
+    reversalOf: string;
+    reversedBy: string;
+    redatedFrom: string;
+    reversedMarker: string;
+    reversalMarker: string;
+    sources: Record<
+      | "manual_adjustment"
+      | "journal_reversal"
+      | "payroll_run"
+      | "ar_invoice"
+      | "ar_allocation"
+      | "ar_invoice_void"
+      | "ap_bill"
+      | "ap_allocation"
+      | "ap_bill_void",
+      string
+    >;
+    periodNew: string;
+    periodNewTitle: string;
+    periodEyebrow: string;
+    periodCreate: string;
+    periodCode: string;
+    periodCodeHint: string;
+    periodName: string;
+    periodStarts: string;
+    periodEnds: string;
+    periodSpan: string;
+    periodSnapshot: string;
+    periodsEmptyTitle: string;
+    periodsEmptyDescription: string;
+    periodStatus: Record<"open" | "closed", string>;
+    reopenedBecause: string;
+    snapshotLine: string;
+    close: string;
+    closeEyebrow: string;
+    closeTitle: string;
+    closeEffect: string;
+    closeNotEnded: string;
+    closeNote: string;
+    closeSubmit: string;
+    reopen: string;
+    reopenEyebrow: string;
+    reopenTitle: string;
+    reopenEffect: string;
+    reopenSubmit: string;
+    invoiceNew: string;
+    invoiceNewTitle: string;
+    invoiceEyebrow: string;
+    invoiceCreate: string;
+    billNew: string;
+    billNewTitle: string;
+    billEyebrow: string;
+    billCreate: string;
+    invoicesEmptyTitle: string;
+    invoicesEmptyDescription: string;
+    billsEmptyTitle: string;
+    billsEmptyDescription: string;
+    documentStatus: Record<
+      "open" | "partially_paid" | "paid" | "voided",
+      string
+    >;
+    paymentReceived: string;
+    paymentMade: string;
+    receivePayment: string;
+    makePayment: string;
+    outstandingHint: string;
+    void: string;
+    voidEyebrow: string;
+    voidTitle: string;
+    voidEffect: string;
+    voidDate: string;
+    voidSubmit: string;
+    methods: Record<"cash" | "bank_transfer" | "card", string>;
+    outcome: Record<
+      | "periodClosed"
+      | "invalidInput"
+      | "notReversible"
+      | "alreadyDone"
+      | "wrongState"
+      | "overOutstanding"
+      | "unbalanced"
+      | "notAllowed"
+      | "amountFormat"
+      | "amountDecimals"
+      | "amountSize"
+      | "amountZero"
+      | "fieldMissing"
+      | "dayInvalid"
+      | "currencyInvalid"
+      | "sameAccount"
+      | "failed",
+      string
+    >;
     /** The standard chart's names, by account code. */
     accountNames: Record<string, string>;
   };
@@ -4848,6 +5022,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         postPayment: "Ödeme kaydetme",
         reversePayment: "Folyodaki ödemeyi ters kaydetme",
         viewLedger: "Muhasebe defterini ve gelir raporlarını okuma",
+        manageAccounting:
+          "Muhasebe dönemlerini kapatma, düzeltme kaydı girme ve alacak/borç faturalarını işleme",
         administerStaff:
           "Ekibe kişi davet etme, rol ve erişimlerini değiştirme",
         defineRoles: "Rol tanımlama ve düzenleme",
@@ -8789,6 +8965,211 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Hesap planı, ilk Folio satırı işlendiğinde oluşturulur.",
       inCurrency:
         "Tutarlar {currency} cinsindendir. Farklı para birimleri hiçbir zaman toplanmaz.",
+      statementsTab: "Raporlar",
+      periodsTab: "Dönemler",
+      receivablesTab: "Alacaklar",
+      payablesTab: "Borçlar",
+      cancel: "Vazgeç",
+      saving: "Kaydediliyor…",
+      reason: "Gerekçe",
+      reasonHint: "Adınızla birlikte denetim kaydına yazılır.",
+      report: "Rapor",
+      from: "Başlangıç",
+      to: "Bitiş",
+      asOf: "Tarihi itibarıyla",
+      showReport: "Göster",
+      status: "Durum",
+      allStatuses: "Tüm durumlar",
+      total: "Toplam",
+      opening: "Açılış",
+      period: "Dönem",
+      closing: "Kapanış",
+      revenue: "Gelirler",
+      expenses: "Giderler",
+      totalRevenue: "Toplam gelir",
+      totalExpenses: "Toplam gider",
+      netIncome: "Net kâr",
+      assets: "Varlıklar",
+      liabilities: "Borçlar",
+      equity: "Özkaynak",
+      currentEarnings: "Özkaynağa henüz kapatılmamış kazanç",
+      totalAssets: "Toplam varlıklar",
+      totalLiabilities: "Toplam borçlar",
+      totalEquity: "Toplam özkaynak",
+      totalLiabilitiesAndEquity: "Toplam borç ve özkaynak",
+      customer: "Müşteri",
+      supplier: "Tedarikçi",
+      paid: "Ödenen",
+      outstanding: "Kalan",
+      overdue: "Vadesi geçti",
+      paymentSubmit: "Ödemeyi kaydet",
+      method: "Yöntem",
+      reference: "Referans",
+      paidOn: "Ödeme tarihi",
+      taxId: "Vergi numarası (isteğe bağlı)",
+      dueOn: "Vade tarihi",
+      issuedOn: "Düzenlenme tarihi",
+      billedOn: "Fatura tarihi",
+      invoiceNumber: "Fatura numarası",
+      billNumber: "Fatura numarası",
+      perCurrencyNote:
+        "Her para birimi kendi tutarlarıyla listelenir, birbirine eklenmez.",
+      pickAccount: "Hesap seçin",
+      statementsEmptyTitle: "Henüz raporlanacak bir şey yok",
+      statementsEmptyDescription: "Defterde bir kayıt olunca raporlar görünür.",
+      trialBalanced: "Her sütunda borç ve alacak eşit.",
+      trialUnbalanced:
+        "Borç ve alacak farklı. Bu hiç olmamalı: destekle iletişime geçin.",
+      sheetBalanced: "Varlıklar, borçlar ile özkaynağın toplamına eşit.",
+      sheetUnbalanced:
+        "Varlıklar ile borç ve özkaynak toplamı farklı. Bu hiç olmamalı: destekle iletişime geçin.",
+      agingEmptyTitle: "Borç yok",
+      agingEmptyDescription: "{day} tarihinde kalan bir tutar yoktu.",
+      reports: {
+        trial: "Mizan",
+        profit: "Gelir tablosu",
+        balance: "Bilanço",
+        receivablesAging: "Alacak yaşlandırma",
+        payablesAging: "Borç yaşlandırma",
+      },
+      bucket: {
+        current: "Vadesi gelmedi",
+        days1to30: "1–30 gün",
+        days31to60: "31–60 gün",
+        days61to90: "61–90 gün",
+        over90: "90 günden fazla",
+      },
+      adjustTrigger: "Yeni düzeltme kaydı",
+      adjustEyebrow: "Düzeltme kaydı",
+      adjustTitle: "Düzeltme kaydı gir",
+      adjustDebit: "Borç hesabı",
+      adjustCredit: "Alacak hesabı",
+      adjustDate: "Kayıt tarihi",
+      adjustMemo: "Ne ve neden",
+      adjustMemoHint: "En az üç karakter. Kayıtta kalıcı olarak durur.",
+      adjustSubmit: "Kaydı gir",
+      reverseTrigger: "Bu kaydı ters çevir",
+      reverseEyebrow: "Kaydı ters çevir",
+      reverseTitle: "Bu kaydı ters çevir",
+      reverseEffect:
+        "Aşağıdaki tarihe ayna bir kayıt girilir. İkisi de yevmiyede kalır; hiçbir şey silinmez.",
+      reverseDate: "Ters kaydın tarihi",
+      reverseSubmit: "Ters kaydı gir",
+      reversalOf: "Bu kayıt önceki bir kaydı ters çeviriyor.",
+      reversedBy: "Bu kayıt ters çevrildi.",
+      redatedFrom:
+        "{day} için girildi; o gün kapalı bir dönemde olduğundan ilk açık günü taşıyor.",
+      reversedMarker: "Ters çevrildi",
+      reversalMarker: "Ters kayıt",
+      sources: {
+        manual_adjustment: "Düzeltme kaydı",
+        journal_reversal: "Ters kayıt",
+        payroll_run: "Bordro",
+        ar_invoice: "Müşteri faturası",
+        ar_allocation: "Müşteri tahsilatı",
+        ar_invoice_void: "Müşteri faturası iptali",
+        ap_bill: "Tedarikçi faturası",
+        ap_allocation: "Tedarikçi ödemesi",
+        ap_bill_void: "Tedarikçi faturası iptali",
+      },
+      periodNew: "Yeni dönem",
+      periodNewTitle: "Muhasebe dönemi oluştur",
+      periodEyebrow: "Muhasebe dönemi",
+      periodCreate: "Dönemi oluştur",
+      periodCode: "Kod",
+      periodCodeHint: "Yalnızca harf, rakam ve . _ -; örneğin 2026-10.",
+      periodName: "Ad",
+      periodStarts: "İlk gün",
+      periodEnds: "Son gün",
+      periodSpan: "Tarihler",
+      periodSnapshot: "Kapandığında",
+      periodsEmptyTitle: "Henüz dönem yok",
+      periodsEmptyDescription:
+        "Kapattığınız her ay ya da yıl için bir dönem oluşturun. Biri kapanana kadar kayıtlar her güne tarihlenebilir.",
+      periodStatus: {
+        open: "Açık",
+        closed: "Kapalı",
+      },
+      reopenedBecause: "Yeniden açıldı: {reason}",
+      snapshotLine:
+        "{count, plural, one {# kayıt} other {# kayıt}} · {amount} borçlandırıldı",
+      close: "Kapat",
+      closeEyebrow: "Dönemi kapat",
+      closeTitle: "{name} dönemini kapat",
+      closeEffect:
+        "Bundan sonra kimse bu dönem içine tarihli kayıt giremez. Sistemin bu günler için yaptığı kayıtlar ilk açık güne tarihlenir.",
+      closeNotEnded: "Bu dönem henüz bitmedi, bu yüzden kapatılamaz.",
+      closeNote: "Not (isteğe bağlı)",
+      closeSubmit: "Dönemi kapat",
+      reopen: "Yeniden aç",
+      reopenEyebrow: "Dönemi yeniden aç",
+      reopenTitle: "{name} dönemini yeniden aç",
+      reopenEffect:
+        "Bu döneme yeniden kayıt girilebilir. Girilmiş hiçbir şey değişmez ve yeniden açma kaydedilir.",
+      reopenSubmit: "Dönemi yeniden aç",
+      invoiceNew: "Yeni fatura",
+      invoiceNewTitle: "Müşteri faturası kaydet",
+      invoiceEyebrow: "Alacak",
+      invoiceCreate: "Faturayı kaydet",
+      billNew: "Yeni fatura",
+      billNewTitle: "Tedarikçi faturası kaydet",
+      billEyebrow: "Borç",
+      billCreate: "Faturayı kaydet",
+      invoicesEmptyTitle: "Müşteri faturası yok",
+      invoicesEmptyDescription:
+        "Şirket ve acentelere kesilen faturalar, her birine karşı yapılan ödemelerle burada görünür.",
+      billsEmptyTitle: "Tedarikçi faturası yok",
+      billsEmptyDescription:
+        "Tedarikçilerden gelen faturalar, her birine karşı yapılan ödemelerle burada görünür.",
+      documentStatus: {
+        open: "Açık",
+        partially_paid: "Kısmen ödendi",
+        paid: "Ödendi",
+        voided: "İptal edildi",
+      },
+      paymentReceived: "Alınan ödeme",
+      paymentMade: "Yapılan ödeme",
+      receivePayment: "Ödeme kaydet",
+      makePayment: "Ödeme kaydet",
+      outstandingHint: "{amount} hâlâ kalan tutar.",
+      void: "İptal et",
+      voidEyebrow: "Belgeyi iptal et",
+      voidTitle: "{number} belgesini iptal et",
+      voidEffect:
+        "Ayna bir kayıt girilir. Yalnızca hiç ödeme yapılmamış bir belge iptal edilebilir.",
+      voidDate: "İptal tarihi",
+      voidSubmit: "İptal et",
+      methods: {
+        cash: "Nakit",
+        bank_transfer: "Havale / EFT",
+        card: "Kart",
+      },
+      outcome: {
+        periodClosed:
+          "Bu tarih kapalı bir dönemin içinde. Daha geç bir tarih seçin ya da dönemi yeniden açın.",
+        invalidInput:
+          "Formdaki bir şey kabul edilemiyor. Tarihleri, tutarı ve adları kontrol edin.",
+        notReversible:
+          "Bu kayıt bir belgeden geliyor ve yapıldığı yerde düzeltilir.",
+        alreadyDone:
+          "Bu zaten yapılmış ya da aynı ödeme anahtarı farklı bilgilerle kullanılmış.",
+        wrongState:
+          "Bu işlem şu anki durumunda yapılamaz: kapatılmış, ödenmiş ya da iptal edilmiş olabilir.",
+        overOutstanding: "Bu, kalan tutardan fazla.",
+        unbalanced: "Borç ve alacak eşit değil.",
+        notAllowed: "Bunu burada yapamazsınız ya da artık yok.",
+        amountFormat: "Tutarı sayı olarak yazın, örneğin 250,00.",
+        amountDecimals:
+          "Bu para biriminde yazdığınızdan az ondalık basamak var.",
+        amountSize: "Bu tutar çok büyük.",
+        amountZero: "Tutar sıfırdan büyük olmalı.",
+        fieldMissing: "Zorunlu tüm alanları doldurun.",
+        dayInvalid: "Tarihlerden biri gerçek bir tarih değil.",
+        currencyInvalid: "Para birimi üç büyük harftir, örneğin TRY.",
+        sameAccount: "İki farklı hesap seçin.",
+        failed:
+          "Bir şeyler ters gitti ve hiçbir şey kaydedilmedi. Tekrar deneyin; sürerse destekle iletişime geçin.",
+      },
       accountNames: {
         "1000": "Kasa",
         "1010": "Banka hesabı",
@@ -8796,6 +9177,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         "1200": "Müşteri alacakları",
         "4000": "Konaklama gelirleri",
         "4100": "Diğer gelirler",
+        "1210": "Ticari alacaklar",
+        "1250": "Folyo devir hesabı",
+        "2000": "Ticari borçlar",
+        "2100": "Ödenecek maaşlar",
+        "2110": "Ödenecek vergi ve sigorta primleri",
+        "2200": "Ödenecek vergiler",
+        "2300": "Alınan depozitolar",
+        "3000": "Sermaye",
+        "4900": "İndirimler",
+        "5000": "Genel giderler",
+        "5100": "Maaş ve ücret giderleri",
       },
     },
     notFound: {
@@ -9563,6 +9955,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         postPayment: "Record a payment on a Folio",
         reversePayment: "Reverse a payment on a Folio",
         viewLedger: "Read the ledger and revenue reports",
+        manageAccounting:
+          "Close accounting periods, post adjusting entries and keep customer and supplier invoices",
         administerStaff: "Invite staff and change their role or reach",
         defineRoles: "Define and edit roles",
         configureAccommodation: "Configure rooms & beds",
@@ -13510,6 +13904,212 @@ export const messages: Record<SupportedLocale, Messages> = {
         "The chart of accounts is created when the first Folio line is posted.",
       inCurrency:
         "Amounts are in {currency}. Different currencies are never added together.",
+      statementsTab: "Statements",
+      periodsTab: "Periods",
+      receivablesTab: "Receivables",
+      payablesTab: "Payables",
+      cancel: "Cancel",
+      saving: "Saving…",
+      reason: "Reason",
+      reasonHint: "Written to the audit log with your name.",
+      report: "Report",
+      from: "From",
+      to: "To",
+      asOf: "As of",
+      showReport: "Show",
+      status: "Status",
+      allStatuses: "All statuses",
+      total: "Total",
+      opening: "Opening",
+      period: "Period",
+      closing: "Closing",
+      revenue: "Revenue",
+      expenses: "Expenses",
+      totalRevenue: "Total revenue",
+      totalExpenses: "Total expenses",
+      netIncome: "Net income",
+      assets: "Assets",
+      liabilities: "Liabilities",
+      equity: "Equity",
+      currentEarnings: "Earnings not yet closed to equity",
+      totalAssets: "Total assets",
+      totalLiabilities: "Total liabilities",
+      totalEquity: "Total equity",
+      totalLiabilitiesAndEquity: "Total liabilities and equity",
+      customer: "Customer",
+      supplier: "Supplier",
+      paid: "Paid",
+      outstanding: "Outstanding",
+      overdue: "Overdue",
+      paymentSubmit: "Record payment",
+      method: "Method",
+      reference: "Reference",
+      paidOn: "Paid on",
+      taxId: "Tax number (optional)",
+      dueOn: "Due on",
+      issuedOn: "Issued on",
+      billedOn: "Billed on",
+      invoiceNumber: "Invoice number",
+      billNumber: "Bill number",
+      perCurrencyNote:
+        "Each currency is listed in its own amounts and never added to another.",
+      pickAccount: "Choose an account",
+      statementsEmptyTitle: "Nothing to report yet",
+      statementsEmptyDescription:
+        "Statements appear once the ledger holds an entry.",
+      trialBalanced: "Debits equal credits in every column.",
+      trialUnbalanced:
+        "Debits and credits differ. This should never happen: tell support.",
+      sheetBalanced: "Assets equal liabilities plus equity.",
+      sheetUnbalanced:
+        "Assets and liabilities plus equity differ. This should never happen: tell support.",
+      agingEmptyTitle: "Nothing is owed",
+      agingEmptyDescription: "Nothing was outstanding on {day}.",
+      reports: {
+        trial: "Trial balance",
+        profit: "Profit and loss",
+        balance: "Balance sheet",
+        receivablesAging: "Receivables aging",
+        payablesAging: "Payables aging",
+      },
+      bucket: {
+        current: "Not yet due",
+        days1to30: "1–30 days",
+        days31to60: "31–60 days",
+        days61to90: "61–90 days",
+        over90: "Over 90 days",
+      },
+      adjustTrigger: "New adjusting entry",
+      adjustEyebrow: "Adjusting entry",
+      adjustTitle: "Post an adjusting entry",
+      adjustDebit: "Debit account",
+      adjustCredit: "Credit account",
+      adjustDate: "Entry date",
+      adjustMemo: "What and why",
+      adjustMemoHint:
+        "Three characters at least. It stays on the entry for good.",
+      adjustSubmit: "Post entry",
+      reverseTrigger: "Reverse this entry",
+      reverseEyebrow: "Reverse an entry",
+      reverseTitle: "Reverse this entry",
+      reverseEffect:
+        "A mirror entry is posted on the date below. Both stay in the journal; nothing is deleted.",
+      reverseDate: "Date of the reversal",
+      reverseSubmit: "Post reversal",
+      reversalOf: "This entry reverses an earlier entry.",
+      reversedBy: "This entry has been reversed.",
+      redatedFrom:
+        "Posted for {day}, which was in a closed period, so it carries the first open day.",
+      reversedMarker: "Reversed",
+      reversalMarker: "Reversal",
+      sources: {
+        manual_adjustment: "Adjusting entry",
+        journal_reversal: "Reversal",
+        payroll_run: "Payroll",
+        ar_invoice: "Customer invoice",
+        ar_allocation: "Customer payment",
+        ar_invoice_void: "Customer invoice voided",
+        ap_bill: "Supplier bill",
+        ap_allocation: "Supplier payment",
+        ap_bill_void: "Supplier bill voided",
+      },
+      periodNew: "New period",
+      periodNewTitle: "Create an accounting period",
+      periodEyebrow: "Accounting period",
+      periodCreate: "Create period",
+      periodCode: "Code",
+      periodCodeHint: "Letters, digits and . _ - only, such as 2026-10.",
+      periodName: "Name",
+      periodStarts: "First day",
+      periodEnds: "Last day",
+      periodSpan: "Dates",
+      periodSnapshot: "When it closed",
+      periodsEmptyTitle: "No periods yet",
+      periodsEmptyDescription:
+        "Create a period for each month or year you close. Until one is closed, entries can be dated any day.",
+      periodStatus: {
+        open: "Open",
+        closed: "Closed",
+      },
+      reopenedBecause: "Reopened: {reason}",
+      snapshotLine:
+        "{count, plural, one {# entry} other {# entries}} · {amount} debited",
+      close: "Close",
+      closeEyebrow: "Close a period",
+      closeTitle: "Close {name}",
+      closeEffect:
+        "From now on nobody can post an entry dated inside this period. Postings the system makes for these days are dated the first open day.",
+      closeNotEnded: "This period has not ended, so it cannot be closed yet.",
+      closeNote: "Note (optional)",
+      closeSubmit: "Close period",
+      reopen: "Reopen",
+      reopenEyebrow: "Reopen a period",
+      reopenTitle: "Reopen {name}",
+      reopenEffect:
+        "Entries can be posted inside this period again. Nothing already posted changes, and the reopening is recorded.",
+      reopenSubmit: "Reopen period",
+      invoiceNew: "New invoice",
+      invoiceNewTitle: "Record a customer invoice",
+      invoiceEyebrow: "Receivable",
+      invoiceCreate: "Record invoice",
+      billNew: "New bill",
+      billNewTitle: "Record a supplier bill",
+      billEyebrow: "Payable",
+      billCreate: "Record bill",
+      invoicesEmptyTitle: "No customer invoices",
+      invoicesEmptyDescription:
+        "Invoices to companies and agencies appear here, with what has been paid against each.",
+      billsEmptyTitle: "No supplier bills",
+      billsEmptyDescription:
+        "Bills from suppliers appear here, with what has been paid against each.",
+      documentStatus: {
+        open: "Open",
+        partially_paid: "Partly paid",
+        paid: "Paid",
+        voided: "Voided",
+      },
+      paymentReceived: "Payment received",
+      paymentMade: "Payment made",
+      receivePayment: "Record payment",
+      makePayment: "Record payment",
+      outstandingHint: "{amount} is still outstanding.",
+      void: "Void",
+      voidEyebrow: "Void a document",
+      voidTitle: "Void {number}",
+      voidEffect:
+        "A mirror entry is posted. Only a document with nothing paid against it can be voided.",
+      voidDate: "Date of the void",
+      voidSubmit: "Void",
+      methods: {
+        cash: "Cash",
+        bank_transfer: "Bank transfer",
+        card: "Card",
+      },
+      outcome: {
+        periodClosed:
+          "That date is inside a closed period. Pick a later date, or reopen the period.",
+        invalidInput:
+          "Something in the form is not acceptable. Check the dates, the amount and the names.",
+        notReversible:
+          "This entry comes from a document and is corrected where it was made.",
+        alreadyDone:
+          "This was already done, or the same payment key was used for different details.",
+        wrongState:
+          "This cannot be done in its current state: check whether it has already been closed, paid or voided.",
+        overOutstanding: "That is more than is still outstanding.",
+        unbalanced: "Debits and credits are not equal.",
+        notAllowed: "You cannot do this here, or it no longer exists.",
+        amountFormat: "Type the amount as a number, for example 250.00.",
+        amountDecimals: "That currency has fewer decimals than you typed.",
+        amountSize: "That amount is too large.",
+        amountZero: "The amount must be more than zero.",
+        fieldMissing: "Fill in every required field.",
+        dayInvalid: "One of the dates is not a real date.",
+        currencyInvalid: "The currency is three capital letters, such as TRY.",
+        sameAccount: "Choose two different accounts.",
+        failed:
+          "Something went wrong and nothing was saved. Try again; if it repeats, tell support.",
+      },
       accountNames: {
         "1000": "Cash on hand",
         "1010": "Bank account",
@@ -13517,6 +14117,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         "1200": "Guest receivables",
         "4000": "Accommodation revenue",
         "4100": "Other revenue",
+        "1210": "Trade receivables",
+        "1250": "Folio transfer clearing",
+        "2000": "Accounts payable",
+        "2100": "Salaries payable",
+        "2110": "Payroll taxes and social security payable",
+        "2200": "Tax payable",
+        "2300": "Guest deposits held",
+        "3000": "Owner equity",
+        "4900": "Discounts and allowances",
+        "5000": "General expenses",
+        "5100": "Salaries and wages",
       },
     },
     notFound: {
@@ -14261,6 +14872,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         postPayment: "تسجيل دفعة على الحساب",
         reversePayment: "عكس دفعة مسجَّلة على الحساب",
         viewLedger: "قراءة دفتر الأستاذ وتقارير الإيرادات",
+        manageAccounting:
+          "إقفال الفترات المحاسبية وتسجيل قيود التسوية وإدارة فواتير العملاء والموردين",
         administerStaff: "دعوة الموظفين وتغيير دورهم ونطاق وصولهم",
         defineRoles: "تعريف الأدوار وتعديلها",
         configureAccommodation: "تهيئة الغرف والأسرّة",
@@ -18132,6 +18745,206 @@ export const messages: Record<SupportedLocale, Messages> = {
       accountsEmptyDescription: "يُنشأ دليل الحسابات عند ترحيل أول بند فوليو.",
       inCurrency:
         "المبالغ بعملة {currency}. لا تُجمع العملات المختلفة معًا أبدًا.",
+      statementsTab: "التقارير",
+      periodsTab: "الفترات",
+      receivablesTab: "الذمم المدينة",
+      payablesTab: "الذمم الدائنة",
+      cancel: "إلغاء",
+      saving: "جارٍ الحفظ…",
+      reason: "السبب",
+      reasonHint: "يُكتب في سجل التدقيق باسمك.",
+      report: "التقرير",
+      from: "من",
+      to: "إلى",
+      asOf: "كما في",
+      showReport: "عرض",
+      status: "الحالة",
+      allStatuses: "كل الحالات",
+      total: "الإجمالي",
+      opening: "الافتتاحي",
+      period: "الفترة",
+      closing: "الختامي",
+      revenue: "الإيرادات",
+      expenses: "المصروفات",
+      totalRevenue: "إجمالي الإيرادات",
+      totalExpenses: "إجمالي المصروفات",
+      netIncome: "صافي الدخل",
+      assets: "الأصول",
+      liabilities: "الالتزامات",
+      equity: "حقوق الملكية",
+      currentEarnings: "أرباح لم تُقفل بعد في حقوق الملكية",
+      totalAssets: "إجمالي الأصول",
+      totalLiabilities: "إجمالي الالتزامات",
+      totalEquity: "إجمالي حقوق الملكية",
+      totalLiabilitiesAndEquity: "إجمالي الالتزامات وحقوق الملكية",
+      customer: "العميل",
+      supplier: "المورّد",
+      paid: "المدفوع",
+      outstanding: "المتبقي",
+      overdue: "متأخر",
+      paymentSubmit: "تسجيل الدفعة",
+      method: "الطريقة",
+      reference: "المرجع",
+      paidOn: "تاريخ الدفع",
+      taxId: "الرقم الضريبي (اختياري)",
+      dueOn: "تاريخ الاستحقاق",
+      issuedOn: "تاريخ الإصدار",
+      billedOn: "تاريخ الفاتورة",
+      invoiceNumber: "رقم الفاتورة",
+      billNumber: "رقم الفاتورة",
+      perCurrencyNote: "تُعرض كل عملة بمبالغها الخاصة ولا تُجمع مع عملة أخرى.",
+      pickAccount: "اختر حسابًا",
+      statementsEmptyTitle: "لا شيء للتقرير بعد",
+      statementsEmptyDescription:
+        "تظهر التقارير عندما يحتوي دفتر الأستاذ على قيد.",
+      trialBalanced: "المدين يساوي الدائن في كل عمود.",
+      trialUnbalanced:
+        "المدين والدائن مختلفان. هذا لا ينبغي أن يحدث: أبلغ الدعم.",
+      sheetBalanced: "الأصول تساوي الالتزامات مضافًا إليها حقوق الملكية.",
+      sheetUnbalanced:
+        "الأصول والالتزامات مع حقوق الملكية مختلفة. هذا لا ينبغي أن يحدث: أبلغ الدعم.",
+      agingEmptyTitle: "لا مبالغ مستحقة",
+      agingEmptyDescription: "لم يكن هناك مبلغ متبقٍ في {day}.",
+      reports: {
+        trial: "ميزان المراجعة",
+        profit: "قائمة الدخل",
+        balance: "الميزانية العمومية",
+        receivablesAging: "أعمار الذمم المدينة",
+        payablesAging: "أعمار الذمم الدائنة",
+      },
+      bucket: {
+        current: "لم يحن موعده",
+        days1to30: "١–٣٠ يومًا",
+        days31to60: "٣١–٦٠ يومًا",
+        days61to90: "٦١–٩٠ يومًا",
+        over90: "أكثر من ٩٠ يومًا",
+      },
+      adjustTrigger: "قيد تسوية جديد",
+      adjustEyebrow: "قيد تسوية",
+      adjustTitle: "تسجيل قيد تسوية",
+      adjustDebit: "الحساب المدين",
+      adjustCredit: "الحساب الدائن",
+      adjustDate: "تاريخ القيد",
+      adjustMemo: "ماذا ولماذا",
+      adjustMemoHint: "ثلاثة أحرف على الأقل. يبقى مع القيد دائمًا.",
+      adjustSubmit: "تسجيل القيد",
+      reverseTrigger: "عكس هذا القيد",
+      reverseEyebrow: "عكس قيد",
+      reverseTitle: "عكس هذا القيد",
+      reverseEffect:
+        "يُسجَّل قيد معاكس في التاريخ أدناه. يبقى القيدان في اليومية ولا يُحذف شيء.",
+      reverseDate: "تاريخ العكس",
+      reverseSubmit: "تسجيل العكس",
+      reversalOf: "هذا القيد يعكس قيدًا سابقًا.",
+      reversedBy: "تم عكس هذا القيد.",
+      redatedFrom: "سُجّل ليوم {day} وكان ضمن فترة مقفلة، فيحمل أول يوم مفتوح.",
+      reversedMarker: "معكوس",
+      reversalMarker: "قيد عكسي",
+      sources: {
+        manual_adjustment: "قيد تسوية",
+        journal_reversal: "قيد عكسي",
+        payroll_run: "الرواتب",
+        ar_invoice: "فاتورة عميل",
+        ar_allocation: "دفعة عميل",
+        ar_invoice_void: "إلغاء فاتورة عميل",
+        ap_bill: "فاتورة مورّد",
+        ap_allocation: "دفعة لمورّد",
+        ap_bill_void: "إلغاء فاتورة مورّد",
+      },
+      periodNew: "فترة جديدة",
+      periodNewTitle: "إنشاء فترة محاسبية",
+      periodEyebrow: "فترة محاسبية",
+      periodCreate: "إنشاء الفترة",
+      periodCode: "الرمز",
+      periodCodeHint: "حروف وأرقام و . _ - فقط، مثل 2026-10.",
+      periodName: "الاسم",
+      periodStarts: "أول يوم",
+      periodEnds: "آخر يوم",
+      periodSpan: "التواريخ",
+      periodSnapshot: "عند الإقفال",
+      periodsEmptyTitle: "لا فترات بعد",
+      periodsEmptyDescription:
+        "أنشئ فترة لكل شهر أو سنة تقفلها. إلى أن تُقفل فترة، يمكن تأريخ القيود في أي يوم.",
+      periodStatus: {
+        open: "مفتوحة",
+        closed: "مقفلة",
+      },
+      reopenedBecause: "أُعيد فتحها: {reason}",
+      snapshotLine:
+        "{count, plural, one {# قيد} two {# قيدان} few {# قيود} many {# قيدًا} other {# قيد}} · {amount} مدين",
+      close: "إقفال",
+      closeEyebrow: "إقفال فترة",
+      closeTitle: "إقفال {name}",
+      closeEffect:
+        "من الآن لا يستطيع أحد تسجيل قيد بتاريخ داخل هذه الفترة. وما يسجله النظام لهذه الأيام يُؤرَّخ بأول يوم مفتوح.",
+      closeNotEnded: "لم تنتهِ هذه الفترة، فلا يمكن إقفالها بعد.",
+      closeNote: "ملاحظة (اختياري)",
+      closeSubmit: "إقفال الفترة",
+      reopen: "إعادة فتح",
+      reopenEyebrow: "إعادة فتح فترة",
+      reopenTitle: "إعادة فتح {name}",
+      reopenEffect:
+        "يمكن تسجيل القيود في هذه الفترة من جديد. لا يتغير شيء مما سُجّل، ويُسجَّل إعادة الفتح.",
+      reopenSubmit: "إعادة فتح الفترة",
+      invoiceNew: "فاتورة جديدة",
+      invoiceNewTitle: "تسجيل فاتورة عميل",
+      invoiceEyebrow: "ذمة مدينة",
+      invoiceCreate: "تسجيل الفاتورة",
+      billNew: "فاتورة جديدة",
+      billNewTitle: "تسجيل فاتورة مورّد",
+      billEyebrow: "ذمة دائنة",
+      billCreate: "تسجيل الفاتورة",
+      invoicesEmptyTitle: "لا فواتير عملاء",
+      invoicesEmptyDescription:
+        "تظهر هنا فواتير الشركات والوكالات مع ما دُفع مقابل كل منها.",
+      billsEmptyTitle: "لا فواتير موردين",
+      billsEmptyDescription:
+        "تظهر هنا فواتير الموردين مع ما دُفع مقابل كل منها.",
+      documentStatus: {
+        open: "مفتوحة",
+        partially_paid: "مدفوعة جزئيًا",
+        paid: "مدفوعة",
+        voided: "ملغاة",
+      },
+      paymentReceived: "دفعة مستلمة",
+      paymentMade: "دفعة مسددة",
+      receivePayment: "تسجيل دفعة",
+      makePayment: "تسجيل دفعة",
+      outstandingHint: "المتبقي {amount}.",
+      void: "إلغاء",
+      voidEyebrow: "إلغاء مستند",
+      voidTitle: "إلغاء {number}",
+      voidEffect: "يُسجَّل قيد معاكس. لا يُلغى إلا مستند لم يُدفع مقابله شيء.",
+      voidDate: "تاريخ الإلغاء",
+      voidSubmit: "إلغاء",
+      methods: {
+        cash: "نقدًا",
+        bank_transfer: "تحويل مصرفي",
+        card: "بطاقة",
+      },
+      outcome: {
+        periodClosed:
+          "هذا التاريخ ضمن فترة مقفلة. اختر تاريخًا لاحقًا أو أعد فتح الفترة.",
+        invalidInput:
+          "هناك ما لا يُقبل في النموذج. راجع التواريخ والمبلغ والأسماء.",
+        notReversible: "هذا القيد ناتج عن مستند ويُصحَّح حيث أُنشئ.",
+        alreadyDone:
+          "تم هذا من قبل، أو استُخدم مفتاح الدفعة نفسه مع بيانات مختلفة.",
+        wrongState:
+          "لا يمكن تنفيذ هذا في حالته الحالية: ربما أُقفل أو دُفع أو أُلغي بالفعل.",
+        overOutstanding: "هذا أكبر من المبلغ المتبقي.",
+        unbalanced: "المدين والدائن غير متساويين.",
+        notAllowed: "لا يمكنك فعل هذا هنا، أو لم يعد موجودًا.",
+        amountFormat: "اكتب المبلغ رقمًا، مثل 250.00.",
+        amountDecimals: "هذه العملة بخانات عشرية أقل مما كتبت.",
+        amountSize: "هذا المبلغ كبير جدًا.",
+        amountZero: "يجب أن يكون المبلغ أكبر من صفر.",
+        fieldMissing: "املأ كل الحقول المطلوبة.",
+        dayInvalid: "أحد التواريخ ليس تاريخًا حقيقيًا.",
+        currencyInvalid: "العملة ثلاثة أحرف كبيرة، مثل TRY.",
+        sameAccount: "اختر حسابين مختلفين.",
+        failed: "حدث خطأ ولم يُحفظ شيء. حاول مرة أخرى؛ وإن تكرر فأبلغ الدعم.",
+      },
       accountNames: {
         "1000": "النقدية بالصندوق",
         "1010": "الحساب المصرفي",
@@ -18139,6 +18952,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         "1200": "ذمم النزلاء المدينة",
         "4000": "إيرادات الإقامة",
         "4100": "إيرادات أخرى",
+        "1210": "الذمم التجارية المدينة",
+        "1250": "تسوية تحويل الفواتير",
+        "2000": "الذمم الدائنة",
+        "2100": "رواتب مستحقة الدفع",
+        "2110": "ضرائب وتأمينات رواتب مستحقة",
+        "2200": "ضرائب مستحقة",
+        "2300": "تأمينات النزلاء المحتجزة",
+        "3000": "حقوق المالك",
+        "4900": "الخصومات والتسويات",
+        "5000": "مصروفات عامة",
+        "5100": "الرواتب والأجور",
       },
     },
     notFound: {

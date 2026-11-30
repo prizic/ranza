@@ -45,6 +45,7 @@ export const PERMISSION_CATALOGUE = [
   "finance.post_payment",
   "finance.reverse_payment",
   "finance.view_ledger",
+  "finance.manage_accounting",
   "staff.administer",
   "staff.define_roles",
   "accommodation.configure",
@@ -128,6 +129,7 @@ const MESSAGE_KEYS = {
   "finance.post_payment": "postPayment",
   "finance.reverse_payment": "reversePayment",
   "finance.view_ledger": "viewLedger",
+  "finance.manage_accounting": "manageAccounting",
   "staff.administer": "administerStaff",
   "staff.define_roles": "defineRoles",
   "accommodation.configure": "configureAccommodation",
@@ -208,6 +210,7 @@ export const PERMISSION_SECTIONS = [
       "finance.post_payment",
       "finance.reverse_payment",
       "finance.view_ledger",
+      "finance.manage_accounting",
     ],
   },
   {

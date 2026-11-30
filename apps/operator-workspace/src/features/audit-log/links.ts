@@ -5,7 +5,7 @@ import { localizeHref, type SupportedLocale } from "@ranza/i18n";
  *
  * A booking opens on Reservations by its id, and a folio, a room or bed, a
  * Property, an Organization, a Guest, a data export and an import each have a screen
- * that shows one by id. The rest of the subjects have a screen of their own but none that
+ * that shows one by id (an adjusting entry on the ledger too). The rest of the subjects have a screen of their own but none that
  * shows one alone, so they open the screen (audit 2026-11-07, C-02, C-03). A
  * stay is shown alone nowhere, so for it the log itself is the destination:
  * every record about it, and about the folios that belong with it (AUDIT-02).
@@ -25,6 +25,7 @@ export interface SubjectReach {
   integrations: boolean;
   imports: boolean;
   guests: boolean;
+  ledger: boolean;
 }
 
 export function subjectHref(
@@ -43,6 +44,14 @@ export function subjectHref(
       return reach.rooms ? here("rooms", `&unit=${subjectId}`) : null;
     case "cashier_shift":
       return reach.finance ? here("finance") : null;
+    case "journal_entry":
+      return reach.ledger ? here("ledger", `&entry=${subjectId}`) : null;
+    case "accounting_period":
+      return reach.ledger ? here("ledger", "&tab=periods") : null;
+    case "ar_invoice":
+      return reach.ledger ? here("ledger", "&tab=receivables") : null;
+    case "ap_bill":
+      return reach.ledger ? here("ledger", "&tab=payables") : null;
     case "property":
     case "organization":
     case "tax_rule":

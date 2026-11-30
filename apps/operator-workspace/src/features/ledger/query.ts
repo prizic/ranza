@@ -6,8 +6,32 @@
  * should hold is a URL somebody edited: it is no filter, never an error.
  */
 
-export const LEDGER_TABS = ["journal", "accounts"] as const;
+export const LEDGER_TABS = [
+  "journal",
+  "accounts",
+  "statements",
+  "periods",
+  "receivables",
+  "payables",
+] as const;
 export type LedgerTab = (typeof LEDGER_TABS)[number];
+
+export const REPORTS = [
+  "trial",
+  "profit",
+  "balance",
+  "receivablesAging",
+  "payablesAging",
+] as const;
+export type Report = (typeof REPORTS)[number];
+
+export const DOCUMENT_STATUSES = [
+  "open",
+  "partially_paid",
+  "paid",
+  "voided",
+] as const;
+export type DocumentStatusFilter = (typeof DOCUMENT_STATUSES)[number];
 
 /** The value of a filter that is not narrowing. */
 export const ANY = "any";
@@ -21,6 +45,12 @@ export interface LedgerSearch {
   currency?: string | undefined;
   cursor?: string | undefined;
   entry?: string | undefined;
+  /** Which statement the Statements tab shows. */
+  report?: Report | undefined;
+  /** The day an aging report or a balance sheet is as of. */
+  asOf?: string | undefined;
+  /** Which documents the receivables and payables tabs list. */
+  status?: DocumentStatusFilter | undefined;
 }
 
 type Raw = Record<string, string | string[] | undefined>;
@@ -57,8 +87,13 @@ function matching(
 
 export function readLedgerSearch(raw: Raw): LedgerSearch {
   const tab = one(raw, "tab");
+  const report = one(raw, "report");
+  const status = one(raw, "status");
   return {
-    tab: tab === "accounts" ? "accounts" : "journal",
+    tab: LEDGER_TABS.find((known) => known === tab) ?? "journal",
+    report: REPORTS.find((known) => known === report),
+    status: DOCUMENT_STATUSES.find((known) => known === status),
+    asOf: matching(one(raw, "asOf"), isDay),
     from: matching(one(raw, "from"), isDay),
     to: matching(one(raw, "to"), isDay),
     account: matching(one(raw, "account"), (v) => UUID.test(v)),

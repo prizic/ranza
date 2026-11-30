@@ -7,6 +7,7 @@ import { Button, Combobox, DateRangeField, Field } from "@ranza/ui";
 import { usePickerLabels } from "../../../lib/picker-labels";
 import { accountLabel, useAccountNames } from "../account-names";
 import { ANY, type LedgerSearch } from "../query";
+import { useSourceLabel } from "../source-label";
 
 /** `days` after a `YYYY-MM-DD` day, in UTC so no timezone moves it. */
 function shiftDay(iso: string, days: number): string {
@@ -52,6 +53,7 @@ export function LedgerFilters({
   const sourceLabels = usePickerLabels(t("ledger.allSources"));
   const currencyLabels = usePickerLabels(t("ledger.allCurrencies"));
   const translatedNames = useAccountNames();
+  const sourceLabel = useSourceLabel();
   const onJournal = accounts !== null;
   const presets = [
     { label: t("today"), from: today, to: today },
@@ -134,10 +136,7 @@ export function LedgerFilters({
               { value: ANY, label: t("ledger.allSources") },
               ...sourceTypes.map((source) => ({
                 value: source,
-                label:
-                  source === "folio_line"
-                    ? t("ledger.sourceFolioLine")
-                    : source,
+                label: sourceLabel(source),
               })),
             ]}
           />

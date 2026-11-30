@@ -6,7 +6,8 @@ import { cn } from "@ranza/ui";
 import { LEDGER_TABS, type LedgerTab } from "../query";
 
 /**
- * Journal or Accounts. Links to the same route with a different `?tab=`, so a
+ * The ledger's views: the journal, the chart, the statements, the periods and
+ * the two subledgers. Links to the same route with a different `?tab=`, so a
  * bookmark of the chart stays the chart.
  */
 export function LedgerTabs({
@@ -38,7 +39,7 @@ export function LedgerTabs({
             key={tab}
             prefetch={false}
           >
-            {t(tab === "journal" ? "journalTab" : "accountsTab")}
+            {t(`${tab}Tab`)}
           </Link>
         );
       })}
