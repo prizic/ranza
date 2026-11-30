@@ -20,7 +20,7 @@
 -- Every date is relative to the Organization's own today, never a fixed one.
 
 begin;
-select plan(159);
+select plan(166);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures, written as the table owner
@@ -120,7 +120,7 @@ values
 
 create temp table gl_events as
   select id as event_id from outbox.events
-   where (payload ->> 'lineId')::uuid = 'a8000008-0000-4000-8000-000000000001';
+   where payload ->> 'lineId' = 'a8000008-0000-4000-8000-000000000001';
 grant select on gl_events to ranza_worker;
 
 -- ---------------------------------------------------------------------------
@@ -1274,7 +1274,7 @@ update public.hr_payroll_runs
 select is(
   (select count(*)::int from outbox.events
     where event_type = 'payroll.approved'
-      and (payload ->> 'payrollRunId')::uuid in (select run_id from gl_payroll)),
+      and payload ->> 'payrollRunId' in (select run_id::text from gl_payroll)),
   3,
   'GL-S7-01: approving a run emits payroll.approved, once per run, which is what the worker consumes');
 
@@ -1426,6 +1426,74 @@ select throws_ok(
   $$select app.reverse_journal_entry((select id from gl_ids where name = 'payroll_main'), (select today from gl_day), 'Twice')$$,
   'RZA04', NULL,
   'GL-S7-10: and only once');
+reset role;
+
+-- ---------------------------------------------------------------------------
+-- 12. The chart of accounts opens for whoever keeps the books (GL-S10-*)
+-- ---------------------------------------------------------------------------
+-- An Organization's first act on the books can be an adjusting entry, before
+-- anything has posted, so before any account exists to name.
+
+insert into public.users (id, email) values
+  ('a1000001-0000-4000-8000-000000000008', 'gl-owner-c@example.test');
+
+insert into public.organizations (id, name, status) values
+  ('a2000002-0000-4000-8000-000000000003', 'GL Org C', 'active');
+
+insert into public.properties (id, organization_id, name, currency) values
+  ('a4000004-0000-4000-8000-000000000003', 'a2000002-0000-4000-8000-000000000003', 'GL Property C', 'TRY');
+
+insert into public.subscriptions (organization_id, status) values
+  ('a2000002-0000-4000-8000-000000000003', 'active');
+
+insert into public.entitlements (organization_id, module_key) values
+  ('a2000002-0000-4000-8000-000000000003', 'billing_folios');
+
+insert into public.property_capabilities
+  (property_id, organization_id, capability_key, enabled) values
+  ('a4000004-0000-4000-8000-000000000003', 'a2000002-0000-4000-8000-000000000003', 'finance', true);
+
+insert into public.organization_memberships
+  (organization_id, user_id, role, role_scope_id, access_scope) values
+  ('a2000002-0000-4000-8000-000000000003', 'a1000001-0000-4000-8000-000000000008',
+   'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide');
+
+select is(
+  (select count(*)::int from finance.accounts
+    where organization_id = 'a2000002-0000-4000-8000-000000000003'),
+  0,
+  'GL-S10-01: the fixture Organization starts with no chart, as a new one does');
+
+set local role ranza_app;
+select app.set_request_context('a1000001-0000-4000-8000-000000000006');
+select throws_ok(
+  $$select app.open_chart_of_accounts('a2000002-0000-4000-8000-000000000001')$$,
+  '42501', NULL,
+  'GL-S10-02: a reader of the ledger cannot open a chart');
+
+select app.set_request_context('a1000001-0000-4000-8000-000000000002');
+select throws_ok(
+  $$select app.open_chart_of_accounts('a2000002-0000-4000-8000-000000000003')$$,
+  '42501', NULL,
+  'GL-S10-02: another Organization''s Owner cannot open this one''s chart');
+
+select app.set_request_context('a1000001-0000-4000-8000-000000000008');
+select lives_ok(
+  $$select app.open_chart_of_accounts('a2000002-0000-4000-8000-000000000003')$$,
+  'GL-S10-03: the Owner opens their own chart');
+select is(
+  (select count(*)::int from finance.accounts
+    where organization_id = 'a2000002-0000-4000-8000-000000000003'),
+  17,
+  'GL-S10-03: and gets the seventeen accounts of the standard chart');
+select lives_ok(
+  $$select app.open_chart_of_accounts('a2000002-0000-4000-8000-000000000003')$$,
+  'GL-S10-04: opening it again is allowed');
+select is(
+  (select count(*)::int from finance.accounts
+    where organization_id = 'a2000002-0000-4000-8000-000000000003'),
+  17,
+  'GL-S10-04: and adds nothing');
 reset role;
 
 select finish();

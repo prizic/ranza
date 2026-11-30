@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  177,
-  'the definer sweep looked at 177 functions; change this number deliberately');
+  178,
+  'the definer sweep looked at 178 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -611,6 +611,8 @@ select is(
 -- Payroll (20260916021200) brought the seventh, the worker's:
 -- post_payroll_run_to_ledger() names worker_organization_id() first and derives
 -- every posting from the run and its payslips, never from the event.
+-- The last (20260916021300) is open_chart_of_accounts(): the standard chart for
+-- an Organization that has none, asking the same four questions first.
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
@@ -893,8 +895,8 @@ select set_eq(
         'reopen_accounting_period',
         'record_ar_invoice', 'record_ar_payment', 'void_ar_invoice',
         'record_ap_bill', 'record_ap_payment', 'void_ap_bill',
-        'post_payroll_run_to_ledger'],
-  'and they are exactly the hundred and seventy-seven the design gives a reason for');
+        'post_payroll_run_to_ledger', 'open_chart_of_accounts'],
+  'and they are exactly the hundred and seventy-eight the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

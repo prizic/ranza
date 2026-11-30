@@ -19,6 +19,8 @@ import {
   withOrganizationContext,
 } from "../../packages/db/src";
 import {
+  closePeriodWithin,
+  createPeriodWithin,
   getBalanceSheetWithin,
   getPayablesAgingWithin,
   getProfitAndLossWithin,
@@ -29,6 +31,17 @@ import {
   listJournalEntriesWithin,
   listPayableBillsWithin,
   listReceivableInvoicesWithin,
+  postManualEntryWithin,
+  recordBillPaymentWithin,
+  recordBillWithin,
+  recordInvoicePaymentWithin,
+  recordInvoiceWithin,
+  refusalOf,
+  reopenPeriodWithin,
+  reverseEntryWithin,
+  voidBillWithin,
+  voidInvoiceWithin,
+  type BooksRefusal,
   type FinanceClient,
 } from "../../packages/platform/finance/src";
 
@@ -428,5 +441,194 @@ describe("periods and reversals", () => {
         ),
       ),
     ).rejects.toThrow(/RZA04/);
+  });
+});
+
+/** What the module's command, called as `userId`, was refused with; null when it went through. */
+async function refusedWith(
+  userId: string,
+  command: (tx: FinanceClient) => Promise<unknown>,
+): Promise<BooksRefusal | null> {
+  try {
+    await reads(userId, command);
+    return null;
+  } catch (error) {
+    const refusal = refusalOf(error);
+    if (refusal === null) throw error;
+    return refusal;
+  }
+}
+
+describe("the module's commands", () => {
+  const cash = () => accountIds.get("1000") as string;
+  const capital = () => accountIds.get("3000") as string;
+
+  it("a manual entry, a period and a close go through the module and are read back", async () => {
+    const entryId = await reads(OWNER, (tx) =>
+      postManualEntryWithin(tx, ORG, {
+        entryDate: day(-1),
+        currency: "TRY",
+        memo: "Through the module",
+        lines: [
+          { accountId: cash(), direction: "debit", amountMinor: 700 },
+          { accountId: capital(), direction: "credit", amountMinor: 700 },
+        ],
+      }),
+    );
+    expect(entryId).toMatch(/^[0-9a-f-]{36}$/);
+
+    const periodId = await reads(OWNER, (tx) =>
+      createPeriodWithin(tx, ORG, {
+        code: "MOD-1",
+        name: "Through the module",
+        startsOn: day(-400),
+        endsOn: day(-371),
+      }),
+    );
+    await reads(OWNER, (tx) => closePeriodWithin(tx, periodId, null));
+    expect(
+      (await reads(OWNER, (tx) => listAccountingPeriodsWithin(tx, ORG))).find(
+        (period) => period.id === periodId,
+      )?.status,
+    ).toBe("closed");
+    await reads(OWNER, (tx) => reopenPeriodWithin(tx, periodId, "module test"));
+  });
+
+  it("a refusal reaches the caller as a named answer, not as text to be matched", async () => {
+    const unbalanced = await refusedWith(OWNER, (tx) =>
+      postManualEntryWithin(tx, ORG, {
+        entryDate: day(-1),
+        currency: "TRY",
+        memo: "Off by one",
+        lines: [
+          { accountId: cash(), direction: "debit", amountMinor: 100 },
+          { accountId: capital(), direction: "credit", amountMinor: 99 },
+        ],
+      }),
+    );
+    expect(unbalanced).toBe("unbalanced");
+
+    const stranger = await refusedWith(READER, (tx) =>
+      postManualEntryWithin(tx, ORG, {
+        entryDate: day(-1),
+        currency: "TRY",
+        memo: "Not mine to post",
+        lines: [
+          { accountId: cash(), direction: "debit", amountMinor: 100 },
+          { accountId: capital(), direction: "credit", amountMinor: 100 },
+        ],
+      }),
+    );
+    expect(stranger).toBe("notAllowed");
+  });
+
+  it("an invoice and a bill are booked, paid in full once across a repeated key, overpayment is refused and a paid document is not voided", async () => {
+    const invoiceId = await reads(OWNER, (tx) =>
+      recordInvoiceWithin(tx, ORG, {
+        invoiceNumber: "MOD-INV-1",
+        counterpartyName: "Module Travel",
+        counterpartyTaxId: null,
+        issueDate: day(-3),
+        dueDate: day(10),
+        currency: "TRY",
+        amountMinor: 1_000,
+        description: null,
+      }),
+    );
+    const pay = (amountMinor: number, key: string) =>
+      reads(OWNER, (tx) =>
+        recordInvoicePaymentWithin(tx, invoiceId, {
+          amountMinor,
+          paymentDate: day(-1),
+          method: "cash",
+          reference: null,
+          idempotencyKey: key,
+        }),
+      );
+    const first = await pay(400, "module-key-0001");
+    expect(await pay(400, "module-key-0001")).toBe(first);
+    expect(
+      await refusedWith(OWNER, (tx) =>
+        recordInvoicePaymentWithin(tx, invoiceId, {
+          amountMinor: 601,
+          paymentDate: day(-1),
+          method: "cash",
+          reference: null,
+          idempotencyKey: "module-key-0002",
+        }),
+      ),
+    ).toBe("overOutstanding");
+    expect(
+      await refusedWith(OWNER, (tx) =>
+        voidInvoiceWithin(tx, invoiceId, day(0), "customer cancelled"),
+      ),
+    ).not.toBeNull();
+
+    const billId = await reads(OWNER, (tx) =>
+      recordBillWithin(tx, ORG, {
+        billNumber: "MOD-BILL-1",
+        vendorName: "Module Supplies",
+        vendorTaxId: null,
+        billDate: day(-3),
+        dueDate: day(10),
+        currency: "TRY",
+        amountMinor: 500,
+        description: null,
+      }),
+    );
+    await reads(OWNER, (tx) =>
+      recordBillPaymentWithin(tx, billId, {
+        amountMinor: 500,
+        paymentDate: day(-1),
+        method: "bank_transfer",
+        reference: "EFT",
+        idempotencyKey: "module-key-0003",
+      }),
+    );
+    const bills = await reads(OWNER, (tx) => listPayableBillsWithin(tx, ORG));
+    expect(bills.find((bill) => bill.id === billId)?.status).toBe("paid");
+
+    const unpaid = await reads(OWNER, (tx) =>
+      recordBillWithin(tx, ORG, {
+        billNumber: "MOD-BILL-2",
+        vendorName: "Module Supplies",
+        vendorTaxId: null,
+        billDate: day(-2),
+        dueDate: day(10),
+        currency: "TRY",
+        amountMinor: 250,
+        description: null,
+      }),
+    );
+    await reads(OWNER, (tx) =>
+      voidBillWithin(tx, unpaid, day(0), "ordered twice"),
+    );
+    expect(
+      (await reads(OWNER, (tx) => listPayableBillsWithin(tx, ORG))).find(
+        (bill) => bill.id === unpaid,
+      )?.status,
+    ).toBe("voided");
+  });
+
+  it("an entry is reversed through the module and says so when asked again", async () => {
+    const entryId = await reads(OWNER, (tx) =>
+      postManualEntryWithin(tx, ORG, {
+        entryDate: day(-1),
+        currency: "TRY",
+        memo: "To be reversed",
+        lines: [
+          { accountId: cash(), direction: "debit", amountMinor: 55 },
+          { accountId: capital(), direction: "credit", amountMinor: 55 },
+        ],
+      }),
+    );
+    await reads(OWNER, (tx) =>
+      reverseEntryWithin(tx, entryId, day(0), "wrong day"),
+    );
+    expect(
+      await refusedWith(OWNER, (tx) =>
+        reverseEntryWithin(tx, entryId, day(0), "again"),
+      ),
+    ).toBe("alreadyDone");
   });
 });

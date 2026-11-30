@@ -1,0 +1,27 @@
+flowchart LR
+  owner([Owner or Finance])
+  manager([Manager])
+  worker([Worker])
+
+  owner --> adjust[Post an adjusting entry]
+  owner --> reverse[Reverse an adjusting or payroll entry]
+  owner --> period[Create, close and reopen a period]
+  owner --> invoice[Record an invoice or a bill]
+  owner --> pay[Record a payment, or void an unpaid document]
+
+  manager --> read[Read statements, periods, invoices and bills]
+  owner --> read
+
+  worker --> folio[Post a Folio line]
+  worker --> payroll[Post an approved payroll run]
+
+  period -. locks .-> adjust
+  period -. moves forward .-> folio
+  period -. moves forward .-> payroll
+  invoice --> ledger[(General ledger)]
+  pay --> ledger
+  adjust --> ledger
+  reverse --> ledger
+  folio --> ledger
+  payroll --> ledger
+  ledger --> read

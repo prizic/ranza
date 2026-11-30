@@ -5,6 +5,7 @@ import {
   buildProfitAndLoss,
   buildTrialBalance,
   isReversible,
+  refusalOf,
   previousSpan,
   sumMinor,
   toMinor,
@@ -376,5 +377,38 @@ describe("what the ledger may reverse", () => {
         reversedByEntryId: "y",
       }),
     ).toBe(false);
+  });
+});
+
+describe("why the books refused", () => {
+  const raised = (code: string) =>
+    Object.assign(
+      new Error(`Raw query failed. Code: \`${code}\`. Message: \`x\``),
+      {
+        meta: { code },
+      },
+    );
+
+  it("reads the code and not the wording", () => {
+    expect(refusalOf(raised("RZA01"))).toBe("periodClosed");
+    expect(refusalOf(raised("RZA02"))).toBe("invalidInput");
+    expect(refusalOf(raised("RZA03"))).toBe("notReversible");
+    expect(refusalOf(raised("RZA04"))).toBe("alreadyDone");
+    expect(refusalOf(raised("RZA05"))).toBe("wrongState");
+    expect(refusalOf(raised("RZA06"))).toBe("overOutstanding");
+    expect(refusalOf(raised("RZA07"))).toBe("unbalanced");
+    expect(refusalOf(raised("42501"))).toBe("notAllowed");
+  });
+
+  it("falls back to the code in the message when the driver gives no meta", () => {
+    expect(refusalOf(new Error("ERROR: closed period (RZA01)"))).toBe(
+      "periodClosed",
+    );
+  });
+
+  it("is null for a fault, so a fault is never shown as an answer", () => {
+    expect(refusalOf(new Error("connection reset"))).toBeNull();
+    expect(refusalOf(raised("57P01"))).toBeNull();
+    expect(refusalOf("RZA01")).toBeNull();
   });
 });

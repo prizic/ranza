@@ -76,3 +76,21 @@ export type {
 export { isReversible, REVERSIBLE_SOURCES } from "./domain/entry";
 
 export type { FinanceClient, FinanceDeps } from "./ports";
+
+export {
+  closePeriodWithin,
+  createPeriodWithin,
+  postManualEntryWithin,
+  recordBillPaymentWithin,
+  recordBillWithin,
+  recordInvoicePaymentWithin,
+  recordInvoiceWithin,
+  openChartOfAccountsWithin,
+  reopenPeriodWithin,
+  reverseEntryWithin,
+  voidBillWithin,
+  voidInvoiceWithin,
+} from "./application/commands";
+export type { ManualLine } from "./application/commands";
+export { refusalOf } from "./domain/refusals";
+export type { BooksRefusal } from "./domain/refusals";

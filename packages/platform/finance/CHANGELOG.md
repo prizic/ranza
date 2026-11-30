@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0
+
+- Statements, as exact per-currency reads: `getTrialBalanceWithin`,
+  `getProfitAndLossWithin` (with the equal span before it beside it),
+  `getBalanceSheetWithin` and `getReceivablesAgingWithin` /
+  `getPayablesAgingWithin` (as of any day). Money is summed as `bigint` and a
+  total beyond 2^53 - 1 is refused, never rounded.
+- Subledger and period reads: `listReceivableInvoicesWithin`,
+  `listPayableBillsWithin`, `listInvoicePaymentsWithin`,
+  `listBillPaymentsWithin`, `listAccountingPeriodsWithin`.
+- Commands that call the database's definers on the caller's own transaction
+  (`postManualEntryWithin`, `reverseEntryWithin`, the period, invoice, bill,
+  payment and void commands), and `refusalOf`, which reads a refusal's code
+  (`RZA01` to `RZA07`, `42501`) and never its wording.
+- A journal entry now carries `reversesEntryId`, `reversedByEntryId` and
+  `redatedFrom`, and `isReversible` says whether the ledger may reverse it.
+
 ## 0.2.0
 
 - Reads for a ledger screen: `listJournalEntriesWithin` (newest first, narrowed

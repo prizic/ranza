@@ -3,18 +3,27 @@
 Host-agnostic general ledger (blueprint 5.10): the chart of accounts and
 double-entry journal entries.
 
-**This module reads the ledger; it does not write it.** Journal entries are
-created by one database function that only the background worker may execute
-(`app.post_folio_line_to_ledger`, ADR 0042 and ADR 0027). Operational modules
-publish approved posting events and never write journal entries directly; no
-application role can. Reads run under the caller's row-level security and need
-the `finance.view_ledger` permission.
+**The ledger is written by database functions, never by a table grant.** A
+charge on a bill and an approved payroll run reach it through functions only the
+background worker may execute (`app.post_folio_line_to_ledger`,
+`app.post_payroll_run_to_ledger`; ADR 0042, ADR 0027, ADR 0078). Everything a
+person does to the books (an adjusting entry, a reversal, closing or reopening a
+period, an invoice or a bill, a payment, a void) is one call to a definer that
+checks reach and `finance.manage_accounting` itself; the `*Within` commands here
+make that call on the caller's transaction and `refusalOf` turns the refusal
+into a typed reason by its code. No application role holds a write grant on any
+ledger or subledger table. Reads run under the caller's row-level security and
+need `finance.view_ledger`.
 
-The reads are the ones a ledger screen needs: `listJournalEntriesWithin` pages
-the journal newest first by position, so an entry posted meanwhile does not
-move a page; `getAccountBalancesWithin` takes a span of entry dates and one
-currency, and never adds amounts of different currencies; `listCurrenciesWithin`
-says which the ledger holds.
+The reads: `listJournalEntriesWithin` pages the journal newest first by
+position, so an entry posted meanwhile does not move a page;
+`getAccountBalancesWithin` takes a span of entry dates and one currency;
+`listCurrenciesWithin` says which the ledger holds. The statements are
+`getTrialBalanceWithin`, `getProfitAndLossWithin` (the equal span before it
+beside it), `getBalanceSheetWithin` and the receivables and payables aging
+reports as of any day. Every statement is for one currency, nothing adds across
+currencies, money is summed as `bigint`, and a total beyond 2^53 - 1 is refused
+rather than rounded.
 
 ## Module rules
 

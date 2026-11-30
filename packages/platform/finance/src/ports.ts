@@ -10,7 +10,10 @@ export interface FinanceDeps {
   readonly db: TenantClient;
 }
 
-/** The transaction client surface this module requires: reads only. */
+/**
+ * The transaction client surface this module requires. Everything it does is
+ * a `select`: a read, or a call to a definer that writes on the caller's behalf.
+ */
 export interface FinanceClient extends TenantClient {
   $queryRaw<T>(query: TemplateStringsArray, ...values: unknown[]): Promise<T>;
 }

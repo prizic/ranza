@@ -1,0 +1,17 @@
+stateDiagram-v2
+  [*] --> PeriodOpen: create
+  PeriodOpen --> PeriodClosed: close (after it has ended)
+  PeriodClosed --> PeriodOpen: reopen (with a reason)
+
+  state "Invoice or bill, derived from its rows" as Document {
+    [*] --> Open
+    Open --> PartiallyPaid: a payment below what is owed
+    Open --> Paid: a payment of everything owed
+    PartiallyPaid --> Paid: the remainder
+    Open --> Voided: void (nothing paid)
+  }
+
+  state "Journal entry" as Entry {
+    [*] --> Posted
+    Posted --> Reversed: mirror entry (once)
+  }
