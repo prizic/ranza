@@ -171,7 +171,7 @@ test("a role with few pages has chips in the bar and no sidebar, and a role with
   // Guest Experience is the role's too, but this Property has not switched it
   // on, so the Property's capability withholds it as it always did.
   expect(pages.housekeeping.sort()).toEqual(
-    ["housekeeping", "maintenance", "today"].sort(),
+    ["housekeeping", "maintenance", "tasks", "today"].sort(),
   );
   for (const closed of [
     "finance",

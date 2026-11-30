@@ -12,6 +12,7 @@ import {
   importsMessages,
   type ImportsMessages,
 } from "./features/imports/messages";
+import { tasksMessages, type TasksMessages } from "./features/tasks/messages";
 import {
   portalDeskMessages,
   type PortalDeskMessages,
@@ -488,7 +489,7 @@ export interface Messages {
     showSection: string;
     allSections: string;
     sections: Record<
-      "frontDesk" | "money" | "rooms" | "guests" | "people" | "setup",
+      "frontDesk" | "money" | "rooms" | "work" | "guests" | "people" | "setup",
       string
     >;
     revenueGateNote: string;
@@ -660,7 +661,10 @@ export interface Messages {
       | "editGuests"
       | "mergeGuests"
       | "manageGuestPrivacy"
-      | "readManagementGuestNotes",
+      | "readManagementGuestNotes"
+      | "viewTasks"
+      | "manageTasks"
+      | "handoverTasks",
       string
     >;
     emptyRosterTitle: string;
@@ -2519,6 +2523,8 @@ export interface Messages {
   portalDesk: PortalDeskMessages;
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
+  /** The Tasks screen (blueprint 5.17). */
+  tasks: TasksMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -4638,6 +4644,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retireBody:
         "{role} artık birini davet ederken ya da rol değiştirirken sunulmaz. Kimse tutmadığı için kimse etkilenmez. İstediğiniz zaman yeniden sunabilirsiniz.",
       retireHeld:
+        work: "Görevler ve vardiya devri",
         "{role} rolünü {count} kişi tutuyor. Önce onlara başka bir rol verin, sonra sunmayı bırakın.",
       startFrom: "Şundan başla",
       startFromPlaceholder: "Boş bir rol",
@@ -4850,6 +4857,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       upcoming: "Yaklaşanlar",
     },
     reservationsTabEmpty: {
+        viewTasks: "Görevleri ve devir notlarını görme",
+        manageTasks: "Görev açma, yürütme, atama ve yorum yazma",
+        handoverTasks: "Vardiya devri yazma ve onaylama",
       arriving: "Bugün gelecek kimse yok",
       inHouse: "Konaklayan kimse yok",
       departing: "Bugün ayrılacak kimse yok",
@@ -5956,6 +5966,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       blocked: "Giriş yapılamaz",
       blockerNotConfirmed: "Rezervasyon henüz onaylanmadı.",
       blockerUnitBlocked: "Birim satışa kapalı.",
+    tasks: tasksMessages.tr,
       blockerUnitOutOfService: "Birim hizmet dışı.",
       blockerUnitOccupied: "Birimde hâlâ bir konuk var.",
       overdue: "Gecikmiş çıkış",
@@ -8588,6 +8599,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     denied: {
       notReachableTitle: "Bu tesisi açamazsınız",
       notReachableDescription:
+      tasks: "Görevler",
         "Bağlantıdaki tesis mevcut değil ya da artık erişiminiz yok. Üstteki tesis menüsünden birini seçin veya Bugün'e dönün.",
       notSubscribedTitle: "Bu modül aboneliğinizde yok",
       notSubscribedDescription:
@@ -9308,6 +9320,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         },
         restore: {
           title: "Restore access for {member}?",
+        work: "Tasks and shift handover",
           body: "{member} gets back the role and the Properties they had. They must sign in again, because their sessions ended when access was removed.",
           until: "You can restore until {until}.",
           confirm: "Restore access",
@@ -9518,6 +9531,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     departureHint: "Leave empty for an open-ended Reservation.",
     departureRequiredHint:
       "A Guest booking needs a departure date. Only a Resident's may be left open-ended.",
+        viewTasks: "See tasks and handover notes",
+        manageTasks: "Raise, work, assign and comment on tasks",
+        handoverTasks: "Write and acknowledge shift handovers",
     noBookableUnit:
       "No Unit can be booked here — every Unit is blocked, out of service, or let by the bed.",
     openRooms: "Go to Rooms",
@@ -10626,6 +10642,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       urgentRepair: "Urgent repair",
       dueBack: "Overdue return",
       dueBackDetail: "Was due back on {date}.",
+    tasks: tasksMessages.en,
       requestReference: "MT-{number}",
       openMaintenance: "Open maintenance",
       daysWaiting: "Days not closed",
@@ -13264,6 +13281,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Ledger entries belong to the Organization, not to a Property, so it opens only for a role that can read the ledger and reaches every Property. Yours reaches some of them. Ask whoever manages staff in your Organization.",
       goToToday: "Go to Today",
       goToPage: "Go to {page}",
+      tasks: "Tasks",
       thisPage: "This page",
     },
     ledger: {
@@ -13964,6 +13982,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       readOnly: "يمكنك رؤية الفريق. يستطيع من يدير الفريق تغييره.",
       peopleTab: "الأشخاص",
       rolesTab: "ما يستطيعه كل دور",
+        work: "المهام وتسليم الورديات",
       person: "الشخص",
       permission: "الصلاحية",
       heldByCount:
@@ -14167,6 +14186,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     stayNights:
       "{count, plural, one {ليلة واحدة} two {ليلتان} few {# ليالٍ} many {# ليلة} other {# ليلة}}",
     dateRangeClear: "مسح",
+        viewTasks: "عرض المهام وملاحظات التسليم",
+        manageTasks: "إنشاء المهام والعمل عليها وإسنادها والتعليق عليها",
+        handoverTasks: "كتابة تسليم الورديات وتأكيده",
     dateRangeDone: "تم",
     chooseUnit: "اختر وحدة",
     takeBooking: "إنشاء الحجز",
@@ -15243,6 +15265,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "{count, plural, one {مغادرة واحدة متأخرة منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} two {مغادرتان متأخرتان، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} few {# مغادرات متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} many {# مغادرة متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} other {# مغادرة متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}}}",
       occupancy: "الإشغال",
       inHouseOf: "المقيمون · {count} من {of}",
+    tasks: tasksMessages.ar,
       expectedTonight: "المتوقع الليلة {count} من {of} غرفة متاحة ({value})",
       tonightOverdue:
         "يُحتسب {count, plural, zero {لا ضيف متأخر} one {ضيف متأخر واحد} two {ضيفان متأخران} few {# ضيوف متأخرين} many {# ضيفًا متأخرًا} other {# ضيف متأخر}} مقيمًا حتى تسجيل خروجه.",
@@ -17843,6 +17866,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       amount: "المبلغ",
       sourceFolioLine: "بند فوليو",
       emptyTitle: "لا توجد قيود بعد",
+      tasks: "المهام",
       emptyDescription: "تظهر القيود هنا بعد تسجيل رسم أو دفعة على فوليو.",
       noMatchTitle: "لا توجد قيود مطابقة",
       noMatchDescription: "وسّع نطاق التواريخ أو أزل أحد عوامل التصفية.",

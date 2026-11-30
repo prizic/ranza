@@ -18,6 +18,7 @@ import {
   Hotel,
   House,
   LogIn,
+  ListChecks,
   LogOut,
   Palette,
   Settings,
@@ -149,6 +150,8 @@ const MAINTENANCE_WORK = [
   "maintenance.take_out_of_order",
   "maintenance.equipment",
 ] as const;
+
+const TASKS_WORK = ["tasks.view", "tasks.manage", "tasks.handover"] as const;
 
 const FINANCE_WORK = [
   "finance.manage_folio",
@@ -310,6 +313,19 @@ export const SCREENS: Screen[] = [
     module: "maintenance",
     icon: Wrench,
     blueprint: "5.13",
+    built: true,
+    section: "operations",
+  },
+  // Work one department asks of another, and the note one shift leaves the
+  // next (blueprint 5.17). Platform Core: no package selection removes it, so
+  // it is decided by the role's permissions alone.
+  {
+    segment: "tasks",
+    capability: "tasks",
+    permission: TASKS_WORK,
+    module: "platform_core",
+    icon: ListChecks,
+    blueprint: "5.17",
     built: true,
     section: "operations",
   },

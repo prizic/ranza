@@ -2,6 +2,7 @@ import "server-only";
 import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
+import { createTasksModule } from "@ranza/adapter-tasks";
 import {
   createPasswordResetSender,
   queuePortalInvitationEmail,
@@ -227,6 +228,7 @@ function compose() {
     hr: createHrModule({ db: tenantDb }),
     branding: createBrandingModule({ db: tenantDb }),
     dataExport: createDataExportModule({ db: tenantDb }),
+    tasks: createTasksModule({ db: tenantDb }),
     imports: createImportsModule({ db: tenantDb }),
     // The Resident's module, here for the other side of it: the desk makes the
     // link a student opens on the Portal (RANZ-87). It reads nothing the Portal

@@ -74,6 +74,9 @@ export const PERMISSION_CATALOGUE = [
   "guests.privacy_manage",
   "guests.read_management_notes",
   "import.run",
+  "tasks.view",
+  "tasks.manage",
+  "tasks.handover",
 ] as const;
 
 export type ShippedRole = (typeof SHIPPED_ROLES)[number];
@@ -154,6 +157,9 @@ const MESSAGE_KEYS = {
   "guests.merge": "mergeGuests",
   "guests.privacy_manage": "manageGuestPrivacy",
   "guests.read_management_notes": "readManagementGuestNotes",
+  "tasks.view": "viewTasks",
+  "tasks.manage": "manageTasks",
+  "tasks.handover": "handoverTasks",
 } as const satisfies Record<PermissionKey, string>;
 
 export type PermissionMessageKey =
@@ -216,6 +222,10 @@ export const PERMISSION_SECTIONS = [
     ],
   },
   {
+    key: "work",
+    permissions: ["tasks.view", "tasks.manage", "tasks.handover"],
+  },
+  {
     key: "guests",
     permissions: [
       "guests.read_particulars",
@@ -252,7 +262,7 @@ export const PERMISSION_SECTIONS = [
     ],
   },
 ] as const satisfies readonly {
-  key: "frontDesk" | "money" | "rooms" | "guests" | "people" | "setup";
+  key: "frontDesk" | "money" | "rooms" | "work" | "guests" | "people" | "setup";
   permissions: readonly PermissionKey[];
 }[];
 
