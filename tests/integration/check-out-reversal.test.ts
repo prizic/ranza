@@ -126,7 +126,7 @@ async function plannedEndsOn(reservationId: string): Promise<string> {
 beforeAll(async () => {
   await owner.$executeRawUnsafe(
     `insert into public.users (id, email) values
-       ($1,'reversal-owner@example.test'), ($2,'reversal-desk@example.test')
+       ($1,'checkout-reversal-owner@example.test'), ($2,'checkout-reversal-desk@example.test')
      on conflict (id) do nothing`,
     OWNER,
     DESK,
