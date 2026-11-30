@@ -1,4 +1,5 @@
 import "server-only";
+import { resolveTxt } from "node:dns/promises";
 import { resolveFilesStorage } from "@ranza/config";
 import {
   createFileService,
@@ -97,6 +98,23 @@ function runtimeUrl(name: "DATABASE_URL" | "AUTH_DATABASE_URL"): string {
  * Its own short-lived clients rather than the composition's, so that asking
  * does not hand a raw client to anything that could reach past the modules.
  */
+/**
+ * The TXT records at a name, each record's chunks joined. A name or a record
+ * that does not exist is an empty answer, which is what "the Organization has
+ * not published it yet" looks like; any other failure (a timeout, a refusing
+ * resolver) is thrown so the module can say the resolver was unavailable and
+ * the cause is reported.
+ */
+async function lookupTxt(name: string): Promise<readonly string[]> {
+  try {
+    return (await resolveTxt(name)).map((chunks) => chunks.join(""));
+  } catch (error: unknown) {
+    const code = (error as { code?: unknown }).code;
+    if (code === "ENOTFOUND" || code === "ENODATA") return [];
+    throw error;
+  }
+}
+
 export async function verifyConnections(): Promise<void> {
   authPolicy();
   for (const name of ["DATABASE_URL", "AUTH_DATABASE_URL"] as const) {
@@ -244,7 +262,7 @@ function compose() {
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
     integrations: createIntegrationsModule({ db: tenantDb }),
     hr: createHrModule({ db: tenantDb }),
-    branding: createBrandingModule({ db: tenantDb, ...withFiles }),
+    branding: createBrandingModule({ db: tenantDb, ...withFiles, lookupTxt }),
     dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),
     imports: createImportsModule({ db: tenantDb }),

@@ -353,6 +353,7 @@ export default async function StayPage({
               style={
                 brandStyle(
                   brands.find((entry) => entry.stayId === stay.stayId),
+                  locale,
                 ) ?? defaultBrandVariables
               }
             >

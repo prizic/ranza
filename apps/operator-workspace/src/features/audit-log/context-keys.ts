@@ -157,6 +157,19 @@ export const CONTEXT_KEYS = [
   "countedCashMinor",
   "varianceMinor",
   "stepKey",
+  "brandName",
+  "typography",
+  "terminology",
+  "labels",
+  "emailSender",
+  "domain",
+  "hostname",
+  "accentColor",
+  "moduleKey",
+  "capabilityKey",
+  "configKey",
+  "scopeType",
+  "scopeKey",
 ] as const;
 
 export type ContextKey = (typeof CONTEXT_KEYS)[number];

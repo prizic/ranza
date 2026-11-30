@@ -9,6 +9,18 @@ import {
   type GuestsMessages,
 } from "./features/guests/messages";
 import {
+  brandingPresentationMessages,
+  type BrandingPresentationMessages,
+} from "./features/branding/presentation-messages";
+import {
+  paletteMessages,
+  type PaletteMessages,
+} from "./features/command-palette/messages";
+import {
+  featureConfigMessages,
+  type FeatureConfigMessages,
+} from "./features/configuration/feature-messages";
+import {
   hrProductionMessages,
   type HrProductionMessages,
 } from "./features/hr/production-messages";
@@ -2554,6 +2566,9 @@ export interface Messages {
   todayLayouts: TodayLayoutsMessages;
   imports: ImportsMessages;
   portalDesk: PortalDeskMessages;
+  brandingPresentation: BrandingPresentationMessages;
+  featureConfig: FeatureConfigMessages;
+  palette: PaletteMessages;
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
   /** The Tasks screen (blueprint 5.17). */
@@ -3707,7 +3722,19 @@ export interface Messages {
     payroll_payout: Record<"pending" | "paid" | "failed", string>;
     deduction_rule: Record<"revised", string>;
     time_entry: Record<"approved", string>;
-    branding: Record<"changed" | "reset", string>;
+    branding: Record<
+      | "changed"
+      | "reset"
+      | "domain_added"
+      | "domain_verified"
+      | "domain_disabled"
+      | "property_override_changed",
+      string
+    >;
+    configuration: Record<
+      "default_locale_changed" | "capability_changed" | "setting_changed",
+      string
+    >;
     webhook_endpoint: Record<"registered" | "removed" | "test_sent", string>;
     failed_operation: Record<"retried" | "cancelled" | "resolved", string>;
     resident_leave: Record<
@@ -3778,7 +3805,9 @@ export interface Messages {
     | "journal_entry"
     | "accounting_period"
     | "ar_invoice"
-    | "ap_bill",
+    | "ap_bill"
+    | "brand_custom_domain"
+    | "feature_configuration",
     string
   >;
 
@@ -6214,6 +6243,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.tr,
     imports: importsMessages.tr,
     portalDesk: portalDeskMessages.tr,
+    brandingPresentation: brandingPresentationMessages.tr,
+    featureConfig: featureConfigMessages.tr,
+    palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
@@ -8365,6 +8397,19 @@ export const messages: Record<SupportedLocale, Messages> = {
       countedCashMinor: "Sayılan nakit",
       varianceMinor: "Fark",
       stepKey: "Adım",
+      brandName: "Marka adı",
+      typography: "Yazı tipi",
+      terminology: "Terimler",
+      labels: "Değişen terimler",
+      emailSender: "E-posta göndereni",
+      domain: "Alan adı",
+      hostname: "Ana makine adı",
+      accentColor: "Vurgu rengi",
+      moduleKey: "Modül",
+      capabilityKey: "Özellik",
+      configKey: "Ayar",
+      scopeType: "Kapsam",
+      scopeKey: "Kapsam anahtarı",
       instalments: "Taksitler",
       instalmentsAdded: "Yazılan taksitler",
       instalmentsWithdrawn: "Geri çekilen taksitler",
@@ -8566,6 +8611,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       branding: {
         changed: "Marka değiştirildi",
         reset: "Marka varsayılana döndürüldü",
+        domain_added: "Özel alan adı eklendi",
+        domain_verified: "Özel alan adı doğrulandı",
+        domain_disabled: "Özel alan adı devre dışı bırakıldı",
+        property_override_changed: "Mülk markası değiştirildi",
+      },
+      configuration: {
+        default_locale_changed: "Varsayılan dil değiştirildi",
+        capability_changed: "Mülk özelliği açıldı veya kapatıldı",
+        setting_changed: "Yapılandırma değeri değiştirildi",
       },
       webhook_endpoint: {
         registered: "Webhook uç noktası eklendi",
@@ -8681,6 +8735,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       accounting_period: "Muhasebe dönemi",
       ar_invoice: "Alacak faturası",
       ap_bill: "Borç faturası",
+      brand_custom_domain: "Özel alan adı",
+      feature_configuration: "Yapılandırma değeri",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -11220,6 +11276,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.en,
     imports: importsMessages.en,
     portalDesk: portalDeskMessages.en,
+    brandingPresentation: brandingPresentationMessages.en,
+    featureConfig: featureConfigMessages.en,
+    palette: paletteMessages.en,
     guests: guestsMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
@@ -13379,6 +13438,19 @@ export const messages: Record<SupportedLocale, Messages> = {
       countedCashMinor: "Counted cash",
       varianceMinor: "Difference",
       stepKey: "Step",
+      brandName: "Brand name",
+      typography: "Typography",
+      terminology: "Wording",
+      labels: "Words changed",
+      emailSender: "Mail sender",
+      domain: "Domain",
+      hostname: "Hostname",
+      accentColor: "Accent colour",
+      moduleKey: "Module",
+      capabilityKey: "Capability",
+      configKey: "Setting",
+      scopeType: "Scope",
+      scopeKey: "Scope key",
       instalments: "Instalments",
       instalmentsAdded: "Instalments written",
       instalmentsWithdrawn: "Instalments withdrawn",
@@ -13580,6 +13652,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       branding: {
         changed: "Brand changed",
         reset: "Brand reset to the default",
+        domain_added: "Custom domain added",
+        domain_verified: "Custom domain verified",
+        domain_disabled: "Custom domain disabled",
+        property_override_changed: "Property brand changed",
+      },
+      configuration: {
+        default_locale_changed: "Default language changed",
+        capability_changed: "Property capability switched",
+        setting_changed: "Configuration value changed",
       },
       webhook_endpoint: {
         registered: "Webhook endpoint added",
@@ -13695,6 +13776,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       accounting_period: "Accounting period",
       ar_invoice: "Customer invoice",
       ap_bill: "Supplier bill",
+      brand_custom_domain: "Custom domain",
+      feature_configuration: "Configuration value",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -16173,6 +16256,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.ar,
     imports: importsMessages.ar,
     portalDesk: portalDeskMessages.ar,
+    brandingPresentation: brandingPresentationMessages.ar,
+    featureConfig: featureConfigMessages.ar,
+    palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
@@ -18285,6 +18371,19 @@ export const messages: Record<SupportedLocale, Messages> = {
       countedCashMinor: "النقد المعدود",
       varianceMinor: "الفرق",
       stepKey: "الخطوة",
+      brandName: "اسم العلامة",
+      typography: "الخط",
+      terminology: "المصطلحات",
+      labels: "المصطلحات المتغيّرة",
+      emailSender: "مرسل البريد",
+      domain: "النطاق",
+      hostname: "اسم المضيف",
+      accentColor: "لون التمييز",
+      moduleKey: "الوحدة",
+      capabilityKey: "الميزة",
+      configKey: "الإعداد",
+      scopeType: "النطاق",
+      scopeKey: "مفتاح النطاق",
       instalments: "الأقساط",
       instalmentsAdded: "الأقساط المضافة",
       instalmentsWithdrawn: "الأقساط المسحوبة",
@@ -18486,6 +18585,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       branding: {
         changed: "تغيّرت الهوية البصرية",
         reset: "أُعيدت الهوية البصرية إلى الافتراضي",
+        domain_added: "أُضيف نطاق مخصّص",
+        domain_verified: "تم التحقق من النطاق المخصّص",
+        domain_disabled: "عُطّل النطاق المخصّص",
+        property_override_changed: "تغيّرت هوية العقار",
+      },
+      configuration: {
+        default_locale_changed: "تغيّرت اللغة الافتراضية",
+        capability_changed: "تم تبديل ميزة العقار",
+        setting_changed: "تغيّرت قيمة الإعداد",
       },
       webhook_endpoint: {
         registered: "أُضيفت نقطة استقبال ويب هوك",
@@ -18601,6 +18709,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       accounting_period: "فترة محاسبية",
       ar_invoice: "فاتورة عميل",
       ap_bill: "فاتورة مورّد",
+      brand_custom_domain: "نطاق مخصّص",
+      feature_configuration: "قيمة الإعداد",
     },
     attendance: {
       tonight: "الليلة، {date}",

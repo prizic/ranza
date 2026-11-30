@@ -1,11 +1,19 @@
 import "../globals.css";
 import type { ReactNode } from "react";
 import type { Metadata, Viewport } from "next";
-import { Geist, IBM_Plex_Sans_Arabic } from "next/font/google";
+import {
+  Geist,
+  IBM_Plex_Sans,
+  IBM_Plex_Sans_Arabic,
+  Inter,
+  Newsreader,
+} from "next/font/google";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { directionFor, isSupportedLocale, supportedLocales } from "@ranza/i18n";
+import { brandStyle } from "../../lib/brand-style";
+import { hostBrand } from "../../server/host-brand";
 
 /**
  * The same two faces the Workspace loads: Geist for Turkish and English, IBM
@@ -24,6 +32,34 @@ const plex = IBM_Plex_Sans_Arabic({
   weight: ["300", "400", "500", "600", "700"],
   variable: "--font-plex",
   display: "swap",
+});
+
+/**
+ * The other three typefaces an Organization's brand may choose (ADR 0081). Each
+ * is self-hosted by next/font at build, nothing is fetched from another site at
+ * run time, and none is preloaded: the browser downloads one only when a page
+ * actually draws in it.
+ */
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
+});
+
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-plex-sans",
+  display: "swap",
+  preload: false,
+});
+
+const newsreader = Newsreader({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-newsreader",
+  display: "swap",
+  preload: false,
 });
 
 /**
@@ -83,11 +119,17 @@ export default async function LocaleLayout({
   // generateStaticParams above would be prerendering nothing.
   setRequestLocale(locale);
 
+  // On an Organization's own verified address the page is drawn in its brand
+  // from the first byte, sign-in included (ADR 0081). Reading the address makes
+  // this layout dynamic, which the authenticated pages already were.
+  const host = await hostBrand();
+
   return (
     <html
-      className={`${geist.variable} ${plex.variable}`}
+      className={`${geist.variable} ${plex.variable} ${inter.variable} ${plexSans.variable} ${newsreader.variable}`}
       dir={directionFor(locale)}
       lang={locale}
+      style={brandStyle(host ?? undefined, locale)}
     >
       <body>
         {/* The catalogue crosses to the client once, here, rather than being

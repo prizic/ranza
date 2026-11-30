@@ -57,6 +57,7 @@ export function subjectHref(
     case "tax_rule":
     case "charge_item":
     case "onboarding_step":
+    case "feature_configuration":
       return reach.configuration ? here("configuration") : null;
     case "data_export":
       return reach.dataExport
@@ -86,6 +87,7 @@ export function subjectHref(
     case "membership":
     case "role":
       return reach.people ? here("people") : null;
+    case "brand_custom_domain":
     case "organization_brand":
       return reach.branding ? here("branding") : null;
     case "webhook_endpoint":

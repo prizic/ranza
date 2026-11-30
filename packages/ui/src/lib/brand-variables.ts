@@ -39,3 +39,37 @@ export const defaultBrandVariables = {
   "--primary-text": "var(--accent)",
   "--ring": "var(--focus)",
 } as CSSProperties;
+
+/** The four typefaces a brand may choose between; each is bundled with the product. */
+export type TypographyName =
+  "geist" | "inter" | "ibm_plex" | "editorial_serif";
+
+/**
+ * The font stack a typography preset sets, as the one theme token that carries
+ * it (ADR 0081). A preset names a bundled face; it is never a URL or a family
+ * the page would fetch. The stack ends in the Arabic face, so Arabic a Latin
+ * page still shows is drawn. An Arabic page does not apply a preset at all
+ * (`:root:lang(ar)` leads with the face that draws Arabic), which is the host's
+ * to skip: a Latin typeface cannot draw it.
+ */
+export function typographyVariables(preset: TypographyName): CSSProperties {
+  switch (preset) {
+    case "inter":
+      return {
+        "--font-stack":
+          "var(--font-inter), var(--font-plex), system-ui, sans-serif",
+      } as CSSProperties;
+    case "ibm_plex":
+      return {
+        "--font-stack":
+          "var(--font-plex-sans), var(--font-plex), system-ui, sans-serif",
+      } as CSSProperties;
+    case "editorial_serif":
+      return {
+        "--font-stack":
+          "var(--font-newsreader), var(--font-plex), 'Iowan Old Style', Georgia, serif",
+      } as CSSProperties;
+    case "geist":
+      return {};
+  }
+}

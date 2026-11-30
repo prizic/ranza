@@ -3,6 +3,7 @@ import { BedDouble, Building2, CalendarDays } from "lucide-react";
 import type { SupportedLocale } from "@ranza/i18n";
 import { LanguageSwitcher, SplitAuthLayout } from "@ranza/ui";
 import { getTranslations } from "next-intl/server";
+import { hostBrand } from "../../server/host-brand";
 
 /**
  * The frame every page outside the signed-in shell is drawn in: sign-in, the
@@ -30,6 +31,7 @@ export async function PortalAuthFrame({
   title: string;
 }) {
   const t = await getTranslations();
+  const host = await hostBrand();
   const services = (
     [
       [BedDouble, t("serviceRoom")],
@@ -52,7 +54,7 @@ export async function PortalAuthFrame({
         />
       }
       productBadge={t("portalBadge")}
-      productName={t("productName")}
+      productName={host?.brandName ?? t("productName")}
       services={services}
       slogan={t("authSlogan")}
       subSlogan={t("authSubSlogan")}

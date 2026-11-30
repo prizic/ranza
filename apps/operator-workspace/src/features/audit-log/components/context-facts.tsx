@@ -49,6 +49,14 @@ const MONEY = new Set([
   "totalMinor",
 ]);
 const CHANGE = new Set(["from", "to"]);
+/** Facts the white-label writers record whole, as `{ from, to }` (ADR 0081). */
+const BEFORE_AND_AFTER = new Set(["brandName", "accentColor", "typography"]);
+const TYPOGRAPHY_PRESETS = [
+  "geist",
+  "inter",
+  "ibm_plex",
+  "editorial_serif",
+] as const;
 const HOUSEKEEPING_STATUS = new Set(["status", "previousStatus"]);
 const PERMISSIONS = new Set(["added", "removed", "permissions"]);
 const DAYS = new Set([
@@ -278,6 +286,29 @@ export function ContextFacts({
           >
             {words.name(value)}
           </Link>
+        );
+      }
+    }
+    if (BEFORE_AND_AFTER.has(key)) {
+      const change =
+        typeof value === "object" && value !== null
+          ? (value as { from?: unknown; to?: unknown })
+          : null;
+      if (change) {
+        const word = (side: unknown): string =>
+          key === "typography" &&
+          (TYPOGRAPHY_PRESETS as readonly unknown[]).includes(side)
+            ? t(`brandingPresentation.identity.presets.${side as "geist"}`)
+            : scalar(side ?? null);
+        return (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <bdi>{word(change.from)}</bdi>
+            <ArrowRight
+              aria-label={t("auditChangedTo")}
+              className="size-3.5 text-muted-foreground rtl:-scale-x-100"
+            />
+            <bdi>{word(change.to)}</bdi>
+          </span>
         );
       }
     }

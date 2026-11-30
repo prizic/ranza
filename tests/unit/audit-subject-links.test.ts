@@ -58,6 +58,8 @@ const OPENS: Record<string, string> = {
   membership: "/en/people?property=p1",
   role: "/en/people?property=p1",
   organization_brand: "/en/branding?property=p1",
+  brand_custom_domain: "/en/branding?property=p1",
+  feature_configuration: "/en/configuration?property=p1",
   webhook_endpoint: "/en/integrations?property=p1",
   failed_operation: "/en/integrations?property=p1",
   journal_entry: "/en/ledger?property=p1&entry=s1",

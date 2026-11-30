@@ -69,7 +69,7 @@ export default async function PortalLayout({
 
   return (
     <AppShell
-      style={brandStyle(brand)}
+      style={brandStyle(brand, locale)}
       bottomNav={
         <PortalBottomNav
           label={t("mainNavigation")}
@@ -94,12 +94,16 @@ export default async function PortalLayout({
           brand={
             lead && brand?.logo ? (
               <BrandLogo
-                alt={lead.propertyName}
+                alt={brand.brandName ?? lead.propertyName}
                 height={brand.logo.height}
                 stayId={lead.stayId}
                 version={brand.logo.hash}
                 width={brand.logo.width}
               />
+            ) : brand?.brandName ? (
+              <span className="max-w-40 truncate text-step-0 font-semibold">
+                {brand.brandName}
+              </span>
             ) : undefined
           }
           locale={locale}
@@ -121,7 +125,7 @@ export default async function PortalLayout({
             badge: t("portalBadge"),
             collapse: t("collapse"),
             expand: t("expand"),
-            home: t("productName"),
+            home: brand?.brandName ?? t("productName"),
             mainNavigation: t("mainNavigation"),
           }}
           locale={locale}

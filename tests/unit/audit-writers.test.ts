@@ -239,6 +239,12 @@ describe("the modules and the screen agree on what a record says", () => {
       "properties",
       "method",
       "payslipsAlreadyPaid",
+      // Written by the database commands in 20260916022600, not by a module.
+      "moduleKey",
+      "capabilityKey",
+      "configKey",
+      "scopeType",
+      "scopeKey",
     ]);
     expect(
       CONTEXT_KEYS.filter(

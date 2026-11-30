@@ -22,7 +22,9 @@ export interface BrandingDeps {
    */
   readonly files?: FileService;
   /**
-   * The TXT records published at a name, or an empty list where there are none.
+   * The TXT records published at a name, or an empty list where there are none
+   * (the name does not exist, or carries no TXT). It throws when the resolver
+   * itself could not be asked.
    * The host supplies it (DNS is not this module's to open) and a domain cannot
    * be verified without it. Whatever it returns is only ever compared with the
    * token the database minted, inside `app.verify_brand_domain`.

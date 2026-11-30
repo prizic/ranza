@@ -333,6 +333,28 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     expect(await actions(f.organization, "branding.domain_disabled")).toBe(1);
   });
 
+  it("says the resolver is unavailable, and keeps the cause, when the lookup itself fails", async () => {
+    const f = await seed("resolver");
+    const broken = createBrandingModule({
+      db: prisma,
+      lookupTxt: async () => {
+        throw new Error("resolver timed out");
+      },
+    });
+    const domain = await broken.addDomain(f.admin, {
+      organizationId: f.organization,
+      hostname: `down-${TAG}.example`,
+    });
+    const failure = await broken
+      .verifyDomain(f.admin, domain.id)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BrandingDomainError);
+    expect(failure).toMatchObject({ reason: "dns_unavailable" });
+    expect((failure as Error).cause).toMatchObject({
+      message: "resolver timed out",
+    });
+  });
+
   it("cannot verify without a DNS lookup configured", async () => {
     const f = await seed("nolookup");
     const bare = createBrandingModule({ db: prisma });

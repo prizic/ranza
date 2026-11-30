@@ -27,11 +27,7 @@ export type BrandingInputRejection =
   | { field: "logo"; reason: LogoRejection }
   | {
       field:
-        | "brandName"
-        | "typography"
-        | "terminology"
-        | "emailSender"
-        | "hostname";
+        "brandName" | "typography" | "terminology" | "emailSender" | "hostname";
       reason: "invalid";
     };
 
@@ -61,13 +57,14 @@ export class BrandingRefusedError extends Error {
  * (`not_found`), or this host cannot look DNS up (`dns_unavailable`).
  */
 export type DomainRejection =
-  | "hostname_taken"
-  | "not_found"
-  | "dns_unavailable";
+  "hostname_taken" | "not_found" | "dns_unavailable";
 
 export class BrandingDomainError extends Error {
-  constructor(readonly reason: DomainRejection) {
-    super(`the domain command did not land: ${reason}`);
+  constructor(
+    readonly reason: DomainRejection,
+    options?: ErrorOptions,
+  ) {
+    super(`the domain command did not land: ${reason}`, options);
     this.name = "BrandingDomainError";
   }
 }

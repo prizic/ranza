@@ -154,7 +154,10 @@ function logoFact(logo: BrandLogo | null) {
  * an address, a bare label or a header with junk in it asks nothing.
  */
 function hostnameOf(rawHost: string): string | null {
-  const withoutPort = rawHost.trim().toLowerCase().replace(/:\d{1,5}$/, "");
+  const withoutPort = rawHost
+    .trim()
+    .toLowerCase()
+    .replace(/:\d{1,5}$/, "");
   try {
     return requireHostname(withoutPort);
   } catch {
@@ -886,9 +889,7 @@ export function createBrandingModule(deps: BrandingDeps) {
       deps.db,
       { userId },
       async (tx) => {
-        const [row] = await tx.$queryRaw<
-          { hostname: string; token: string }[]
-        >`
+        const [row] = await tx.$queryRaw<{ hostname: string; token: string }[]>`
           select hostname, verification_token as "token"
             from public.brand_custom_domains
            where id = ${domainId}::uuid
@@ -902,11 +903,12 @@ export function createBrandingModule(deps: BrandingDeps) {
     let observed: readonly string[];
     try {
       observed = await lookup(record.name);
-    } catch {
-      // A name that does not exist yet answers ENOTFOUND or ENODATA, which is
-      // "not there", the thing the person is told. A resolver that is down looks
-      // the same from here, and the answer is the same: try again.
-      observed = [];
+    } catch (error: unknown) {
+      // The host's lookup answers "there is no such record" with an empty
+      // list; what reaches here is a resolver that could not be asked. It is
+      // not "not found": the person is told to try again, and the cause goes
+      // up for the host to report.
+      throw new BrandingDomainError("dns_unavailable", { cause: error });
     }
 
     try {
@@ -1082,20 +1084,6 @@ export function createBrandingModule(deps: BrandingDeps) {
     };
   }
 
-  async function logoByHost(rawHost: string): Promise<StoredLogo | null> {
-    const hostname = hostnameOf(rawHost);
-    if (hostname === null) return null;
-    const [row] = await deps.db.$queryRaw<
-      { content: Uint8Array; contentType: LogoContentType; hash: string }[]
-    >`
-      select content, content_type as "contentType", content_hash as "hash"
-        from app.brand_logo_by_host(${hostname})
-    `;
-    return row
-      ? { bytes: row.content, contentType: row.contentType, hash: row.hash }
-      : null;
-  }
-
   /**
    * The identity mail goes out as, but only while its address sits on a
    * verified domain of the Organization; otherwise null and the platform's own
@@ -1139,7 +1127,6 @@ export function createBrandingModule(deps: BrandingDeps) {
     saveOverride,
     propertyOverrides,
     resolveByHost,
-    logoByHost,
     senderIdentity,
   };
 }

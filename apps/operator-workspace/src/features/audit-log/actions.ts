@@ -119,6 +119,13 @@ export const KNOWN_ACTIONS = [
   "time_entry.approved",
   "branding.changed",
   "branding.reset",
+  "branding.domain_added",
+  "branding.domain_verified",
+  "branding.domain_disabled",
+  "branding.property_override_changed",
+  "configuration.default_locale_changed",
+  "configuration.capability_changed",
+  "configuration.setting_changed",
   "webhook_endpoint.registered",
   "webhook_endpoint.removed",
   "webhook_endpoint.test_sent",
@@ -236,6 +243,7 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   data_export: "settings",
   import: "settings",
   branding: "settings",
+  configuration: "settings",
   webhook_endpoint: "settings",
   failed_operation: "settings",
   ledger: "money",
@@ -288,6 +296,8 @@ export const KNOWN_SUBJECTS = [
   "accounting_period",
   "ar_invoice",
   "ap_bill",
+  "brand_custom_domain",
+  "feature_configuration",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

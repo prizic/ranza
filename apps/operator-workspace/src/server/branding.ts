@@ -25,6 +25,17 @@ export type BrandingOutcome =
   | { status: "idle" }
   | { status: "saved" }
   | { status: "reset" }
+  | { status: "identitySaved" }
+  | { status: "domainAdded" }
+  | { status: "domainVerified" }
+  /** The record is not there yet, or does not carry the token. */
+  | { status: "domainNotFound" }
+  | { status: "domainDisabled" }
+  /** Another Organization already proved this hostname. */
+  | { status: "domainTaken" }
+  /** The host could not ask DNS; it has been reported. */
+  | { status: "dnsUnavailable" }
+  | { status: "overrideSaved" }
   /** What the person supplied that cannot be used, and which rule it broke. */
   | { status: "invalid"; rejection: BrandingInputRejection }
   | { status: "refused" }
@@ -51,6 +62,13 @@ function outcomeOf(
     };
   }
   if (named(error, "BrandingRefusedError")) return { status: "refused" };
+  if (named(error, "BrandingDomainError")) {
+    const reason = (error as Error & { reason?: string }).reason;
+    if (reason === "hostname_taken") return { status: "domainTaken" };
+    if (reason === "not_found") return { status: "domainNotFound" };
+    console.error(`branding.${command}_dns_unavailable`, context, error);
+    return { status: "dnsUnavailable" };
+  }
   console.error(`branding.${command}_failed`, context, error);
   return { status: "error" };
 }
@@ -166,4 +184,165 @@ export async function assessBrandingColor(
   const viewer = await currentViewer();
   if (!viewer) return { status: "invalid" };
   return assessBrandColor(color);
+}
+
+const TERMINOLOGY_LABELS = [
+  "guest_label",
+  "unit_label",
+  "property_label",
+  "folio_label",
+] as const;
+const TERMINOLOGY_LOCALES = ["tr", "en", "ar"] as const;
+
+/**
+ * The name, typography, terminology and sender identity, as one form. Every
+ * field is always posted, so an empty one is "none" and clearing a field puts
+ * the product's word back; the module validates each against its allowlist.
+ */
+export async function saveIdentity(
+  _previous: BrandingOutcome,
+  form: FormData,
+): Promise<BrandingOutcome> {
+  const request = await requestOf(form);
+  if (!request) return { status: "refused" };
+
+  const terminology = Object.fromEntries(
+    TERMINOLOGY_LABELS.map((label) => [
+      label,
+      Object.fromEntries(
+        TERMINOLOGY_LOCALES.map((language) => [
+          language,
+          text(form, `term.${label}.${language}`),
+        ]),
+      ),
+    ]),
+  );
+
+  try {
+    await getComposition().branding.saveBrand(request.userId, {
+      organizationId: request.organizationId,
+      brandName: text(form, "brandName"),
+      typographyPreset: text(form, "typography"),
+      terminology,
+      emailSender: {
+        name: text(form, "senderName"),
+        address: text(form, "senderAddress"),
+      },
+    });
+    revalidatePath(`/${request.locale}/branding`);
+    return { status: "identitySaved" };
+  } catch (error: unknown) {
+    return outcomeOf(
+      "save_identity",
+      { propertyId: request.propertyId, userId: request.userId },
+      error,
+    );
+  }
+}
+
+/** Claims a hostname: it resolves nothing until its DNS record is proved. */
+export async function addBrandDomain(
+  _previous: BrandingOutcome,
+  form: FormData,
+): Promise<BrandingOutcome> {
+  const request = await requestOf(form);
+  if (!request) return { status: "refused" };
+
+  try {
+    await getComposition().branding.addDomain(request.userId, {
+      organizationId: request.organizationId,
+      hostname: text(form, "hostname"),
+    });
+    revalidatePath(`/${request.locale}/branding`);
+    return { status: "domainAdded" };
+  } catch (error: unknown) {
+    return outcomeOf(
+      "add_domain",
+      { propertyId: request.propertyId, userId: request.userId },
+      error,
+    );
+  }
+}
+
+/** Looks the TXT record up and asks the database to compare it with its token. */
+export async function verifyBrandDomain(
+  _previous: BrandingOutcome,
+  form: FormData,
+): Promise<BrandingOutcome> {
+  const request = await requestOf(form);
+  const domainId = text(form, "domainId");
+  if (!request || !UUID.test(domainId)) return { status: "refused" };
+
+  try {
+    const result = await getComposition().branding.verifyDomain(
+      request.userId,
+      domainId,
+    );
+    revalidatePath(`/${request.locale}/branding`);
+    return result.status === "verified"
+      ? { status: "domainVerified" }
+      : { status: "domainNotFound" };
+  } catch (error: unknown) {
+    return outcomeOf(
+      "verify_domain",
+      { propertyId: request.propertyId, userId: request.userId },
+      error,
+    );
+  }
+}
+
+/** Takes a hostname out of service. The row stays; proving it again turns it back on. */
+export async function disableBrandDomain(
+  _previous: BrandingOutcome,
+  form: FormData,
+): Promise<BrandingOutcome> {
+  const request = await requestOf(form);
+  const domainId = text(form, "domainId");
+  if (!request || !UUID.test(domainId)) return { status: "refused" };
+
+  try {
+    await getComposition().branding.disableDomain(request.userId, domainId);
+    revalidatePath(`/${request.locale}/branding`);
+    return { status: "domainDisabled" };
+  } catch (error: unknown) {
+    return outcomeOf(
+      "disable_domain",
+      { propertyId: request.propertyId, userId: request.userId },
+      error,
+    );
+  }
+}
+
+/**
+ * One Property's own name, accent and typography. The Property is named by the
+ * form and checked against the Organization the viewer manages, so a Property
+ * of another Organization is a refusal and never an override.
+ */
+export async function savePropertyOverride(
+  _previous: BrandingOutcome,
+  form: FormData,
+): Promise<BrandingOutcome> {
+  const request = await requestOf(form);
+  const target = text(form, "overridePropertyId");
+  if (!request || !UUID.test(target)) return { status: "refused" };
+
+  const blank = (value: string): string | null =>
+    value.trim() === "" ? null : value;
+  try {
+    await getComposition().branding.saveOverride(request.userId, {
+      organizationId: request.organizationId,
+      propertyId: target,
+      brandName: blank(text(form, "overrideName")),
+      accentColor: blank(text(form, "overrideColor")),
+      typographyPreset: blank(text(form, "overrideTypography")),
+    });
+    revalidatePath(`/${request.locale}/branding`);
+    return { status: "overrideSaved" };
+  } catch (error: unknown) {
+    return outcomeOf(
+      "save_override",
+      { propertyId: request.propertyId, userId: request.userId },
+      error,
+    );
+  }
 }
