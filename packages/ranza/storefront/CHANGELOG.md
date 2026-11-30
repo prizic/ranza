@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `@ranza/storefront` will be documented in this file.
+All notable changes to `@ranza/direct-booking` will be documented in this file.
 
 ## 0.0.0
 

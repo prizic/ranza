@@ -109,6 +109,14 @@ export interface BookingRequest {
   email: string;
   phone: string | null;
   notes: string | null;
+  /**
+   * The total the guest was shown. When given, a price that has since changed
+   * is refused as `price_changed` instead of being booked at the new one.
+   * The check is made just before the booking, not inside it: it narrows the
+   * window in which a rate edit can slip past a page left open, it does not
+   * close it.
+   */
+  expectedTotalMinor?: number;
   /** A key the page minted once for this booking, so a repeat is one booking. */
   idempotencyKey: string;
 }

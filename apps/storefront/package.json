@@ -1,0 +1,30 @@
+{
+  "name": "@ranza/storefront",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3003",
+    "lint": "eslint src",
+    "start": "next start --port 3003",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ranza/branding": "workspace:*",
+    "@ranza/db": "workspace:*",
+    "@ranza/direct-booking": "workspace:*",
+    "@ranza/i18n": "workspace:*",
+    "@ranza/observability": "workspace:*",
+    "@ranza/ui": "workspace:*",
+    "next": "16.3.5",
+    "next-intl": "^4.14.5",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "tailwindcss": "^4.3.3"
+  }
+}

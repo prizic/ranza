@@ -1,4 +1,4 @@
-# @ranza/storefront
+# @ranza/direct-booking
 
 The public face of a Property that sells direct (blueprint 13, ADR 0082): what a
 person with no account may read about a published Property, search, book, and
@@ -30,7 +30,7 @@ whose Organization is not operating answers exactly as one that does not exist.
 import {
   createStorefrontModule,
   createTurnstileVerifier,
-} from "@ranza/storefront";
+} from "@ranza/direct-booking";
 
 const storefront = createStorefrontModule({
   db, // ranza_app, never a privileged role

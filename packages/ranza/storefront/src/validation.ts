@@ -195,6 +195,16 @@ export function requireBooking(raw: BookingRequest): BookingRequest {
     email: requireEmail(raw.email),
     phone,
     notes,
+    ...(raw.expectedTotalMinor === undefined
+      ? {}
+      : {
+          expectedTotalMinor: integer(
+            raw.expectedTotalMinor,
+            "expectedTotalMinor",
+            0,
+            Number.MAX_SAFE_INTEGER,
+          ),
+        }),
     idempotencyKey: raw.idempotencyKey,
   };
 }

@@ -1,0 +1,6 @@
+/*
+ * The storefront's stylesheet: the shared theme, plus this application's own
+ * source in Tailwind's scan path.
+ */
+@import "@ranza/ui/globals.css";
+@source "../";
