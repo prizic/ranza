@@ -582,6 +582,16 @@ select set_eq(
 -- reads inside the worker's Organization and writes nothing; and
 -- worker_generate_preventive_maintenance() writes the work orders the plan
 -- raises, naming worker_organization_id() first. Nine and ten.
+-- Food and beverage (20260916020600, 20260916020700, ADR 0077 Proposed) brought
+-- twenty, every one a Staff Member's command that begins with the acting user and
+-- asks blueprint 3.5's gates through fnb.gate() before it touches a row. All
+-- twenty name insert or update in their own text and are writers: configuring an
+-- outlet, a menu item, a modifier, a recipe line and a meal plan, assigning and
+-- ending a Stay's plan, and the order's life from opening to settling. The
+-- ledger writes of firing and settling go through inventory.write_movement() and
+-- an insert into folio_lines inside the same bodies, so the figure that moves is
+-- the order's own. They are asserted in food_and_beverage.test.sql (FB-S2, FB-S5,
+-- FB-S6, FB-S9).
 -- Inventory (20260916019500, 20260916019600, ADR 0075 Proposed) brought eleven,
 -- every one a Staff Member's command, and every one begins with the acting user
 -- and asks blueprint 3.5's gates through inventory.gate() before it touches a
@@ -619,8 +629,8 @@ select set_eq(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  277,
-  'the definer sweep looked at 277 functions; change this number deliberately');
+  297,
+  'the definer sweep looked at 297 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -631,8 +641,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  162,
-  'one hundred and sixty-two of them write, which is what makes the assertion above a test');
+  182,
+  'one hundred and eighty-two of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -1058,8 +1068,18 @@ select set_eq(
         'reconcile_payment_webhook', 'save_rate_plan', 'save_rate_rule',
         'save_rate_restriction', 'remove_rate_restriction',
         'save_channel_connection', 'record_channel_sync',
-        'import_channel_booking'],
-  'and they are exactly the two hundred and seventy-seven the design gives a reason for');
+        'import_channel_booking',
+        'fnb_create_outlet', 'fnb_update_outlet',
+        'fnb_create_menu_item', 'fnb_update_menu_item',
+        'fnb_create_modifier', 'fnb_update_modifier',
+        'fnb_set_recipe_line', 'fnb_remove_recipe_line',
+        'fnb_create_meal_plan', 'fnb_update_meal_plan',
+        'fnb_assign_stay_meal_plan', 'fnb_end_stay_meal_plan',
+        'fnb_open_order', 'fnb_add_line',
+        'fnb_fire_order', 'fnb_advance_kot_line',
+        'fnb_void_line', 'fnb_void_order',
+        'fnb_apply_discount', 'fnb_settle_order'],
+  'and they are exactly the two hundred and ninety-seven the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

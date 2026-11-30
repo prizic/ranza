@@ -216,6 +216,8 @@ model Property {
   ratePlans             RatePlan[]
   rateRestrictions      RateRestriction[]
   channelConnections    ChannelConnection[]
+  fnb_meal_plans        fnb_meal_plans[]
+  fnb_outlets           fnb_outlets[]
 
   @@unique([id, organizationId])
   @@index([organizationId], map: "properties_organization_idx")
@@ -1125,6 +1127,9 @@ model Stay {
   maintenanceRequests         MaintenanceRequest[]
   trKbsDispatches             TrKbsDispatch[]
   crmFeedback                 CrmFeedback[]
+  fnb_meal_consumptions       fnb_meal_consumptions[]
+  fnb_orders                  fnb_orders[]
+  fnb_stay_meal_plans         fnb_stay_meal_plans[]
 
   // The composite foreign key above forces property and organization to be the
   // Reservation's own, so uniqueness across the three is uniqueness on
@@ -1233,6 +1238,7 @@ model Folio {
   depositEvents      SecurityDepositEvent[]
   trGibDocuments     TrGibDocument[]
   paymentIntents     PaymentIntent[]
+  fnb_orders         fnb_orders[]
 
   @@unique([id, propertyId, organizationId])
   /// One PRIMARY Folio per Stay. Split Folios (blueprint 5.9) are secondary.
@@ -1296,6 +1302,7 @@ model FolioLine {
   instalment           PlanInstalment?           @relation(fields: [instalmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_instalment_fkey")
   paymentIntents       PaymentIntent[]
   paymentWebhookEvents PaymentWebhookEvent[]
+  fnb_orders           fnb_orders[]
 
   /// What the reversal's composite foreign key resolves against, so a reversal
   /// cannot reference a line on a different Folio.
@@ -1392,9 +1399,11 @@ model PropertyTaxRule {
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  property    Property             @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_tax_rules_property_fkey")
-  lines       FolioLine[]
-  chargeItems PropertyChargeItem[]
+  property        Property             @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_tax_rules_property_fkey")
+  lines           FolioLine[]
+  chargeItems     PropertyChargeItem[]
+  fnb_menu_items  fnb_menu_items[]
+  fnb_order_lines fnb_order_lines[]
 
   @@unique([id, propertyId, organizationId], map: "property_tax_rules_id_property_id_organization_id_key")
   @@unique([propertyId, code], map: "property_tax_rules_property_code_key")
@@ -3494,4 +3503,245 @@ model RateRule {
   @@index([ratePlanId, isActive, startsOn], map: "rate_rules_plan_idx")
   @@index([propertyId, startsOn, endsOn], map: "rate_rules_property_idx")
   @@map("rate_rules")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_meal_consumptions {
+  id                  String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String              @db.Uuid
+  property_id         String              @db.Uuid
+  stay_id             String              @db.Uuid
+  stay_meal_plan_id   String              @db.Uuid
+  business_date       DateTime            @db.Date
+  meal                String
+  order_id            String              @unique(map: "fnb_meal_consumptions_order_key") @db.Uuid
+  recorded_by         String              @db.Uuid
+  created_at          DateTime            @default(now()) @db.Timestamptz(6)
+  fnb_orders          fnb_orders          @relation(fields: [order_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_meal_consumptions_order_fkey")
+  fnb_stay_meal_plans fnb_stay_meal_plans @relation(fields: [stay_meal_plan_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_meal_consumptions_plan_fkey")
+  stays               Stay                @relation(fields: [stay_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_meal_consumptions_stay_fkey")
+
+  @@unique([stay_id, business_date, meal], map: "fnb_meal_consumptions_meal_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_meal_plans {
+  id                  String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id     String                @db.Uuid
+  property_id         String                @db.Uuid
+  code                String
+  name                String
+  plan_type           String
+  includes_breakfast  Boolean               @default(false)
+  includes_lunch      Boolean               @default(false)
+  includes_dinner     Boolean               @default(false)
+  daily_rate_minor    BigInt                @default(0)
+  is_active           Boolean               @default(true)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  properties          Property              @relation(fields: [property_id, organization_id], references: [id, organizationId], onUpdate: NoAction, map: "fnb_meal_plans_property_fkey")
+  fnb_stay_meal_plans fnb_stay_meal_plans[]
+
+  @@unique([id, property_id, organization_id])
+  @@unique([property_id, code], map: "fnb_meal_plans_property_code_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_menu_items {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id    String               @db.Uuid
+  property_id        String               @db.Uuid
+  outlet_id          String               @db.Uuid
+  sku                String
+  name               String
+  category           String
+  unit_price_minor   BigInt
+  tax_rule_id        String?              @db.Uuid
+  tax_bps            Int                  @default(0)
+  tax_inclusive      Boolean              @default(true)
+  kitchen_station    String               @default("none")
+  is_available       Boolean              @default(true)
+  created_at         DateTime             @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime             @default(now()) @db.Timestamptz(6)
+  fnb_outlets        fnb_outlets          @relation(fields: [outlet_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_menu_items_outlet_fkey")
+  property_tax_rules PropertyTaxRule?     @relation(fields: [tax_rule_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_menu_items_tax_rule_fkey")
+  fnb_menu_modifiers fnb_menu_modifiers[]
+  fnb_order_lines    fnb_order_lines[]
+  fnb_recipes        fnb_recipes[]
+
+  @@unique([id, property_id, organization_id])
+  @@unique([outlet_id, sku], map: "fnb_menu_items_outlet_sku_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model fnb_menu_modifiers {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id   String         @db.Uuid
+  property_id       String         @db.Uuid
+  menu_item_id      String         @db.Uuid
+  name              String
+  price_delta_minor BigInt         @default(0)
+  is_active         Boolean        @default(true)
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime       @default(now()) @db.Timestamptz(6)
+  fnb_menu_items    fnb_menu_items @relation(fields: [menu_item_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_menu_modifiers_item_fkey")
+
+  @@unique([id, property_id, organization_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_order_lines {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String           @db.Uuid
+  property_id           String           @db.Uuid
+  order_id              String           @db.Uuid
+  menu_item_id          String           @db.Uuid
+  item_name             String
+  quantity              Int
+  unit_price_minor      BigInt
+  modifiers_json        Json             @default("[]")
+  modifiers_delta_minor BigInt           @default(0)
+  line_total_minor      BigInt
+  discount_minor        BigInt           @default(0)
+  tax_rule_id           String?          @db.Uuid
+  tax_rate_bps          Int              @default(0)
+  tax_inclusive         Boolean          @default(true)
+  tax_minor             BigInt           @default(0)
+  kitchen_station       String
+  kot_status            String           @default("pending")
+  notes                 String?
+  fired_at              DateTime?        @db.Timestamptz(6)
+  preparing_at          DateTime?        @db.Timestamptz(6)
+  ready_at              DateTime?        @db.Timestamptz(6)
+  served_at             DateTime?        @db.Timestamptz(6)
+  void_reason           String?
+  voided_by             String?          @db.Uuid
+  voided_at             DateTime?        @db.Timestamptz(6)
+  recipe_deducted       Boolean          @default(false)
+  created_at            DateTime         @default(now()) @db.Timestamptz(6)
+  fnb_menu_items        fnb_menu_items   @relation(fields: [menu_item_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_order_lines_item_fkey")
+  fnb_orders            fnb_orders       @relation(fields: [order_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_order_lines_order_fkey")
+  property_tax_rules    PropertyTaxRule? @relation(fields: [tax_rule_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_order_lines_tax_rule_fkey")
+
+  @@index([property_id, kot_status, kitchen_station], map: "fnb_order_lines_board_idx", where: raw("(kot_status = ANY (ARRAY['fired'::text, 'preparing'::text, 'ready'::text]))"))
+  @@index([order_id, created_at], map: "fnb_order_lines_order_idx")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_orders {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String                  @db.Uuid
+  property_id           String                  @db.Uuid
+  outlet_id             String                  @db.Uuid
+  order_number          String
+  service_context       String
+  table_label           String?
+  stay_id               String?                 @db.Uuid
+  meal                  String?
+  folio_id              String?                 @db.Uuid
+  status                String                  @default("open")
+  currency              String                  @db.Char(3)
+  subtotal_minor        BigInt                  @default(0)
+  discount_minor        BigInt                  @default(0)
+  discount_reason       String?
+  tax_minor             BigInt                  @default(0)
+  total_minor           BigInt                  @default(0)
+  settlement_method     String?
+  folio_line_id         String?                 @db.Uuid
+  void_reason           String?
+  voided_by             String?                 @db.Uuid
+  voided_at             DateTime?               @db.Timestamptz(6)
+  opened_by             String                  @db.Uuid
+  settled_by            String?                 @db.Uuid
+  settled_at            DateTime?               @db.Timestamptz(6)
+  open_key              String?
+  settle_key            String?
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime                @default(now()) @db.Timestamptz(6)
+  fnb_meal_consumptions fnb_meal_consumptions[]
+  fnb_order_lines       fnb_order_lines[]
+  folios                Folio?                  @relation(fields: [folio_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_orders_folio_fkey")
+  folio_lines           FolioLine?              @relation(fields: [folio_line_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fnb_orders_folio_line_fkey")
+  fnb_outlets           fnb_outlets             @relation(fields: [outlet_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_orders_outlet_fkey")
+  stays                 Stay?                   @relation(fields: [stay_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_orders_stay_fkey")
+
+  @@unique([id, property_id, organization_id])
+  @@unique([organization_id, open_key], map: "fnb_orders_open_key", where: raw("(open_key IS NOT NULL)"))
+  @@unique([outlet_id, order_number], map: "fnb_orders_outlet_number_key")
+  @@unique([organization_id, settle_key], map: "fnb_orders_settle_key", where: raw("(settle_key IS NOT NULL)"))
+  @@index([property_id, status, created_at(sort: Desc)], map: "fnb_orders_property_status_idx")
+  @@index([stay_id], map: "fnb_orders_stay_idx", where: raw("(stay_id IS NOT NULL)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_outlets {
+  id                    String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String           @db.Uuid
+  property_id           String           @db.Uuid
+  code                  String
+  name                  String
+  outlet_type           String
+  inventory_location_id String?          @db.Uuid
+  currency              String           @db.Char(3)
+  is_active             Boolean          @default(true)
+  order_seq             BigInt           @default(0)
+  created_at            DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at            DateTime         @default(now()) @db.Timestamptz(6)
+  fnb_menu_items        fnb_menu_items[]
+  fnb_orders            fnb_orders[]
+  properties            Property         @relation(fields: [property_id, organization_id], references: [id, organizationId], onUpdate: NoAction, map: "fnb_outlets_property_fkey")
+
+  @@unique([id, property_id, organization_id])
+  @@unique([property_id, code], map: "fnb_outlets_property_code_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_recipes {
+  id                String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id   String         @db.Uuid
+  property_id       String         @db.Uuid
+  menu_item_id      String         @db.Uuid
+  inventory_item_id String         @db.Uuid
+  qty_milli         BigInt
+  created_at        DateTime       @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime       @default(now()) @db.Timestamptz(6)
+  fnb_menu_items    fnb_menu_items @relation(fields: [menu_item_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_recipes_item_fkey")
+
+  @@unique([menu_item_id, inventory_item_id], map: "fnb_recipes_item_ingredient_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model fnb_stay_meal_plans {
+  id                    String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organization_id       String                  @db.Uuid
+  property_id           String                  @db.Uuid
+  stay_id               String                  @db.Uuid
+  meal_plan_id          String                  @db.Uuid
+  starts_on             DateTime                @db.Date
+  ends_on               DateTime                @db.Date
+  assigned_by           String                  @db.Uuid
+  ended_at              DateTime?               @db.Timestamptz(6)
+  ended_by              String?                 @db.Uuid
+  end_reason            String?
+  created_at            DateTime                @default(now()) @db.Timestamptz(6)
+  fnb_meal_consumptions fnb_meal_consumptions[]
+  fnb_meal_plans        fnb_meal_plans          @relation(fields: [meal_plan_id, property_id, organization_id], references: [id, property_id, organization_id], onUpdate: NoAction, map: "fnb_stay_meal_plans_plan_fkey")
+  stays                 Stay                    @relation(fields: [stay_id, property_id, organization_id], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "fnb_stay_meal_plans_stay_fkey")
+
+  @@unique([id, property_id, organization_id])
+  @@index([stay_id, starts_on], map: "fnb_stay_meal_plans_stay_idx")
 }
