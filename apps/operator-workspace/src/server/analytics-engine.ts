@@ -323,8 +323,16 @@ interface MoneyRow {
   day: string;
   kind: "room_gross" | "room_correction" | "other" | "payment";
   method: string | null;
+  /** The charge category of the line a revenue amount comes from; null for a payment. */
+  category: string | null;
   amountMinor: string;
 }
+
+/** Revenue of one business date by the category of the charge it came from. */
+export type CategoryDay = ReadonlyMap<string, number>;
+
+/** The key a charge with no category is kept under. */
+export const UNCATEGORISED = "uncategorised";
 
 const NO_PAYMENTS: PaymentsByMethod = {
   cashMinor: 0,
@@ -356,6 +364,27 @@ export async function readMoney(
   start: string,
   end: string,
 ): Promise<Map<string, MoneyDay>> {
+  return (await readMoneyDetail(tx, context, start, end)).money;
+}
+
+/**
+ * The same rows as `readMoney`, and the revenue of each date by the category of
+ * the charge it came from. One query and one attribution, so the categories of
+ * a date add up to that date's room and other revenue exactly: there is no
+ * second set of rules that could drift from the first (ADR 0080).
+ *
+ * A reversal belongs to its original's category, as it belongs to its
+ * original's night. A charge with no category is `UNCATEGORISED`.
+ */
+export async function readMoneyDetail(
+  tx: Reader,
+  context: PropertyContext,
+  start: string,
+  end: string,
+): Promise<{
+  money: Map<string, MoneyDay>;
+  categories: Map<string, Map<string, number>>;
+}> {
   const { propertyId } = context;
   const rows = await tx.$queryRaw<MoneyRow[]>`
     with prop as (
@@ -365,7 +394,8 @@ export async function readMoney(
     ),
     dated as (
       select line.id, line.line_type, line.amount_minor, line.payment_method,
-             line.source, line.reverses_line_id,
+             line.source, line.reverses_line_id, coalesce(line.charge_category,
+                    case when line.source = 'room_night' then 'room' end) as category,
              coalesce(
                line.business_date,
                app.business_date(line.posted_at, prop.timezone, prop.cutoff)
@@ -376,30 +406,33 @@ export async function readMoney(
     ),
     attributed as (
       select line.day, 'room_gross' as kind, null::text as method,
-             line.amount_minor as amount
+             line.category, line.amount_minor as amount
         from dated as line
        where line.line_type = 'charge' and line.source = 'room_night'
       union all
-      select original.day, 'room_correction', null::text, line.amount_minor
+      select original.day, 'room_correction', null::text, original.category,
+             line.amount_minor
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal' and original.source = 'room_night'
       union all
-      select line.day, 'other', null::text, line.amount_minor
+      select line.day, 'other', null::text, line.category, line.amount_minor
         from dated as line
        where line.line_type = 'charge' and line.source is null
       union all
-      select line.day, 'other', null::text, line.amount_minor
+      select line.day, 'other', null::text, original.category, line.amount_minor
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal'
          and original.line_type = 'charge' and original.source is null
       union all
-      select line.day, 'payment', line.payment_method, -line.amount_minor
+      select line.day, 'payment', line.payment_method, null::text,
+             -line.amount_minor
         from dated as line
        where line.line_type = 'payment'
       union all
-      select line.day, 'payment', original.payment_method, -line.amount_minor
+      select line.day, 'payment', original.payment_method, null::text,
+             -line.amount_minor
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal' and original.line_type = 'payment'
@@ -408,20 +441,22 @@ export async function readMoney(
       -- transfer moves a charge between Folios, so neither is revenue here
       -- (ADR 0072). A discount or credit takes from what the Property earned.
       union all
-      select line.day, 'payment', line.payment_method, -line.amount_minor
+      select line.day, 'payment', line.payment_method, null::text,
+             -line.amount_minor
         from dated as line
        where line.line_type = 'refund'
       union all
-      select line.day, 'payment', original.payment_method, -line.amount_minor
+      select line.day, 'payment', original.payment_method, null::text,
+             -line.amount_minor
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal' and original.line_type = 'refund'
       union all
-      select line.day, 'other', null::text, line.amount_minor
+      select line.day, 'other', null::text, line.category, line.amount_minor
         from dated as line
        where line.line_type in ('discount', 'credit')
       union all
-      select line.day, 'other', null::text, line.amount_minor
+      select line.day, 'other', null::text, original.category, line.amount_minor
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal'
@@ -430,17 +465,25 @@ export async function readMoney(
     select to_char(attributed.day, 'YYYY-MM-DD') as "day",
            attributed.kind as "kind",
            attributed.method as "method",
+           attributed.category as "category",
            sum(attributed.amount)::text as "amountMinor"
       from attributed
      where attributed.day between ${start}::date and ${end}::date
-     group by 1, 2, 3
+     group by 1, 2, 3, 4
   `;
 
   const byDay = new Map<string, MoneyDay>();
+  const categories = new Map<string, Map<string, number>>();
   for (const row of rows) {
     const day = byDay.get(row.day) ?? emptyMoneyDay();
     byDay.set(row.day, day);
     const amount = Number(row.amountMinor);
+    if (row.kind !== "payment") {
+      const key = row.category ?? UNCATEGORISED;
+      const ofDay = categories.get(row.day) ?? new Map<string, number>();
+      categories.set(row.day, ofDay);
+      ofDay.set(key, (ofDay.get(key) ?? 0) + amount);
+    }
     switch (row.kind) {
       case "room_gross":
         day.roomGrossMinor += amount;
@@ -456,7 +499,7 @@ export async function readMoney(
         break;
     }
   }
-  return byDay;
+  return { money: byDay, categories };
 }
 
 function addPayment(

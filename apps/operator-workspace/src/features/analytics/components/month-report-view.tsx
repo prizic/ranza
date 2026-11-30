@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import type { SupportedLocale } from "@ranza/i18n";
 import type { DayDetail, MonthReport } from "../../../server/analytics";
+import type { CrossModuleReport } from "../../../server/analytics-cross-module";
 import { formatMonthTitle } from "../format";
 import { DayDetailSheet } from "./day-detail-sheet";
 import { MonthHeader } from "./month-header";
@@ -17,13 +18,19 @@ import { PeriodBody } from "./period-body";
  * address says (AN-S3-06).
  */
 export function MonthReportView({
+  cross = null,
   detail = null,
+  exportHref,
   locale,
   propertyName,
   financeHref = null,
   reservationsHref = null,
   report,
 }: {
+  /** What the other departments recorded in the month; null when nobody is signed in. */
+  cross?: CrossModuleReport | null;
+  /** The CSV of this month, served under the same permissions. */
+  exportHref: string;
   /** The day opened from the table, read by the server from `?day=`. */
   detail?: DayDetail | null;
   locale: SupportedLocale;
@@ -61,8 +68,11 @@ export function MonthReportView({
         emptyTitle={t("month.noActivityTitle", {
           month: formatMonthTitle(report.month, locale),
         })}
+        cross={cross}
+        exportHref={exportHref}
         locale={locale}
         prior={report.prior}
+        priorYear={report.priorYear}
         report={report}
       />
       {openDay ? (

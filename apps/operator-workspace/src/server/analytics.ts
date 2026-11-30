@@ -29,6 +29,7 @@ import {
 } from "./analytics-breakdown";
 import {
   addDays,
+  datesBetween,
   daysInMonth,
   isBusinessDate,
   monthEnd,
@@ -243,6 +244,21 @@ export interface WindowReport extends PeriodReport {
   range: Exclude<AnalyticsRange, "mtd">;
   startDate: string;
   endDate: string;
+  /**
+   * The window just before it, as long as it is: always fully elapsed, so it
+   * is compared whole. Null when nothing was happening then (`prior.figures`)
+   * or the viewer's figures have no activity at all.
+   */
+  prior: PriorWindow | null;
+}
+
+/** A window compared with the one before it. */
+export interface PriorWindow {
+  startDate: string;
+  endDate: string;
+  /** Null when the prior had no activity in its days: nothing to compare. */
+  figures: Figures | null;
+  changes: FigureChanges | null;
 }
 
 /**
@@ -281,6 +297,11 @@ export interface MonthReport extends PeriodReport {
   month: string;
   daysInMonth: number;
   prior: PriorMonth | null;
+  /**
+   * The same month a year before, held to the same rule as `prior`: a month
+   * that is not over is compared with the same elapsed days, never all of it.
+   */
+  priorYear: PriorMonth | null;
   previousMonth: string | null;
   nextMonth: string | null;
 }
@@ -558,13 +579,28 @@ export async function buildWindowReport(
   const context = await readContext(tx, propertyId);
   if (!context) return null;
   const { start, end } = trailingWindow(range, context.today);
+  const length = datesBetween(start, end).length;
+  const priorStart = addDays(start, -length);
   const read = await readPeriod(
     tx,
     context,
     { start, end, current: true },
-    start,
+    priorStart,
   );
-  return { ...read.report, range, startDate: start, endDate: end };
+  return {
+    ...read.report,
+    range,
+    startDate: start,
+    endDate: end,
+    prior: priorWindowOf({
+      startDate: priorStart,
+      endDate: addDays(start, -1),
+      days: read.before,
+      money: read.money,
+      figures: read.report.figures,
+      firstActivity: read.firstActivity,
+    }),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -624,6 +660,7 @@ export async function buildMonthReport(
   const { report } = read;
   const figures = report.figures;
   const hasActivity = figures !== null;
+  const yearAgo = shiftMonth(month, -12);
 
   return {
     ...report,
@@ -634,6 +671,18 @@ export async function buildMonthReport(
           month: priorMonth,
           priorDays: read.before,
           money: read.money,
+          figures,
+          open: current,
+          elapsed: Number(context.today.slice(8, 10)),
+          closedThrough: report.closedThrough
+            ? Number(report.closedThrough.slice(8, 10))
+            : 0,
+          firstActivity: read.firstActivity,
+        })
+      : null,
+    priorYear: figures
+      ? await priorYearOf(tx, context, {
+          month: yearAgo,
           figures,
           open: current,
           elapsed: Number(context.today.slice(8, 10)),
@@ -703,6 +752,61 @@ function priorMonthOf(input: {
     figures,
     sameElapsedDays: input.open,
     comparedDays: input.open ? comparedNights.length : null,
+    changes: figures ? changesOf(input.figures, figures) : null,
+  };
+}
+
+/**
+ * The same month a year earlier, read on the caller's transaction and compared
+ * by the rule `priorMonthOf` states: the same elapsed days of a month that is
+ * not over. Its nights and its money come from the same queries as any month's.
+ */
+async function priorYearOf(
+  tx: Reader,
+  context: PropertyContext,
+  input: Omit<Parameters<typeof priorMonthOf>[0], "priorDays" | "money">,
+): Promise<PriorMonth> {
+  const priorDays = await readNights(
+    tx,
+    context,
+    monthStart(input.month),
+    monthEnd(input.month),
+  );
+  const money = context.mayReadMoney
+    ? await readMoney(
+        tx,
+        context,
+        monthStart(input.month),
+        monthEnd(input.month),
+      )
+    : null;
+  return priorMonthOf({ ...input, priorDays, money });
+}
+
+/**
+ * The window before a window, compared whole. A window of days that all
+ * happened has no part still to come, so there is no elapsed-days rule to
+ * apply: the same number of days is the same number of days.
+ */
+function priorWindowOf(input: {
+  startDate: string;
+  endDate: string;
+  days: readonly NightsDay[];
+  money: Parameters<typeof totalsOf>[1];
+  figures: Figures | null;
+  firstActivity: string | null;
+}): PriorWindow | null {
+  if (!input.figures) return null;
+  const totals = totalsOf(input.days, input.money);
+  const hasActivity =
+    totals.daysClosed + totals.daysOpen > 0 &&
+    input.firstActivity !== null &&
+    input.endDate >= input.firstActivity;
+  const figures = hasActivity ? figuresOf(totals) : null;
+  return {
+    startDate: input.startDate,
+    endDate: input.endDate,
+    figures,
     changes: figures ? changesOf(input.figures, figures) : null,
   };
 }

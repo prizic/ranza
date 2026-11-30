@@ -97,6 +97,49 @@ counted once, per currency. The billed amount is read only for a role that may
 read Folios (CR-S8-02); for any other the screen says it is not shown to that
 role and the stays still are.
 
+### 6. Analytics reads other departments, and a figure that is not the viewer's is absent
+
+The Analytics screen sets beside a period what the other departments recorded in
+the same days: revenue by the category of the charge, rooms out of order, rooms
+ready, Guest feedback, arrivals by source and, on a month, the Organization's
+headcount and approved payroll. Each is a reading that is either a value or the
+reason it is not one, `denied` or `failed`, and the screen says which. It never
+draws a zero for a figure the viewer may not read, because a zero is a
+measurement.
+
+- **One attribution.** Revenue by category comes from the same query as the
+  headline's revenue (`readMoneyDetail`), so the categories add up to it by
+  construction, a reversal is counted in the category of the charge it reverses
+  as it is counted on the night of the charge, and a room night is a room
+  whatever its category field says. A runtime check logs
+  `analytics.cross_module.categories_do_not_add_up` if they ever disagree.
+- **Out-of-order nights sit beside the available nights and are never taken from
+  them.** The available nights are the Property's own count, which today's
+  figure already treats a room out tonight as excluded from; subtracting again
+  would count the same room twice.
+- **Each gate is asked before the read.** Money needs `finance.manage_folio`;
+  feedback needs `crm.view` at the Property; the arrival mix needs `crm.view`
+  across the whole Organization, because an account is the Organization's; the
+  people block needs `hr.view` across the whole Organization (the HR module
+  refuses anything else) and only an approved payroll is a figure. A trailing
+  window has no people figure because payroll is monthly.
+- **Year over year follows the month's rule.** A month that is not over is
+  compared with the same elapsed days of the month a year before, never with all
+  of it, and a month with nothing a year before says so instead of showing a
+  change of zero.
+- **The CSV is the screen.** One route builds it from the same reports under the
+  same gates, so it holds no figure the screen would not show; a masked figure is
+  an empty cell marked `not_available`. A text cell that a spreadsheet would read
+  as a formula is prefixed with an apostrophe, a number is not.
+- **Housekeeping readiness is the board as it stands now.** No snapshot of past
+  readiness is kept, and the block says so (CR-DEF-09).
+
+Running the module against a real database found what the pgTAP suite could not:
+four commands return `void`, and `$queryRaw` fails reading an empty result after
+the work is done, which rolls the work back, so cancelling a campaign, answering
+feedback and editing a campaign or a segment could never persist. They are run
+with `$executeRaw` and `tests/integration/crm.test.ts` holds each (CR-S10-18).
+
 ## Consequences
 
 - A campaign cannot be sent to someone who did not agree, by any setting, role
@@ -109,3 +152,5 @@ role and the stays still are.
 - The Turkish and Arabic copy has not been read by a native speaker (CR-DEF-05).
 - An Organization with Properties it does not reach in full sees its accounts
   as "not available", never as none.
+- The people block is the Organization's and is shown at every Property of it;
+  readiness has no history; payroll is monthly (CR-DEF-09, CR-DEF-10).

@@ -4,6 +4,10 @@ import {
   errorBoundary,
   type ErrorBoundaryMessages,
 } from "./error-boundary-copy";
+import {
+  crossModuleMessages,
+  type CrossModuleMessages,
+} from "./features/analytics/cross-module-messages";
 import { crmMessages, type CrmMessages } from "./features/crm/messages";
 import {
   complianceMessages,
@@ -2592,6 +2596,7 @@ export interface Messages {
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
   crm: CrmMessages;
+  analyticsCrossModule: CrossModuleMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
   hrProduction: HrProductionMessages;
@@ -6339,6 +6344,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     crm: crmMessages.tr,
+    analyticsCrossModule: crossModuleMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
     compliance: complianceMessages.tr,
@@ -11486,6 +11492,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.en,
     guests: guestsMessages.en,
     crm: crmMessages.en,
+    analyticsCrossModule: crossModuleMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
     compliance: complianceMessages.en,
@@ -16578,6 +16585,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     crm: crmMessages.ar,
+    analyticsCrossModule: crossModuleMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
     compliance: complianceMessages.ar,

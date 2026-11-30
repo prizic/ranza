@@ -204,6 +204,11 @@ import {
   type MonthReport,
   type WindowReport,
 } from "./analytics";
+import { monthEnd } from "./analytics-months";
+import {
+  getCrossModuleReport,
+  type CrossModuleReport,
+} from "./analytics-cross-module";
 import {
   getPortfolio,
   PortfolioTooLargeError,
@@ -1678,6 +1683,27 @@ export async function propertyMonthReport(
   const viewer = await currentViewer();
   if (!viewer) return null;
   return getMonthReport(viewer.userId, propertyId, month);
+}
+
+/**
+ * What the other departments recorded in the days of a report the viewer has
+ * already been given: each figure a value or the reason it is not one. Null
+ * when nobody is signed in.
+ */
+export async function propertyCrossModuleReport(
+  report: MonthReport | WindowReport,
+): Promise<CrossModuleReport | null> {
+  const viewer = await currentViewer();
+  if (!viewer) return null;
+  const month = "month" in report ? report.month : null;
+  return getCrossModuleReport(viewer.userId, {
+    report,
+    period:
+      "month" in report
+        ? { start: `${report.month}-01`, end: monthEnd(report.month) }
+        : { start: report.startDate, end: report.endDate },
+    month,
+  });
 }
 
 /**

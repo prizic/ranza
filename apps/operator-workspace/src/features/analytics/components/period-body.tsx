@@ -3,7 +3,14 @@
 import { useTranslations } from "next-intl";
 import { EmptyState } from "@ranza/ui";
 import type { SupportedLocale } from "@ranza/i18n";
-import type { PeriodReport, PriorMonth } from "../../../server/analytics";
+import type {
+  PeriodReport,
+  PriorMonth,
+  PriorWindow,
+} from "../../../server/analytics";
+import type { CrossModuleReport } from "../../../server/analytics-cross-module";
+import { ComparisonSection } from "./comparison-section";
+import { CrossModuleSection } from "./cross-module-section";
 import { HeadlineFigures } from "./headline-figures";
 import { MonthDaysTable } from "./month-days-table";
 import { CollectedSection, RevenueSection } from "./money-sections";
@@ -25,16 +32,27 @@ import { UnitTypeSection } from "./unit-type-section";
  * is absent — no padlocks, no blurred stand-ins (AN-S2-15).
  */
 export function PeriodBody({
+  cross = null,
   emptyTitle,
+  exportHref,
   locale,
   prior,
+  priorWindow = null,
+  priorYear = null,
   report,
 }: {
+  /** What the other departments recorded in the same days. */
+  cross?: CrossModuleReport | null;
+  exportHref: string;
   /** What a period with no activity is called in its own words. */
   emptyTitle: string;
   locale: SupportedLocale;
   /** The month before, for a month; null for a window. */
   prior: PriorMonth | null;
+  /** The stretch before a window, of the same length. */
+  priorWindow?: PriorWindow | null;
+  /** The same month a year before. */
+  priorYear?: PriorMonth | null;
   report: PeriodReport;
 }) {
   const t = useTranslations("analytics");
@@ -80,6 +98,23 @@ export function PeriodBody({
           {t("financialsMaskedNotice")}
         </p>
       )}
+      <ComparisonSection
+        currency={report.currency}
+        figures={figures}
+        locale={locale}
+        mayReadMoney={report.mayReadMoney}
+        priorWindow={priorWindow}
+        priorYear={priorYear}
+      />
+      {cross ? (
+        <CrossModuleSection
+          availableNights={figures.availableNights}
+          currency={report.currency}
+          exportHref={exportHref}
+          locale={locale}
+          report={cross}
+        />
+      ) : null}
       <NightsSection
         figures={figures}
         locale={locale}

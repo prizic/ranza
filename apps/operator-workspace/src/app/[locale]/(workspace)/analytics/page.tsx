@@ -15,6 +15,7 @@ import { ScreenDenied } from "../screen-denied";
 import { resolveAnalyticsView } from "../../../../server/analytics";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import {
+  propertyCrossModuleReport,
   propertyDayDetail,
   propertyMonthReport,
   propertyWindowReport,
@@ -107,8 +108,11 @@ export default async function AnalyticsPage({
     const reachesFinance = (await screenProperties(gateOf("finance"))).some(
       (reachable) => reachable.propertyId === property.propertyId,
     );
+    const cross = await propertyCrossModuleReport(report);
+    const exportHref = `/api/analytics/export?property=${property.propertyId}&month=${report.month}`;
     return (
       <MonthReportView
+        cross={cross}
         detail={detail}
         financeHref={
           reachesFinance
@@ -117,6 +121,7 @@ export default async function AnalyticsPage({
         }
         locale={locale as SupportedLocale}
         propertyName={property.propertyName}
+        exportHref={exportHref}
         report={report}
         reservationsHref={
           reachesReservations
@@ -129,9 +134,12 @@ export default async function AnalyticsPage({
 
   const report = await propertyWindowReport(property.propertyId, view.range);
   if (!report) return unavailable;
+  const cross = await propertyCrossModuleReport(report);
 
   return (
     <WindowReportView
+      cross={cross}
+      exportHref={`/api/analytics/export?property=${property.propertyId}&range=${view.range}`}
       locale={locale as SupportedLocale}
       propertyName={property.propertyName}
       report={report}
