@@ -67,6 +67,11 @@ import {
   type LeaveRequestRecord,
   type PayrollPeriodSummary,
   type PayslipRecord,
+  type PayslipLine,
+  type PayrollCorrection,
+  type DeductionRuleRecord,
+  type MyTimeClock,
+  type TimeEntryRecord,
   type ShiftType,
   type LeaveType,
   type LeaveStatus,
@@ -79,6 +84,11 @@ export {
   type LeaveRequestRecord,
   type PayrollPeriodSummary,
   type PayslipRecord,
+  type PayslipLine,
+  type PayrollCorrection,
+  type DeductionRuleRecord,
+  type MyTimeClock,
+  type TimeEntryRecord,
   type ShiftType,
   type LeaveType,
   type LeaveStatus,
@@ -1802,11 +1812,26 @@ export interface HrViewData {
    * has no Property to narrow to, so there is nothing of it to show them.
    */
   payroll: PayrollPeriodSummary | null;
+  /**
+   * Every deduction rule of the Organization. Empty for a viewer who does not
+   * reach the whole Organization, which `payroll` being null says as well.
+   */
+  deductionRules: readonly DeductionRuleRecord[];
+  /** What the viewer may do about payroll beyond approving a run. */
+  payrollRights: { managePayroll: boolean; approvePayroll: boolean };
+  /** The Property's IANA zone, for reading clock times where they happened. */
+  timeZone: string;
+  /** The viewer's own clock: running, and recent. */
+  myTimeClock: MyTimeClock;
+  /** The Property's entries of the last fortnight, unapproved first. */
+  timeEntries: readonly TimeEntryRecord[];
   /** Whether to offer the write controls; the policies are what decide. */
   canManage: boolean;
 }
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+const UUID_SHAPE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The Organization's logins with no employment record, for the panel that
@@ -1878,9 +1903,14 @@ export async function employmentOfLogins(
  */
 export async function hrViewData(
   propertyId: string,
-  options: { period?: string | undefined; week?: string | undefined } = {},
+  options: {
+    period?: string | undefined;
+    week?: string | undefined;
+    currency?: string | undefined;
+    run?: string | undefined;
+  } = {},
 ): Promise<HrViewData | null> {
-  const { period, week: requestedWeek } = options;
+  const { period, week: requestedWeek, currency, run } = options;
   const viewer = await currentViewer();
   if (!viewer) return null;
 
@@ -1888,8 +1918,19 @@ export async function hrViewData(
   const targetProperty = entitled.find((p) => p.propertyId === propertyId);
   if (!targetProperty) return null;
 
-  const manageProps = await permittedProperties("hr.manage");
+  const [manageProps, managePayrollProps, approvePayrollProps] =
+    await Promise.all([
+      permittedProperties("hr.manage"),
+      permittedProperties("hr.manage_payroll"),
+      permittedProperties("hr.approve_payroll"),
+    ]);
   const canManage = manageProps.some((p) => p.propertyId === propertyId);
+  const payrollRights = {
+    managePayroll: managePayrollProps.some((p) => p.propertyId === propertyId),
+    approvePayroll: approvePayrollProps.some(
+      (p) => p.propertyId === propertyId,
+    ),
+  };
 
   const comp = getComposition();
   const workplace = await comp.hr.workplace(viewer.userId, propertyId);
@@ -1910,7 +1951,22 @@ export async function hrViewData(
   const monday = new Date(`${week[0]}T00:00:00Z`);
   const sunday = new Date(`${week[6]}T00:00:00Z`);
 
-  const [employees, shifts, leaveRequests, payroll] = await Promise.all([
+  const fortnightAgo = new Date(
+    new Date(`${workplace.today}T00:00:00Z`).getTime() - 14 * 86_400_000,
+  );
+  const tomorrow = new Date(
+    new Date(`${workplace.today}T00:00:00Z`).getTime() + 2 * 86_400_000,
+  );
+
+  const [
+    employees,
+    shifts,
+    leaveRequests,
+    payroll,
+    deductionRules,
+    myTimeClock,
+    timeEntries,
+  ] = await Promise.all([
     comp.hr.employees(viewer.userId, targetProperty.organizationId),
     comp.hr.shifts(
       viewer.userId,
@@ -1924,6 +1980,19 @@ export async function hrViewData(
       viewer.userId,
       targetProperty.organizationId,
       currentPeriod,
+      {
+        currency:
+          currency && /^[A-Z]{3}$/.test(currency) ? currency : undefined,
+        runId: run && UUID_SHAPE.test(run) ? run : undefined,
+      },
+    ),
+    comp.hr.deductionRules(viewer.userId, targetProperty.organizationId),
+    comp.hr.myTimeClock(viewer.userId, targetProperty.organizationId),
+    comp.hr.timeEntries(
+      viewer.userId,
+      targetProperty.organizationId,
+      propertyId,
+      { from: fortnightAgo, to: tomorrow },
     ),
   ]);
 
@@ -1949,6 +2018,11 @@ export async function hrViewData(
     shifts,
     leaveRequests,
     payroll,
+    deductionRules,
+    payrollRights,
+    timeZone: workplace.timeZone,
+    myTimeClock,
+    timeEntries,
     canManage,
   };
 }

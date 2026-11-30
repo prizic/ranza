@@ -55,11 +55,78 @@ function says(error: unknown, words: string): boolean {
 }
 
 /**
+ * The errors the payroll and time clock functions raise by name (SQLSTATE
+ * `RZH__`, a class of our own), each of which means one thing.
+ */
+function rzh(error: unknown): Error | null {
+  const matches = (code: string) => raised(error, code);
+  if (matches("RZH01")) return new HrInputError("reason");
+  if (matches("RZH02"))
+    return new HrRefusedError("payroll_run_not_reversible", { cause: error });
+  if (matches("RZH03"))
+    return new HrRefusedError("payroll_already_reversed", { cause: error });
+  if (matches("RZH20")) return new HrInputError("idempotencyKey");
+  if (matches("RZH21")) return new HrInputError("status");
+  if (matches("RZH22")) return new HrInputError("reason");
+  if (matches("RZH23"))
+    return new HrRefusedError("payout_key_reused", { cause: error });
+  if (matches("RZH24") || matches("RZH25")) {
+    return new HrRefusedError("payout_not_payable", { cause: error });
+  }
+  if (matches("RZH26"))
+    return new HrRefusedError("payout_already_paid", { cause: error });
+  if (matches("RZH27"))
+    return new HrRefusedError("payout_order", { cause: error });
+  if (matches("RZH28")) return new HrInputError("dates");
+  if (matches("RZH30"))
+    return new HrRefusedError("clock_ambiguous", { cause: error });
+  if (matches("RZH31"))
+    return new HrRefusedError("clock_no_property", { cause: error });
+  if (matches("RZH32"))
+    return new HrRefusedError("clock_already_in", { cause: error });
+  if (matches("RZH33"))
+    return new HrRefusedError("clock_not_in", { cause: error });
+  if (matches("RZH34"))
+    return new HrRefusedError("clock_break_too_long", { cause: error });
+  if (matches("RZH35")) return new HrInputError("reason");
+  return null;
+}
+
+/**
  * Turns what an HR write can raise into this module's errors, and returns
  * anything it does not recognise as it was, for the host to report.
  */
 export function refusal(error: unknown): Error {
   if (error instanceof HrRefusedError) return error;
+  const raisedByRule = rzh(error);
+  if (raisedByRule) return raisedByRule;
+  if (
+    raised(error, EXCLUSION_VIOLATION) &&
+    says(error, "hr_deduction_rules_no_overlap")
+  ) {
+    return new HrRefusedError("rule_overlaps", { cause: error });
+  }
+  if (
+    raised(error, CHECK_VIOLATION) &&
+    (says(error, "hr_deduction_rules_") ||
+      says(error, "brackets climb") ||
+      says(error, "bracket") ||
+      says(error, "parts per million"))
+  ) {
+    return new HrInputError("rule");
+  }
+  if (
+    raised(error, UNIQUE_VIOLATION) &&
+    says(error, "hr_time_entries_one_open_idx")
+  ) {
+    return new HrRefusedError("clock_already_in", { cause: error });
+  }
+  if (
+    raised(error, INSUFFICIENT_PRIVILEGE) &&
+    says(error, "approves their own hours")
+  ) {
+    return new HrRefusedError("time_entry_own_hours", { cause: error });
+  }
   if (raised(error, EXCLUSION_VIOLATION)) {
     return new HrRefusedError("leave_overlap", { cause: error });
   }

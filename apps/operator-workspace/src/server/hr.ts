@@ -8,8 +8,12 @@ import {
   type ContractType,
   type HrField,
   type HrRefusalReason,
+  type BankExportSkip,
   type LeaveType,
+  type PaymentMethod,
+  type PayoutStatus,
   type ShiftType,
+  statutoryCsv,
 } from "@ranza/hr";
 import { toMinorUnits } from "../lib/amount";
 import { getComposition } from "./composition";
@@ -88,18 +92,20 @@ interface Scope {
   organizationId: string;
 }
 
+type Failed = Exclude<HrOutcome, { status: "done" }>;
+
 /**
  * Runs one command for the signed-in viewer, with the locale and the ids
  * checked first. A malformed post is "invalid", never a cast error surfacing as
- * a crash.
+ * a crash. A command that has something to hand back (a file) returns it.
  */
-async function run(
+async function runWithData<T>(
   command: string,
   locale: string,
   propertyId: string,
   ids: readonly string[],
-  work: (scope: Scope) => Promise<void>,
-): Promise<HrOutcome> {
+  work: (scope: Scope) => Promise<T>,
+): Promise<Failed | { status: "done"; data: T }> {
   if (
     !isSupportedLocale(locale) ||
     !UUID.test(propertyId) ||
@@ -113,9 +119,9 @@ async function run(
   if (!organizationId) return { status: "refused", reason: "not_permitted" };
 
   try {
-    await work({ userId: viewer.userId, organizationId });
+    const data = await work({ userId: viewer.userId, organizationId });
     revalidateHr(locale);
-    return { status: "done" };
+    return { status: "done", data };
   } catch (error: unknown) {
     // A refusal usually means the page is older than the truth: a permission
     // taken away, a request somebody else decided. The next read shows what is
@@ -126,8 +132,19 @@ async function run(
       error,
     );
     if (outcome.status !== "invalid") revalidateHr(locale);
-    return outcome;
+    return outcome as Failed;
   }
+}
+
+async function run(
+  command: string,
+  locale: string,
+  propertyId: string,
+  ids: readonly string[],
+  work: (scope: Scope) => Promise<void>,
+): Promise<HrOutcome> {
+  const outcome = await runWithData(command, locale, propertyId, ids, work);
+  return outcome.status === "done" ? { status: "done" } : outcome;
 }
 
 /**
@@ -404,11 +421,254 @@ export async function approvePayrollAction(
   locale: string,
   propertyId: string,
   period: string,
+  currency?: string,
 ): Promise<HrOutcome> {
   return run("approve_payroll", locale, propertyId, [], async (scope) => {
     await getComposition().hr.approvePayroll(scope.userId, {
       organizationId: scope.organizationId,
       period,
+      currency,
     });
   });
+}
+
+/** Undoes an approved run by a mirror run, with the reason in the audit trail (ADR 0079). */
+export async function reversePayrollAction(
+  locale: string,
+  propertyId: string,
+  runId: string,
+  reason: string,
+): Promise<HrOutcome> {
+  return run("reverse_payroll", locale, propertyId, [runId], async (scope) => {
+    await getComposition().hr.reversePayroll(scope.userId, {
+      organizationId: scope.organizationId,
+      runId,
+      reason,
+    });
+  });
+}
+
+/** Pays a period again after its run was reversed. */
+export async function adjustPayrollAction(
+  locale: string,
+  propertyId: string,
+  period: string,
+  currency: string,
+): Promise<HrOutcome> {
+  return run("adjust_payroll", locale, propertyId, [], async (scope) => {
+    await getComposition().hr.adjustPayroll(scope.userId, {
+      organizationId: scope.organizationId,
+      period,
+      currency,
+    });
+  });
+}
+
+export interface PayoutsInput {
+  payslipIds: readonly string[];
+  status: PayoutStatus;
+  paymentMethod: PaymentMethod;
+  /** One per press of the button: a retry with it records nothing twice. */
+  attemptKey: string;
+  bankReference?: string | undefined;
+  batchReference?: string | undefined;
+  failureReason?: string | undefined;
+}
+
+/**
+ * Records what happened to each payslip of a run. Each is its own attempt under
+ * `<attemptKey>:<payslipId>`, so a half-finished batch that is pressed again
+ * records the rest and none twice.
+ */
+export async function recordPayoutsAction(
+  locale: string,
+  propertyId: string,
+  data: PayoutsInput,
+): Promise<HrOutcome> {
+  if (data.payslipIds.length === 0 || data.payslipIds.length > 500) {
+    return { status: "invalid", field: "request" };
+  }
+  return run(
+    "record_payouts",
+    locale,
+    propertyId,
+    data.payslipIds,
+    async (scope) => {
+      for (const payslipId of data.payslipIds) {
+        await getComposition().hr.recordPayout(scope.userId, {
+          organizationId: scope.organizationId,
+          payslipId,
+          status: data.status,
+          paymentMethod: data.paymentMethod,
+          idempotencyKey: `${data.attemptKey}:${payslipId}`,
+          bankReference: data.bankReference,
+          batchReference: data.batchReference,
+          failureReason: data.failureReason,
+          paidAt: data.status === "paid" ? new Date() : null,
+        });
+      }
+    },
+  );
+}
+
+/** A file the browser saves: its name, its text and what was left out of it. */
+export interface HrExportFile {
+  filename: string;
+  mimeType: string;
+  content: string;
+  /** Payslips in the file. */
+  included: number;
+  skipped: readonly { employeeName: string; reason: BankExportSkip }[];
+}
+
+export type HrExportOutcome =
+  Failed | { status: "exported"; file: HrExportFile };
+
+function exported(
+  outcome: Failed | { status: "done"; data: HrExportFile },
+): HrExportOutcome {
+  return outcome.status === "done"
+    ? { status: "exported", file: outcome.data }
+    : outcome;
+}
+
+/** The transfers of an approved run, as the file a bank takes. */
+export async function exportBankTransferAction(
+  locale: string,
+  propertyId: string,
+  runId: string,
+): Promise<HrExportOutcome> {
+  return exported(
+    await runWithData(
+      "export_bank_transfer",
+      locale,
+      propertyId,
+      [runId],
+      async (scope): Promise<HrExportFile> => {
+        const file = await getComposition().hr.bankTransferExport(
+          scope.userId,
+          scope.organizationId,
+          runId,
+        );
+        return {
+          filename: `payroll-${file.period}-${file.currency}-bank-transfer.csv`,
+          mimeType: "text/csv;charset=utf-8",
+          content: file.csv,
+          included: file.included,
+          skipped: file.skipped,
+        };
+      },
+    ),
+  );
+}
+
+/** What an approved run withheld, per person, for the filing. */
+export async function exportStatutoryAction(
+  locale: string,
+  propertyId: string,
+  runId: string,
+  format: "csv" | "json",
+): Promise<HrExportOutcome> {
+  return exported(
+    await runWithData(
+      "export_statutory",
+      locale,
+      propertyId,
+      [runId],
+      async (scope): Promise<HrExportFile> => {
+        const summary = await getComposition().hr.statutorySummary(
+          scope.userId,
+          scope.organizationId,
+          runId,
+        );
+        const stem = `payroll-${summary.period}-${summary.currency}-statutory`;
+        return format === "csv"
+          ? {
+              filename: `${stem}.csv`,
+              mimeType: "text/csv;charset=utf-8",
+              content: statutoryCsv(summary),
+              included: summary.rows.length,
+              skipped: [],
+            }
+          : {
+              filename: `${stem}.json`,
+              mimeType: "application/json;charset=utf-8",
+              content: `${JSON.stringify(summary, null, 2)}\n`,
+              included: summary.rows.length,
+              skipped: [],
+            };
+      },
+    ),
+  );
+}
+
+export interface ReviseRuleInput {
+  ruleId: string;
+  /** `YYYY-MM-DD`. */
+  effectiveFrom: string;
+  ratePpm?: number | null | undefined;
+  ceilingMinor?: number | null | undefined;
+  flatMinor?: number | null | undefined;
+  brackets?:
+    readonly { upToMinor: number | null; ratePpm: number }[] | undefined;
+}
+
+/** Replaces a deduction rule from a day; the old one is closed, never rewritten. */
+export async function reviseDeductionRuleAction(
+  locale: string,
+  propertyId: string,
+  data: ReviseRuleInput,
+): Promise<HrOutcome> {
+  return run(
+    "revise_deduction_rule",
+    locale,
+    propertyId,
+    [data.ruleId],
+    async (scope) => {
+      await getComposition().hr.reviseDeductionRule(scope.userId, {
+        organizationId: scope.organizationId,
+        ...data,
+      });
+    },
+  );
+}
+
+export async function clockInAction(
+  locale: string,
+  propertyId: string,
+): Promise<HrOutcome> {
+  return run("clock_in", locale, propertyId, [], async (scope) => {
+    await getComposition().hr.clockIn(scope.userId, scope.organizationId);
+  });
+}
+
+export async function clockOutAction(
+  locale: string,
+  propertyId: string,
+  breakMinutes: number,
+  note: string,
+): Promise<HrOutcome> {
+  return run("clock_out", locale, propertyId, [], async (scope) => {
+    await getComposition().hr.clockOut(scope.userId, breakMinutes, note);
+  });
+}
+
+export async function approveTimeEntryAction(
+  locale: string,
+  propertyId: string,
+  entryId: string,
+): Promise<HrOutcome> {
+  return run(
+    "approve_time_entry",
+    locale,
+    propertyId,
+    [entryId],
+    async (scope) => {
+      await getComposition().hr.approveTimeEntry(
+        scope.userId,
+        scope.organizationId,
+        entryId,
+      );
+    },
+  );
 }

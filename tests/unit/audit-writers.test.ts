@@ -120,7 +120,19 @@ function actionsWrittenBySql(): string[] {
     });
 }
 
+/**
+ * `app.record_payslip_payout` names its action `'payroll_payout.' || status`
+ * (ADR 0079), a fifth shape no text scan can read. The three it can write are
+ * listed here so that their labels are not called orphans.
+ */
+const COMPUTED_SQL_ACTIONS = [
+  "payroll_payout.pending",
+  "payroll_payout.paid",
+  "payroll_payout.failed",
+];
+
 const written = new Set([
+  ...COMPUTED_SQL_ACTIONS,
   ...allWriterSources.flatMap(actionsWrittenBy),
   ...actionsWrittenBySql(),
 ]);
@@ -219,7 +231,15 @@ describe("the modules and the screen agree on what a record says", () => {
     // `role`, `from`, `to` and the like are named and written; a name nobody
     // writes is a label for a fact that no longer exists. Keys written through
     // a context built elsewhere are named by hand, so the exceptions are listed.
-    const writtenElsewhere = new Set(["added", "removed", "properties"]);
+    // `method` and `payslipsAlreadyPaid` are written by the payout and reversal
+    // functions in SQL, which this scan does not read for context.
+    const writtenElsewhere = new Set([
+      "added",
+      "removed",
+      "properties",
+      "method",
+      "payslipsAlreadyPaid",
+    ]);
     expect(
       CONTEXT_KEYS.filter(
         (key) => !contextKeys.has(key) && !writtenElsewhere.has(key),

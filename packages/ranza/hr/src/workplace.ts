@@ -8,6 +8,8 @@ export interface Workplace {
   readonly currency: string;
   /** The Property's own calendar date, `YYYY-MM-DD`: when "today" is for the people who work there. */
   readonly today: string;
+  /** IANA name: the zone the Property's clock times are read in. */
+  readonly timeZone: string;
 }
 
 export function createWorkplace(deps: HrDeps) {
@@ -27,7 +29,8 @@ export function createWorkplace(deps: HrDeps) {
         tx.$queryRaw<Workplace[]>`
           select trim(property.currency) as currency,
                  to_char((now() at time zone property.timezone)::date,
-                         'YYYY-MM-DD') as today
+                         'YYYY-MM-DD') as today,
+                 property.timezone as "timeZone"
             from public.properties as property
            where property.id = ${propertyId}::uuid
              and app.can_use_capability(

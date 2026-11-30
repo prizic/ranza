@@ -5,14 +5,24 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { SupportedLocale } from "@ranza/i18n";
 import { Badge, Tabs, TabsContent, TabsList, TabsTrigger } from "@ranza/ui";
-import { Banknote, Calendar, Palmtree, Users } from "lucide-react";
+import {
+  Banknote,
+  Calendar,
+  Clock,
+  Palmtree,
+  Percent,
+  Users,
+} from "lucide-react";
 import type { HrViewData } from "../../../server/viewer";
 import { EmployeesTable } from "./employees-table";
 import { RotaTable } from "./rota-table";
 import { LeaveTable } from "./leave-table";
 import { PayrollCard } from "./payroll-card";
+import { DeductionRulesCard } from "./deduction-rules-card";
+import { TimeClockCard } from "./time-clock-card";
 
-export type HrTab = "employees" | "rota" | "leave" | "payroll";
+export type HrTab =
+  "employees" | "rota" | "leave" | "payroll" | "rules" | "timeclock";
 
 interface HrViewProps {
   data: HrViewData;
@@ -127,6 +137,22 @@ export function HrView({
               <Banknote aria-hidden="true" className="size-4 max-sm:hidden" />
               <span>{t("tabs.payroll")}</span>
             </TabsTrigger>
+
+            <TabsTrigger
+              value="rules"
+              className="gap-2 text-step--1 max-sm:gap-1.5 max-sm:px-2"
+            >
+              <Percent aria-hidden="true" className="size-4 max-sm:hidden" />
+              <span>{t("tabs.rules")}</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="timeclock"
+              className="gap-2 text-step--1 max-sm:gap-1.5 max-sm:px-2"
+            >
+              <Clock aria-hidden="true" className="size-4 max-sm:hidden" />
+              <span>{t("tabs.timeClock")}</span>
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -173,12 +199,36 @@ export function HrView({
         <TabsContent value="payroll" className="space-y-4 pt-1">
           <PayrollCard
             payroll={data.payroll}
-            employees={data.employees}
             canManage={data.canManage}
+            rights={data.payrollRights}
             locale={locale}
             propertyId={propertyId}
             today={data.today}
             onShowEmployees={() => choose("employees")}
+            onShowRules={() => choose("rules")}
+            onShowTimeClock={() => choose("timeclock")}
+          />
+        </TabsContent>
+
+        <TabsContent value="rules" className="space-y-4 pt-1">
+          <DeductionRulesCard
+            rules={data.deductionRules}
+            readable={data.payroll !== null}
+            canEdit={data.payrollRights.managePayroll}
+            locale={locale}
+            propertyId={propertyId}
+            today={data.today}
+          />
+        </TabsContent>
+
+        <TabsContent value="timeclock" className="space-y-4 pt-1">
+          <TimeClockCard
+            mine={data.myTimeClock}
+            entries={data.timeEntries}
+            canManage={data.canManage}
+            locale={locale}
+            propertyId={propertyId}
+            timeZone={data.timeZone}
           />
         </TabsContent>
       </Tabs>

@@ -1,8 +1,12 @@
 import { createEmployees } from "./employees";
 import { createLeave } from "./leave";
+import { createPayouts } from "./payouts";
 import { createPayroll } from "./payroll";
 import type { HrDeps } from "./ports";
+import { createRules } from "./rules";
 import { createShifts } from "./shifts";
+import { createStatutory } from "./statutory";
+import { createTimeClock } from "./timeclock";
 import { createWorkplace } from "./workplace";
 
 /**
@@ -18,6 +22,10 @@ export function createHrModule(deps: HrDeps) {
     ...createShifts(deps),
     ...createLeave(deps),
     ...createPayroll(deps),
+    ...createRules(deps),
+    ...createPayouts(deps),
+    ...createStatutory(deps),
+    ...createTimeClock(deps),
     ...createWorkplace(deps),
   };
 }

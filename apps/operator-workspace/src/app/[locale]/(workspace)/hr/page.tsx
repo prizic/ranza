@@ -23,6 +23,8 @@ export default async function HrPage({
     period?: string;
     week?: string;
     tab?: string;
+    currency?: string;
+    run?: string;
   }>;
 }) {
   const { locale } = await params;
@@ -46,9 +48,9 @@ export default async function HrPage({
     );
   }
 
-  const { period, week, tab } = await searchParams;
+  const { period, week, tab, currency, run } = await searchParams;
   const [data, links] = await Promise.all([
-    hrViewData(property.propertyId, { period, week }),
+    hrViewData(property.propertyId, { period, week, currency, run }),
     // People needs staff permissions that HR does not, so a link to it is
     // offered only to a viewer who may open it (audit 2026-11-07, D-06).
     screenLinks(locale, property.propertyId, ["people"]),
@@ -74,7 +76,14 @@ export default async function HrPage({
   );
 }
 
-const TABS: readonly HrTab[] = ["employees", "rota", "leave", "payroll"];
+const TABS: readonly HrTab[] = [
+  "employees",
+  "rota",
+  "leave",
+  "payroll",
+  "rules",
+  "timeclock",
+];
 
 /**
  * Where a link opens: the tab it names, else the one its other parameters

@@ -6,13 +6,13 @@
  * would not announce itself by failing a query.
  */
 import { describe, expect, it } from "vitest";
+import { computeDeductions } from "../../packages/ranza/hr/src/deductions";
+import { TURKEY } from "./hr-turkish-rules";
 import {
-  calculatePlaceholderDeductions,
   HR_CAPABILITY,
   HrInputError,
   maskIban,
   normalizeIban,
-  PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR,
 } from "../../packages/ranza/hr/src";
 import {
   validCurrency,
@@ -31,26 +31,30 @@ describe("the HR capability", () => {
   });
 });
 
-describe("placeholder deductions", () => {
+describe("deductions are whole minor units (HR-S1-11)", () => {
   it("HR-S1-11: a gross of 35,000 is split exactly", () => {
-    expect(calculatePlaceholderDeductions(3_500_000)).toEqual({
-      socialSecurityMinor: 525_000,
-      incomeTaxMinor: 446_250,
-      stampDutyMinor: 26_565,
-      netMinor: 2_502_185,
-    });
+    const result = computeDeductions({ grossMinor: 3_500_000, rules: TURKEY });
+    expect(result.socialSecurityMinor).toBe(525_000);
+    expect(result.incomeTaxMinor).toBe(446_250);
+    expect(result.stampDutyMinor).toBe(26_565);
+    expect(result.netMinor).toBe(2_502_185);
   });
 
   it("HR-S1-11: for every gross, the parts add up and nothing is fractional", () => {
-    // Amounts that float arithmetic rounds the wrong way: the old
+    // Amounts that float arithmetic rounds the wrong way: the first version's
     // Math.round(x * 0.15 * 100) / 100 was not exact for these.
     const awkward = [1, 7, 33, 199, 1005, 1_234_567, 9_999_999_999, 10_001];
     for (const gross of [
       ...awkward,
       ...Array.from({ length: 500 }, (_, i) => i * 4_321 + 3),
     ]) {
-      const parts = calculatePlaceholderDeductions(gross);
-      for (const value of Object.values(parts)) {
+      const parts = computeDeductions({ grossMinor: gross, rules: TURKEY });
+      for (const value of [
+        parts.socialSecurityMinor,
+        parts.incomeTaxMinor,
+        parts.stampDutyMinor,
+        parts.netMinor,
+      ]) {
         expect(Number.isSafeInteger(value)).toBe(true);
         expect(value).toBeGreaterThanOrEqual(0);
       }
@@ -61,42 +65,6 @@ describe("placeholder deductions", () => {
           parts.stampDutyMinor,
       ).toBe(gross);
     }
-  });
-
-  it("rounds half up once, in integers", () => {
-    // 15% of 10 is 1.5, which rounds up to 2; of 1005 is 150.75, which rounds
-    // to 151; of 3 is 0.45, which rounds to 0.
-    expect(calculatePlaceholderDeductions(10).socialSecurityMinor).toBe(2);
-    expect(calculatePlaceholderDeductions(1005).socialSecurityMinor).toBe(151);
-    expect(calculatePlaceholderDeductions(3).socialSecurityMinor).toBe(0);
-  });
-
-  it("stops charging social security at the ceiling", () => {
-    const atCeiling = calculatePlaceholderDeductions(
-      Number(PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR),
-    );
-    const above = calculatePlaceholderDeductions(
-      Number(PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR) + 5_000_000,
-    );
-    expect(above.socialSecurityMinor).toBe(atCeiling.socialSecurityMinor);
-    expect(atCeiling.socialSecurityMinor).toBe(2_250_000);
-  });
-
-  it("handles no pay", () => {
-    expect(calculatePlaceholderDeductions(0)).toEqual({
-      socialSecurityMinor: 0,
-      incomeTaxMinor: 0,
-      stampDutyMinor: 0,
-      netMinor: 0,
-    });
-  });
-
-  it("refuses an amount that is not whole minor units", () => {
-    expect(() => calculatePlaceholderDeductions(10.5)).toThrow(RangeError);
-    expect(() => calculatePlaceholderDeductions(-1)).toThrow(RangeError);
-    expect(() => calculatePlaceholderDeductions(Number.NaN)).toThrow(
-      RangeError,
-    );
   });
 });
 

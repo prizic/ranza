@@ -79,6 +79,9 @@ export function subjectHref(
     case "employee":
     case "leave_request":
     case "payroll_run":
+    case "payslip":
+    case "deduction_rule":
+    case "time_entry":
       return reach.hr ? here("hr") : null;
     case "membership":
     case "role":

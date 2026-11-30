@@ -15,7 +15,8 @@ import {
   sheetFrameClassName,
 } from "@ranza/ui";
 import { TriangleAlert } from "lucide-react";
-import type { PayslipRecord } from "../../../server/viewer";
+import type { PayslipLine, PayslipRecord } from "../../../server/viewer";
+import { percentOf } from "../ppm";
 
 interface PayslipDrawerProps {
   payslip: PayslipRecord | null;
@@ -23,6 +24,8 @@ interface PayslipDrawerProps {
   /** The run's currency; a payslip carries none of its own. */
   currency: string | null;
   locale: SupportedLocale;
+  /** Whether the viewer reads what happened to the payment. */
+  showPayout: boolean;
   onClose: () => void;
 }
 
@@ -31,9 +34,12 @@ export function PayslipDrawer({
   period,
   currency,
   locale,
+  showPayout,
   onClose,
 }: PayslipDrawerProps) {
   const t = useTranslations("hr.payroll");
+  const p = useTranslations("hrProduction.payroll");
+  const rules = useTranslations("hrProduction.rules");
 
   if (!payslip || !currency) return null;
 
@@ -45,6 +51,16 @@ export function PayslipDrawer({
     month: "long",
     timeZone: "UTC",
   });
+
+  const employeeLines = payslip.lines.filter((line) => !line.isEmployerCost);
+  const employerLines = payslip.lines.filter((line) => line.isEmployerCost);
+  const lineLabel = (line: PayslipLine) => rules(`codes.${line.code}`);
+  const lineText = (line: PayslipLine) =>
+    line.ratePpm === null
+      ? `${money(line.baseMinor)}`
+      : `${percentOf(line.ratePpm)} × ${money(line.baseMinor)}`;
+  const reduction =
+    payslip.prorationDeductionMinor + payslip.unpaidLeaveDeductionMinor;
 
   return (
     <Sheet onOpenChange={(open) => !open && onClose()} open>
@@ -60,24 +76,93 @@ export function PayslipDrawer({
           heading={payslip.employeeName}
         />
         <DialogBody>
+          {reduction !== 0 && payslip.fullGrossMinor !== null ? (
+            <DialogSection title={p("earnedTitle")}>
+              <DialogFacts
+                rows={[
+                  [p("fullMonth"), money(payslip.fullGrossMinor)],
+                  ...(payslip.prorationDeductionMinor !== 0
+                    ? ([
+                        [
+                          p("days", {
+                            employed: payslip.employedDays ?? 0,
+                            calendar: payslip.calendarDays ?? 0,
+                          }),
+                          `−${money(payslip.prorationDeductionMinor)}`,
+                        ],
+                      ] as const)
+                    : []),
+                  ...(payslip.unpaidLeaveDeductionMinor !== 0
+                    ? ([
+                        [
+                          p("unpaidDays", {
+                            count: payslip.unpaidLeaveDays ?? 0,
+                          }),
+                          `−${money(payslip.unpaidLeaveDeductionMinor)}`,
+                        ],
+                      ] as const)
+                    : []),
+                ]}
+                total={[t("gross"), money(payslip.grossPayMinor)]}
+              />
+            </DialogSection>
+          ) : null}
           <DialogSection title={t("payslipDeductionsTitle")}>
             <DialogFacts
-              rows={[
-                [t("gross"), money(payslip.grossPayMinor)],
-                [
-                  t("socialSecurity"),
-                  `−${money(payslip.socialSecurityDeductionMinor)}`,
-                ],
-                [t("incomeTax"), `−${money(payslip.taxDeductionMinor)}`],
-                [t("stampDuty"), `−${money(payslip.stampDutyMinor)}`],
-              ]}
+              rows={
+                employeeLines.length > 0
+                  ? [
+                      [t("gross"), money(payslip.grossPayMinor)],
+                      ...employeeLines.map(
+                        (line) =>
+                          [
+                            `${lineLabel(line)}, ${lineText(line)}`,
+                            `−${money(line.amountMinor)}`,
+                          ] as const,
+                      ),
+                    ]
+                  : [
+                      [t("gross"), money(payslip.grossPayMinor)],
+                      [
+                        t("socialSecurity"),
+                        `−${money(payslip.socialSecurityDeductionMinor)}`,
+                      ],
+                      [t("incomeTax"), `−${money(payslip.taxDeductionMinor)}`],
+                      [t("stampDuty"), `−${money(payslip.stampDutyMinor)}`],
+                    ]
+              }
               total={[t("net"), money(payslip.netPayMinor)]}
             />
           </DialogSection>
+          {employerLines.length > 0 ? (
+            <DialogSection title={rules("employerTag")}>
+              <DialogFacts
+                rows={employerLines.map(
+                  (line) =>
+                    [
+                      `${lineLabel(line)}, ${lineText(line)}`,
+                      money(line.amountMinor),
+                    ] as const,
+                )}
+                total={[p("employerTotal"), money(payslip.employerCostMinor)]}
+              />
+            </DialogSection>
+          ) : null}
           <DialogSection title={t("paidTo")}>
             <p className="m-0 font-mono text-sm font-medium" dir="ltr">
               {payslip.ibanMasked ?? t("noBankAccount")}
             </p>
+            {showPayout && !payslip.isReversal ? (
+              <p className="m-0 mt-1 text-sm text-muted-foreground">
+                {p(`payoutStatus.${payslip.payout?.status ?? "none"}`)}
+                {payslip.payout?.bankReference
+                  ? ` · ${payslip.payout.bankReference}`
+                  : ""}
+                {payslip.payout?.failureReason
+                  ? ` · ${payslip.payout.failureReason}`
+                  : ""}
+              </p>
+            ) : null}
           </DialogSection>
           <DialogSection>
             <DialogNotice icon={TriangleAlert}>

@@ -9,6 +9,10 @@ import {
   type GuestsMessages,
 } from "./features/guests/messages";
 import {
+  hrProductionMessages,
+  type HrProductionMessages,
+} from "./features/hr/production-messages";
+import {
   importsMessages,
   type ImportsMessages,
 } from "./features/imports/messages";
@@ -652,6 +656,8 @@ export interface Messages {
       | "manageServiceRequests"
       | "viewHr"
       | "manageHr"
+      | "manageHrPayroll"
+      | "approveHrPayroll"
       | "viewIntegrations"
       | "manageIntegrations"
       | "manageBranding"
@@ -2025,6 +2031,8 @@ export interface Messages {
       rota: string;
       leave: string;
       payroll: string;
+      rules: string;
+      timeClock: string;
     };
     employees: {
       filterDepartment: string;
@@ -2222,7 +2230,7 @@ export interface Messages {
     payroll: {
       notApproved: string;
       blockedBadge: Record<
-        "period_not_ended" | "no_employees" | "mixed_currency",
+        "period_not_ended" | "no_employees" | "no_deduction_rules",
         string
       >;
       goToEmployees: string;
@@ -2272,7 +2280,7 @@ export interface Messages {
       blocked: {
         period_not_ended: string;
         no_employees: string;
-        mixed_currency: string;
+        no_deduction_rules: string;
       };
     };
     /** What a command that did not happen says, by the module's own reasons. */
@@ -2291,6 +2299,11 @@ export interface Messages {
         shiftTime: string;
         request: string;
         effectiveFrom: string;
+        reason: string;
+        rule: string;
+        idempotencyKey: string;
+        status: string;
+        breakMinutes: string;
       };
       refused: {
         not_permitted: string;
@@ -2306,6 +2319,25 @@ export interface Messages {
         payroll_draft_exists: string;
         wage_period_approved: string;
         payroll_period_not_ended: string;
+        payroll_currency_required: string;
+        payroll_no_deduction_rules: string;
+        payroll_run_not_reversible: string;
+        payroll_already_reversed: string;
+        payroll_not_reversed: string;
+        payroll_already_adjusted: string;
+        payout_key_reused: string;
+        payout_already_paid: string;
+        payout_not_payable: string;
+        payout_order: string;
+        clock_no_employee: string;
+        clock_no_property: string;
+        clock_ambiguous: string;
+        clock_already_in: string;
+        clock_not_in: string;
+        clock_break_too_long: string;
+        time_entry_own_hours: string;
+        rule_overlaps: string;
+        rule_not_found: string;
       };
       error: string;
     };
@@ -2526,6 +2558,7 @@ export interface Messages {
   guests: GuestsMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
+  hrProduction: HrProductionMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -3666,7 +3699,14 @@ export interface Messages {
       string
     >;
     leave: Record<"approved" | "declined", string>;
-    payroll_run: Record<"approved", string>;
+    payroll_run: Record<
+      "approved" | "adjusted" | "bank_file_exported" | "statutory_exported",
+      string
+    >;
+    payroll: Record<"reversed", string>;
+    payroll_payout: Record<"pending" | "paid" | "failed", string>;
+    deduction_rule: Record<"revised", string>;
+    time_entry: Record<"approved", string>;
     branding: Record<"changed" | "reset", string>;
     webhook_endpoint: Record<"registered" | "removed" | "test_sent", string>;
     failed_operation: Record<"retried" | "cancelled" | "resolved", string>;
@@ -3720,6 +3760,9 @@ export interface Messages {
     | "employee"
     | "leave_request"
     | "payroll_run"
+    | "payslip"
+    | "deduction_rule"
+    | "time_entry"
     | "organization_brand"
     | "webhook_endpoint"
     | "failed_operation"
@@ -5043,6 +5086,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageServiceRequests: "Misafir taleplerini yönetme",
         viewHr: "Personel kayıtlarını ve bordroyu görme",
         manageHr: "Personel kayıtlarını ve bordroyu yönetme",
+        manageHrPayroll:
+          "Kesinti kurallarını düzenleme, ödemeleri kaydetme ve banka dosyasını alma",
+        approveHrPayroll:
+          "Onaylı bordroyu geri alma ve düzeltme bordrosu yazma",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
@@ -6169,6 +6216,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.tr,
     guests: guestsMessages.tr,
     tasks: tasksMessages.tr,
+    hrProduction: hrProductionMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -7001,6 +7049,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         rota: "Vardiya",
         leave: "İzinler",
         payroll: "Bordro",
+        rules: "Kesinti kuralları",
+        timeClock: "Mesai kaydı",
       },
       employees: {
         filterDepartment: "Departmana göre filtrele",
@@ -7196,13 +7246,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         blockedBadge: {
           period_not_ended: "Ay bitmedi",
           no_employees: "Ödenecek kimse yok",
-          mixed_currency: "İlgi gerekiyor",
+          no_deduction_rules: "Kural yok",
         },
         goToEmployees: "Personele git",
         confirmPlaceholders:
-          "Sosyal güvenlik, gelir vergisi ve damga vergisi tutarları kimsenin onaylamadığı yer tutuculardır. Kimseye ödeme yapmak için kullanılmamalı ve bu kilit kalıcıdır.",
+          "Kesinti oranları Kesinti kuralları sekmesindeki kurallardan gelir. Varsayılan Türkiye oranları doğrulanmamıştır: onaylamadan önce bir mali müşavire gösterin.",
         confirmUnderstood:
-          "Kesintilerin onaylanmamış yer tutucular olduğunu ve bu bordroyu kilitlemenin kalıcı olduğunu anlıyorum.",
+          "Kesinti kurallarını kontrol ettim ve onaylanan bordronun kilitleneceğini, ancak ters kayıtla geri alınabileceğini anlıyorum.",
         confirmHintMissing: "Onaylamak için kutuyu işaretleyin.",
         payslipDeductionsTitle: "Brüt ve kesintiler",
         print: "Yazdır",
@@ -7222,7 +7272,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         confirmBody:
           "{count, plural, one {# çalışan} other {# çalışan}} için {currency} cinsinden bordro kaydedilecek: {amount} brüt ve {total} net. Buradan ödeme yapılmaz.",
         confirmLocked:
-          "Onay bordroyu kilitler. Sonradan değiştirilemez; şimdilik geri alma ya da düzeltme yolu da yoktur.",
+          "Onay bordroyu kilitler. Değiştirilemez; hata varsa ters kayıt oluşturulur ve gerekirse düzeltme bordrosu yazılır.",
         confirm: "Onayla ve kilitle",
         cancel: "Vazgeç",
         approvedOn:
@@ -7234,9 +7284,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         paidTo: "Ödeme hesabı",
         noBankAccount: "Kayıtlı banka hesabı yok",
         actions: "İşlemler",
-        placeholderTitle: "Geçici kesintiler",
+        placeholderTitle: "Kesinti oranları doğrulanmadı",
         placeholderBody:
-          "SGK, gelir vergisi ve damga vergisi tutarları, işletme sahibi ve bir mali müşavirin onayı beklenen geçici değerlerdir. Onaylanmamıştır ve kimseye ödeme yapmak için kullanılmamalıdır.",
+          "Varsayılan Türkiye oranları bir mali müşavir tarafından doğrulanmamıştır. Kurallar Kesinti kuralları sekmesinde düzenlenir ve her bordro, hesaplandığı andaki kesintilerin bir kopyasını saklar.",
         needsReach: {
           title: "Bordro tüm organizasyon için yapılır",
           description:
@@ -7246,8 +7296,8 @@ export const messages: Record<SupportedLocale, Messages> = {
           period_not_ended:
             "Bu dönem henüz bitmedi, bu yüzden onaylanamaz. Bordro, ayın son gününden sonra onaylanır.",
           no_employees: "Bu dönem için ödeme yapılacak aktif personel yok.",
-          mixed_currency:
-            "Çalışanlar birden fazla para biriminde ödeniyor, bir bordro ise tek para birimindedir. Farklı para biriminde ödenenler aşağıda listelenir: istihdamlarını bitirin ya da kayıtlarını düzelttirin, sonra dönün.",
+          no_deduction_rules:
+            "Bu para birimi için, dönemin son gününde geçerli bir kesinti kuralı yok. Kesinti kuralları sekmesinden kuralları kontrol edin, sonra dönün.",
         },
       },
       outcomes: {
@@ -7269,6 +7319,12 @@ export const messages: Record<SupportedLocale, Messages> = {
             "Son çalışma gününü kontrol edin: işe başladığı günden önce olamaz.",
           shiftTime: "Bu vardiya saati geçerli değil.",
           request: "İstek okunamadı. Sayfayı yenileyip tekrar deneyin.",
+          reason: "Nedeni yazın (en az 3 karakter).",
+          rule: "Bu kural geçerli değil: oranlar 0 ile 100% arasında, dilimler artan ve sonuncusu açık olmalı.",
+          idempotencyKey:
+            "Bu ödeme girişimi tanınmadı. Sayfayı yenileyip tekrar deneyin.",
+          status: "Bu ödeme durumu geçerli değil.",
+          breakMinutes: "Mola dakikasını tam sayı olarak girin.",
         },
         refused: {
           wage_period_approved:
@@ -7294,6 +7350,38 @@ export const messages: Record<SupportedLocale, Messages> = {
             "Bu dönem henüz bitmedi; henüz onaylanamaz.",
           payroll_draft_exists:
             "Bu dönem için bir taslak bordro var ve bu ekrandan silinemez. Onaylamadan önce Prizic desteğinden kaldırmasını isteyin.",
+          payroll_currency_required:
+            "Bu dönemde birden fazla para biriminde ödenen personel var. Bordro her seferinde tek para birimi için onaylanır: önce bir para birimi seçin.",
+          payroll_no_deduction_rules:
+            "Bu para birimi için, dönemin son gününde geçerli kesinti kuralı yok. Kesinti kuralları sekmesine bakın.",
+          payroll_run_not_reversible:
+            "Bu bordro geri alınamaz: yalnızca onaylı, normal ya da düzeltme bordroları geri alınır.",
+          payroll_already_reversed: "Bu bordro zaten geri alındı.",
+          payroll_not_reversed:
+            "Düzeltme bordrosu yalnızca geri alınmış bir bordronun yerine yazılabilir.",
+          payroll_already_adjusted:
+            "Bu dönem ve para birimi için geçerli bir bordro zaten var.",
+          payout_key_reused:
+            "Bu ödeme anahtarı başka bir ödeme için kullanıldı.",
+          payout_already_paid: "Bu bordro zaten ödendi olarak kaydedildi.",
+          payout_not_payable:
+            "Bu bordro için ödeme kaydedilemez: geri alınmış, ters kayıt ya da ödenecek tutar yok.",
+          payout_order:
+            "Bu ödeme bu sırayla kaydedilemez: ödendi olarak kaydedilen ödeme değiştirilmez.",
+          clock_no_employee:
+            "Oturumunuza bağlı bir personel kaydı yok. Personel kaydınızın oturumunuzla eşleştirilmesini isteyin.",
+          clock_no_property:
+            "Personel kaydınız bir tesise atanmamış, bu yüzden mesai başlatılamaz.",
+          clock_ambiguous:
+            "Birden fazla organizasyonda çalışıyorsunuz: hangisi olduğunu belirtin.",
+          clock_already_in: "Zaten mesaidesiniz. Önce çıkış yapın.",
+          clock_not_in: "Açık bir mesai kaydınız yok.",
+          clock_break_too_long: "Mola, çalışılan süreden uzun olamaz.",
+          time_entry_own_hours: "Kendi mesainizi onaylayamazsınız.",
+          rule_overlaps:
+            "Bu kural, aynı kodlu ve çakışan başka bir kuralla yan yana duramaz.",
+          rule_not_found:
+            "Kural bulunamadı ya da artık geçerli değil. Sayfayı yenileyin.",
         },
         error:
           "Bir şeyler ters gitti ve bildirildi. Biraz sonra tekrar deneyin.",
@@ -8178,6 +8266,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       terminatedOn: "Son çalışma günü",
       period: "Bordro dönemi",
       employeeCount: "Ödenen personel sayısı",
+      included: "Dosyadaki bordro sayısı",
+      employerCostMinor: "İşveren maliyeti",
+      unpaidLeaveDays: "Ücretsiz izin günleri",
+      runKind: "Bordro türü",
+      grossMinor: "Brüt",
+      netMinor: "Net",
+      code: "Kural",
+      method: "Ödeme yöntemi",
+      payslipsAlreadyPaid: "Ödenmiş bordro sayısı",
       description: "Açıklama",
       stayId: "Konaklama",
       folioId: "Folyo",
@@ -8450,6 +8547,23 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       payroll_run: {
         approved: "Bordro onaylandı",
+        adjusted: "Düzeltme bordrosu yazıldı",
+        bank_file_exported: "Banka transfer dosyası alındı",
+        statutory_exported: "Yasal özet alındı",
+      },
+      payroll: {
+        reversed: "Bordro geri alındı",
+      },
+      payroll_payout: {
+        pending: "Ödeme beklemede olarak kaydedildi",
+        paid: "Ödeme yapıldı olarak kaydedildi",
+        failed: "Ödeme başarısız olarak kaydedildi",
+      },
+      deduction_rule: {
+        revised: "Kesinti kuralı güncellendi",
+      },
+      time_entry: {
+        approved: "Mesai kaydı onaylandı",
       },
       branding: {
         changed: "Marka değiştirildi",
@@ -8550,6 +8664,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       employee: "Personel",
       leave_request: "İzin talebi",
       payroll_run: "Bordro",
+      payslip: "Maaş bordrosu",
+      deduction_rule: "Kesinti kuralı",
+      time_entry: "Mesai kaydı",
       organization_brand: "Organizasyon markası",
       webhook_endpoint: "Webhook uç noktası",
       failed_operation: "Başarısız gönderim",
@@ -9975,6 +10092,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageServiceRequests: "Manage guest requests",
         viewHr: "See staff records and payroll",
         manageHr: "Manage staff records and payroll",
+        manageHrPayroll:
+          "Edit deduction rules, record payouts and export the bank file",
+        approveHrPayroll:
+          "Reverse an approved payroll run and pay a period again",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
         manageBranding: "Manage the Organization's brand (colour and logo)",
@@ -11103,6 +11224,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.en,
     guests: guestsMessages.en,
     tasks: tasksMessages.en,
+    hrProduction: hrProductionMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -11947,6 +12069,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         rota: "Rota",
         leave: "Leave",
         payroll: "Payroll",
+        rules: "Deduction rules",
+        timeClock: "Time clock",
       },
       employees: {
         filterDepartment: "Filter by department",
@@ -12143,13 +12267,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         blockedBadge: {
           period_not_ended: "Month not ended",
           no_employees: "Nobody to pay",
-          mixed_currency: "Needs attention",
+          no_deduction_rules: "No rules",
         },
         goToEmployees: "Go to Employees",
         confirmPlaceholders:
-          "The social security, income tax and stamp duty figures are placeholders that nobody has approved. They must not be used to pay anyone, and this lock is permanent.",
+          "The deduction rates come from the rules on the Deduction rules tab. The Turkish defaults have not been verified: have an accountant check them before approving.",
         confirmUnderstood:
-          "I understand the deductions are unapproved placeholders and that locking this run is permanent.",
+          "I have checked the deduction rules, and I understand an approved run is locked and can only be undone by a reversal.",
         confirmHintMissing: "Tick the box to approve this run.",
         payslipDeductionsTitle: "Pay and deductions",
         print: "Print",
@@ -12169,7 +12293,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         confirmBody:
           "{count, plural, one {# employee} other {# employees}} will be recorded as the payroll for {currency}: {amount} gross and {total} net. Nothing is paid from here.",
         confirmLocked:
-          "Approving locks the run. It cannot be changed afterwards, and there is no way yet to reverse or revise it.",
+          "Approving locks the run. It cannot be changed: a mistake is undone by a reversal, and the month can then be paid again with an adjustment run.",
         confirm: "Approve and lock",
         cancel: "Cancel",
         approvedOn: "Approved {date}. An approved run cannot be changed.",
@@ -12180,9 +12304,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         paidTo: "Paid to",
         noBankAccount: "No bank account on file",
         actions: "Actions",
-        placeholderTitle: "Placeholder deductions",
+        placeholderTitle: "Deduction rates are not verified",
         placeholderBody:
-          "The social security, income tax and stamp duty figures are placeholders pending the owner and an accountant. They have not been approved and must not be used to pay anyone.",
+          "The default Turkish rates have not been verified by an accountant. The rules are edited on the Deduction rules tab, and each payslip keeps a copy of the deductions as they were when it was calculated.",
         needsReach: {
           title: "Payroll is run for the whole Organization",
           description:
@@ -12192,8 +12316,8 @@ export const messages: Record<SupportedLocale, Messages> = {
           period_not_ended:
             "This period has not ended yet, so it cannot be approved. Payroll is approved after the last day of the month.",
           no_employees: "There are no active employees to pay in this period.",
-          mixed_currency:
-            "Employees are paid in more than one currency, and a payroll run is in one. Those paid in a different currency are listed below: end their employment or have their record corrected, then come back.",
+          no_deduction_rules:
+            "There is no deduction rule for this currency in force on the last day of the period. Check the rules on the Deduction rules tab, then come back.",
         },
       },
       outcomes: {
@@ -12216,6 +12340,12 @@ export const messages: Record<SupportedLocale, Messages> = {
           shiftTime: "That shift time is not valid.",
           request:
             "That request could not be read. Reload the page and try again.",
+          reason: "Say why (at least 3 characters).",
+          rule: "That rule is not valid: rates run from 0 to 100%, brackets must climb, and the last one is open.",
+          idempotencyKey:
+            "That payment attempt was not recognised. Reload the page and try again.",
+          status: "That payment status is not valid.",
+          breakMinutes: "Enter the break in whole minutes.",
         },
         refused: {
           wage_period_approved:
@@ -12241,6 +12371,39 @@ export const messages: Record<SupportedLocale, Messages> = {
             "That period has not ended, so it cannot be approved yet.",
           payroll_draft_exists:
             "A draft run for this period already exists and cannot be cleared from this screen. Ask Prizic support to remove it before approving.",
+          payroll_currency_required:
+            "This period has employees paid in more than one currency. A run covers one currency at a time: choose one first.",
+          payroll_no_deduction_rules:
+            "There is no deduction rule for this currency in force on the last day of the period. See the Deduction rules tab.",
+          payroll_run_not_reversible:
+            "That run cannot be reversed: only an approved regular or adjustment run can.",
+          payroll_already_reversed: "That run has already been reversed.",
+          payroll_not_reversed:
+            "An adjustment run can only replace a run that has been reversed.",
+          payroll_already_adjusted:
+            "This period and currency already has a run in force.",
+          payout_key_reused:
+            "That payment key was already used for a different payment.",
+          payout_already_paid: "That payslip is already recorded as paid.",
+          payout_not_payable:
+            "No payment can be recorded for that payslip: it is reversed, is a reversal, or has nothing to pay.",
+          payout_order:
+            "That payment cannot be recorded in that order: a payment recorded as paid does not change.",
+          clock_no_employee:
+            "No employee record is linked to your login. Ask for yours to be matched to it.",
+          clock_no_property:
+            "Your employee record has no Property, so the clock cannot start.",
+          clock_ambiguous:
+            "You are employed in more than one Organization: say which.",
+          clock_already_in: "You are already clocked in. Clock out first.",
+          clock_not_in: "You have no open time entry.",
+          clock_break_too_long:
+            "The break cannot be longer than the time worked.",
+          time_entry_own_hours: "You cannot approve your own hours.",
+          rule_overlaps:
+            "That rule cannot sit beside another one with the same code over the same days.",
+          rule_not_found:
+            "That rule was not found, or is no longer in force. Reload the page.",
         },
         error:
           "Something went wrong, and it has been reported. Try again in a moment.",
@@ -13119,6 +13282,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       terminatedOn: "Last day of employment",
       period: "Payroll period",
       employeeCount: "Employees paid",
+      included: "Payslips in the file",
+      employerCostMinor: "Employer cost",
+      unpaidLeaveDays: "Unpaid leave days",
+      runKind: "Kind of run",
+      grossMinor: "Gross",
+      netMinor: "Net",
+      code: "Rule",
+      method: "Paid by",
+      payslipsAlreadyPaid: "Payslips already paid",
       description: "Description",
       stayId: "Stay",
       folioId: "Folio",
@@ -13391,6 +13563,23 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       payroll_run: {
         approved: "Payroll approved",
+        adjusted: "Adjustment run written",
+        bank_file_exported: "Bank transfer file exported",
+        statutory_exported: "Statutory summary exported",
+      },
+      payroll: {
+        reversed: "Payroll reversed",
+      },
+      payroll_payout: {
+        pending: "Payment recorded as pending",
+        paid: "Payment recorded as paid",
+        failed: "Payment recorded as failed",
+      },
+      deduction_rule: {
+        revised: "Deduction rule revised",
+      },
+      time_entry: {
+        approved: "Time entry approved",
       },
       branding: {
         changed: "Brand changed",
@@ -13491,6 +13680,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       employee: "Employee",
       leave_request: "Leave request",
       payroll_run: "Payroll run",
+      payslip: "Payslip",
+      deduction_rule: "Deduction rule",
+      time_entry: "Time entry",
       organization_brand: "Organization brand",
       webhook_endpoint: "Webhook endpoint",
       failed_operation: "Failed delivery",
@@ -14892,6 +15084,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageServiceRequests: "إدارة طلبات النزلاء",
         viewHr: "عرض سجلات الموظفين وكشوف الرواتب",
         manageHr: "إدارة سجلات الموظفين وكشوف الرواتب",
+        manageHrPayroll: "تعديل قواعد الخصم وتسجيل الدفعات وتصدير ملف البنك",
+        approveHrPayroll: "عكس كشف رواتب معتمد ودفع الفترة من جديد",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
@@ -15985,6 +16179,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.ar,
     guests: guestsMessages.ar,
     tasks: tasksMessages.ar,
+    hrProduction: hrProductionMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",
@@ -16810,6 +17005,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         rota: "المناوبات",
         leave: "الإجازات",
         payroll: "الرواتب",
+        rules: "قواعد الخصم",
+        timeClock: "ساعات الحضور",
       },
       employees: {
         filterDepartment: "التصفية حسب القسم",
@@ -17002,13 +17199,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         blockedBadge: {
           period_not_ended: "لم ينتهِ الشهر",
           no_employees: "لا أحد للدفع له",
-          mixed_currency: "يحتاج إلى معالجة",
+          no_deduction_rules: "لا قواعد",
         },
         goToEmployees: "الذهاب إلى الموظفين",
         confirmPlaceholders:
-          "مبالغ التأمينات الاجتماعية وضريبة الدخل ورسم الدمغة قيم مؤقتة لم يعتمدها أحد. يجب ألا تُستخدم لدفع أجر أي شخص، وهذا القفل دائم.",
+          "تأتي نسب الخصم من القواعد في تبويب قواعد الخصم. النسب التركية الافتراضية لم يتم التحقق منها: اعرضها على محاسب قبل الاعتماد.",
         confirmUnderstood:
-          "أفهم أن الاستقطاعات قيم مؤقتة غير معتمدة وأن قفل هذا الكشف دائم.",
+          "راجعت قواعد الخصم، وأفهم أن الكشف المعتمد يُقفل ولا يُلغى إلا بقيد عكسي.",
         confirmHintMissing: "ضع علامة على المربع لاعتماد هذا التشغيل.",
         payslipDeductionsTitle: "الراتب والاستقطاعات",
         print: "طباعة",
@@ -17028,7 +17225,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         confirmBody:
           "سيُسجَّل كشف رواتب لـ {count, plural, one {موظف واحد} two {موظفين} few {# موظفين} many {# موظفًا} other {# موظف}} بعملة {currency}: {amount} إجمالي و{total} صافي. لا يُدفع شيء من هنا.",
         confirmLocked:
-          "يقفل الاعتماد الكشف: لا يمكن تعديله بعدها، ولا توجد حتى الآن طريقة لعكسه أو مراجعته.",
+          "الاعتماد يقفل الكشف ولا يمكن تعديله: يُصحَّح الخطأ بقيد عكسي، ثم يمكن دفع الشهر مرة أخرى بكشف تسوية.",
         confirm: "اعتماد وقفل",
         cancel: "إلغاء",
         approvedOn: "اعتُمد في {date}. لا يمكن تعديل كشف الرواتب بعد اعتماده.",
@@ -17039,9 +17236,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         paidTo: "مدفوع إلى",
         noBankAccount: "لا يوجد حساب مصرفي مسجل",
         actions: "الإجراءات",
-        placeholderTitle: "خصومات تجريبية",
+        placeholderTitle: "نسب الخصم غير موثقة",
         placeholderBody:
-          "أرقام التأمينات الاجتماعية وضريبة الدخل وضريبة الدمغة أرقام مؤقتة بانتظار قرار المالك ومحاسب. لم تُعتمد ولا يجوز الدفع للموظفين بناءً عليها.",
+          "لم يتحقق محاسب من النسب التركية الافتراضية. تُعدَّل القواعد في تبويب قواعد الخصم، ويحتفظ كل كشف راتب بنسخة من الخصومات كما كانت وقت احتسابه.",
         needsReach: {
           title: "الرواتب تُدار للمؤسسة كاملة",
           description:
@@ -17052,8 +17249,8 @@ export const messages: Record<SupportedLocale, Messages> = {
             "لم تنتهِ هذه الفترة بعد، لذا لا يمكن اعتمادها. تُعتمد الرواتب بعد آخر يوم في الشهر.",
           no_employees:
             "لا يوجد موظفون على رأس العمل ليُصرف لهم في هذه الفترة.",
-          mixed_currency:
-            "يُدفع للموظفين بأكثر من عملة، والكشف بعملة واحدة. يُذكر أدناه من يُدفع له بعملة مختلفة: أنهِ توظيفه أو صحّح سجله ثم عد.",
+          no_deduction_rules:
+            "لا توجد قاعدة خصم سارية لهذه العملة في آخر يوم من الفترة. راجع القواعد في تبويب قواعد الخصم ثم عد.",
         },
       },
       outcomes: {
@@ -17074,6 +17271,12 @@ export const messages: Record<SupportedLocale, Messages> = {
           terminatedOn: "راجع آخر يوم عمل: لا يمكن أن يسبق يوم التحاقه.",
           shiftTime: "وقت الوردية هذا غير صالح.",
           request: "تعذّرت قراءة الطلب. أعد تحميل الصفحة وحاول مرة أخرى.",
+          reason: "اكتب السبب (٣ أحرف على الأقل).",
+          rule: "هذه القاعدة غير صالحة: النسب بين 0 و100%، والشرائح تصاعدية، والأخيرة مفتوحة.",
+          idempotencyKey:
+            "لم يُعرف طلب الدفع هذا. أعد تحميل الصفحة وحاول مجددًا.",
+          status: "حالة الدفع هذه غير صالحة.",
+          breakMinutes: "أدخل الاستراحة بالدقائق الكاملة.",
         },
         refused: {
           wage_period_approved:
@@ -17098,6 +17301,32 @@ export const messages: Record<SupportedLocale, Messages> = {
             "لم تنتهِ هذه الفترة بعد، فلا يمكن اعتمادها الآن.",
           payroll_draft_exists:
             "يوجد كشف مسودة لهذه الفترة ولا يمكن مسحه من هذه الشاشة. اطلب من دعم بريزيك إزالته قبل الاعتماد.",
+          payroll_currency_required:
+            "في هذه الفترة موظفون يتقاضون بأكثر من عملة. يغطي الكشف عملة واحدة في كل مرة: اختر عملة أولًا.",
+          payroll_no_deduction_rules:
+            "لا توجد قاعدة خصم سارية لهذه العملة في آخر يوم من الفترة. راجع تبويب قواعد الخصم.",
+          payroll_run_not_reversible:
+            "لا يمكن عكس هذا الكشف: يُعكس فقط الكشف المعتمد العادي أو كشف التسوية.",
+          payroll_already_reversed: "تم عكس هذا الكشف مسبقًا.",
+          payroll_not_reversed: "لا يحل كشف التسوية إلا محل كشف تم عكسه.",
+          payroll_already_adjusted: "لهذه الفترة والعملة كشف ساري بالفعل.",
+          payout_key_reused: "استُخدم مفتاح الدفع هذا لدفعة أخرى.",
+          payout_already_paid: "كشف الراتب هذا مسجَّل كمدفوع بالفعل.",
+          payout_not_payable:
+            "لا يمكن تسجيل دفعة لهذا الكشف: فهو معكوس أو قيد عكسي أو لا مبلغ فيه للدفع.",
+          payout_order:
+            "لا يمكن تسجيل هذه الدفعة بهذا الترتيب: الدفعة المسجلة كمدفوعة لا تتغير.",
+          clock_no_employee: "لا يوجد سجل موظف مرتبط بحسابك. اطلب ربط سجلك به.",
+          clock_no_property:
+            "سجل الموظف الخاص بك غير مرتبط بمنشأة، لذا لا يمكن بدء الحضور.",
+          clock_ambiguous: "أنت موظف في أكثر من منظمة: حدد أيًّا منها.",
+          clock_already_in: "أنت مسجَّل حضور بالفعل. سجِّل الانصراف أولًا.",
+          clock_not_in: "ليس لديك سجل حضور مفتوح.",
+          clock_break_too_long: "لا يمكن أن تزيد الاستراحة على وقت العمل.",
+          time_entry_own_hours: "لا يمكنك اعتماد ساعاتك بنفسك.",
+          rule_overlaps:
+            "لا يمكن لهذه القاعدة أن تجاور قاعدة أخرى بالرمز نفسه في الأيام نفسها.",
+          rule_not_found: "لم تُوجد القاعدة أو لم تعد سارية. أعد تحميل الصفحة.",
         },
         error: "حدث خطأ ما وتم الإبلاغ عنه. حاول مرة أخرى بعد قليل.",
       },
@@ -17961,6 +18190,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       terminatedOn: "آخر يوم عمل",
       period: "فترة الرواتب",
       employeeCount: "عدد الموظفين المدفوع لهم",
+      included: "عدد الكشوف في الملف",
+      employerCostMinor: "تكلفة صاحب العمل",
+      unpaidLeaveDays: "أيام الإجازة بدون أجر",
+      runKind: "نوع الكشف",
+      grossMinor: "الإجمالي",
+      netMinor: "الصافي",
+      code: "القاعدة",
+      method: "طريقة الدفع",
+      payslipsAlreadyPaid: "كشوف مدفوعة سابقًا",
       description: "الوصف",
       stayId: "الإقامة",
       folioId: "الفوليو",
@@ -18232,7 +18470,24 @@ export const messages: Record<SupportedLocale, Messages> = {
         declined: "رُفضت إجازة",
       },
       payroll_run: {
-        approved: "اعتُمدت الرواتب",
+        approved: "اعتُمد كشف الرواتب",
+        adjusted: "كُتب كشف تسوية",
+        bank_file_exported: "صُدِّر ملف التحويل البنكي",
+        statutory_exported: "صُدِّر الملخص النظامي",
+      },
+      payroll: {
+        reversed: "عُكس كشف الرواتب",
+      },
+      payroll_payout: {
+        pending: "سُجلت دفعة قيد الانتظار",
+        paid: "سُجلت دفعة مدفوعة",
+        failed: "سُجلت دفعة فاشلة",
+      },
+      deduction_rule: {
+        revised: "عُدّلت قاعدة خصم",
+      },
+      time_entry: {
+        approved: "اعتُمد سجل حضور",
       },
       branding: {
         changed: "تغيّرت الهوية البصرية",
@@ -18333,6 +18588,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       employee: "موظف",
       leave_request: "طلب إجازة",
       payroll_run: "كشف رواتب",
+      payslip: "كشف راتب",
+      deduction_rule: "قاعدة خصم",
+      time_entry: "سجل حضور",
       organization_brand: "الهوية البصرية للمؤسسة",
       webhook_endpoint: "نقطة استقبال ويب هوك",
       failed_operation: "إرسال فاشل",

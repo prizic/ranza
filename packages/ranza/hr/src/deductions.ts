@@ -1,92 +1,251 @@
 /**
- * The deductions on a payslip: a placeholder, and the only place that says so.
+ * The deductions on a payslip, from an Organization's rules (ADR 0079).
  *
- * PENDING THE OWNER AND AN ACCOUNTANT (HR-S1-28). Nothing below has been
- * approved. The 15% rates, the ceiling and the stamp rate were written into the
- * first version of this module as "statutory", and no document in this
- * repository, the blueprint included, says they are. They are kept so that a
- * payroll run has numbers to show and a payslip has a shape, and they are
- * marked as placeholders on the screen and in the edge-case table so that
- * nobody pays anyone from them.
+ * The rates are not here. They are rows an accountant edits (`hr_deduction_rules`),
+ * read for the period being paid and handed to this function, which is pure:
+ * the same gross and the same rules give the same payslip on any day, and a
+ * payslip keeps the lines this returns so a rule edited later restates nothing.
  *
- * Do not extend this with more rules. A real rule is a decision, it belongs in
- * the edge-case table as a `proposed` row first, and replacing this function is
- * the whole of the change it should cost. Everything is integer minor units
- * (ADR 0015): a rate is a numerator over a denominator and a result is rounded
- * half up once, here, so a payslip's parts add up exactly.
+ * Everything is integer minor units (ADR 0015) held as BigInt while it is
+ * calculated. A rate is parts per million and an amount is rounded half up
+ * ONCE, per line, so a payslip's parts add up to it exactly:
+ *
+ *   amount = (base × ratePpm + 500,000) / 1,000,000
+ *
+ * Income tax is progressive over the YEAR, as it is where this was written
+ * for: each month is taxed on the base it adds to what the year already held,
+ * so a month is taxed at the bracket the year to date reaches. The tax on a
+ * cumulative base is rounded once, and a month's tax is the difference of two
+ * such figures, so the months of a year add up to the year's tax whatever the
+ * order they were paid in.
+ *
+ * THE FIGURES THE SEED CARRIES ARE UNVERIFIED (HR-S1-28). This module has no
+ * opinion about them.
  */
 
-interface Rate {
-  readonly numerator: bigint;
-  readonly denominator: bigint;
+export type DeductionCode =
+  | "SGK_EMPLOYEE"
+  | "UNEMPLOYMENT_EMPLOYEE"
+  | "INCOME_TAX_BRACKET"
+  | "STAMP_TAX"
+  | "SGK_EMPLOYER"
+  | "UNEMPLOYMENT_EMPLOYER";
+
+export type DeductionRuleType =
+  "percentage_ppm" | "progressive_brackets" | "flat_minor";
+
+/** What a rule's rate applies to: the earned gross, or the tax base. */
+export type DeductionBase = "gross" | "taxable";
+
+/** One band of a progressive table, in annual minor units; the last is open. */
+export interface TaxBracket {
+  readonly upToMinor: number | null;
+  readonly ratePpm: number;
 }
 
-/** 15% of the gross, up to the ceiling below. */
-export const PLACEHOLDER_SOCIAL_SECURITY_RATE: Rate = {
-  numerator: 15n,
-  denominator: 100n,
-};
+export interface DeductionRule {
+  readonly id: string;
+  readonly code: DeductionCode;
+  readonly label: string;
+  readonly ruleType: DeductionRuleType;
+  readonly ratePpm: number | null;
+  readonly brackets: readonly TaxBracket[] | null;
+  readonly flatMinor: number | null;
+  /** The most of the base the rule applies to, in minor units a month. */
+  readonly ceilingMinor: number | null;
+  readonly base: DeductionBase;
+  /** The employee's contributions that come off the base income tax is charged on. */
+  readonly reducesTaxableBase: boolean;
+  readonly isEmployerCost: boolean;
+}
 
-/**
- * 150,000.00 in a currency with two minor units, which is the only kind this
- * was ever thought about for. It says nothing about any other currency.
- */
-export const PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR = 15_000_000n;
+/** What one rule took or added, and from what. Stored with the payslip. */
+export interface DeductionLine {
+  readonly ruleId: string;
+  readonly code: DeductionCode;
+  readonly label: string;
+  readonly ruleType: DeductionRuleType;
+  readonly isEmployerCost: boolean;
+  /** What the rate was applied to, after any ceiling. */
+  readonly baseMinor: number;
+  readonly ratePpm: number | null;
+  readonly amountMinor: number;
+}
 
-/** 15% of the gross less the social security deduction. */
-export const PLACEHOLDER_INCOME_TAX_RATE: Rate = {
-  numerator: 15n,
-  denominator: 100n,
-};
-
-/** 0.759% of the gross. */
-export const PLACEHOLDER_STAMP_DUTY_RATE: Rate = {
-  numerator: 759n,
-  denominator: 100_000n,
-};
-
-export interface PlaceholderDeductions {
+export interface Deductions {
+  readonly lines: readonly DeductionLine[];
+  /** Social security and unemployment, the employee's share. */
   readonly socialSecurityMinor: number;
   readonly incomeTaxMinor: number;
   readonly stampDutyMinor: number;
+  /** What the employer pays on top; not taken from the net. */
+  readonly employerCostMinor: number;
+  /** What income tax was charged on this month. */
+  readonly taxableBaseMinor: number;
   readonly netMinor: number;
 }
 
-/** `amount × rate`, rounded half up, in whole minor units. */
-function portion(amount: bigint, rate: Rate): bigint {
-  return (amount * rate.numerator + rate.denominator / 2n) / rate.denominator;
+export interface DeductionInput {
+  /** The gross EARNED in the period: after proration and unpaid leave. */
+  readonly grossMinor: number;
+  readonly rules: readonly DeductionRule[];
+  /** The tax base the year already held before this month; zero in January. */
+  readonly taxBaseToDateMinor?: number;
+}
+
+const MILLION = 1_000_000n;
+const HALF_MILLION = 500_000n;
+
+function wholeNonNegative(value: number, name: string): bigint {
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new RangeError(`${name} must be a non-negative whole number`);
+  }
+  return BigInt(value);
+}
+
+/** `amount × ratePpm / 1,000,000`, rounded half up, in whole minor units. */
+function portion(amount: bigint, ratePpm: bigint): bigint {
+  return (amount * ratePpm + HALF_MILLION) / MILLION;
+}
+
+function atMost(amount: bigint, ceiling: number | null): bigint {
+  if (ceiling === null) return amount;
+  const limit = BigInt(ceiling);
+  return amount < limit ? amount : limit;
 }
 
 /**
- * What is taken from one gross amount, and what is left. The gross must be a
- * non-negative whole number of minor units; the caller validates it.
+ * The tax on a whole year's base `x`: each bracket's slice of it at the
+ * bracket's rate, summed exactly and rounded half up once.
  */
-export function calculatePlaceholderDeductions(
-  grossMinor: number,
-): PlaceholderDeductions {
-  if (!Number.isSafeInteger(grossMinor) || grossMinor < 0) {
-    throw new RangeError("gross pay must be a non-negative whole number");
+export function progressiveTax(
+  baseMinor: bigint,
+  brackets: readonly TaxBracket[],
+): bigint {
+  let lower = 0n;
+  let scaled = 0n;
+  for (const bracket of brackets) {
+    if (baseMinor <= lower) break;
+    const upper = bracket.upToMinor === null ? null : BigInt(bracket.upToMinor);
+    const top = upper === null || baseMinor < upper ? baseMinor : upper;
+    scaled += (top - lower) * BigInt(bracket.ratePpm);
+    if (upper === null) break;
+    lower = upper;
   }
-  const gross = BigInt(grossMinor);
-  const subjectToSocialSecurity =
-    gross < PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR
-      ? gross
-      : PLACEHOLDER_SOCIAL_SECURITY_CEILING_MINOR;
-  const socialSecurity = portion(
-    subjectToSocialSecurity,
-    PLACEHOLDER_SOCIAL_SECURITY_RATE,
+  return (scaled + HALF_MILLION) / MILLION;
+}
+
+function lineFor(
+  rule: DeductionRule,
+  baseMinor: bigint,
+  amountMinor: bigint,
+): DeductionLine {
+  return {
+    ruleId: rule.id,
+    code: rule.code,
+    label: rule.label,
+    ruleType: rule.ruleType,
+    isEmployerCost: rule.isEmployerCost,
+    baseMinor: Number(baseMinor),
+    ratePpm: rule.ruleType === "percentage_ppm" ? rule.ratePpm : null,
+    amountMinor: Number(amountMinor),
+  };
+}
+
+/**
+ * What is taken from one gross, what the employer adds, and what is left.
+ * Throws a RangeError for a gross or a rule that cannot be calculated, which
+ * the caller reports: a payslip is never guessed.
+ */
+export function computeDeductions(input: DeductionInput): Deductions {
+  const gross = wholeNonNegative(input.grossMinor, "gross pay");
+  const toDate = wholeNonNegative(
+    input.taxBaseToDateMinor ?? 0,
+    "the tax base to date",
   );
-  const incomeTax = portion(
-    gross - socialSecurity,
-    PLACEHOLDER_INCOME_TAX_RATE,
+
+  const codes = new Set<string>();
+  for (const rule of input.rules) {
+    if (codes.has(rule.code)) {
+      throw new RangeError(`two rules apply for ${rule.code}`);
+    }
+    codes.add(rule.code);
+  }
+
+  // The contributions that reduce the tax base go first, because income tax is
+  // charged on what is left of the gross after them.
+  const ordered = [...input.rules].sort(
+    (a, b) =>
+      Number(b.reducesTaxableBase) - Number(a.reducesTaxableBase) ||
+      a.code.localeCompare(b.code),
   );
-  const stampDuty = portion(gross, PLACEHOLDER_STAMP_DUTY_RATE);
-  const net = gross - socialSecurity - incomeTax - stampDuty;
+
+  const lines: DeductionLine[] = [];
+  let reducing = 0n;
+  let taxable = gross;
+  let taxableKnown = false;
+
+  for (const rule of ordered) {
+    if (rule.base === "taxable" && !taxableKnown) {
+      taxable = gross > reducing ? gross - reducing : 0n;
+      taxableKnown = true;
+    }
+    const subject = rule.base === "taxable" ? taxable : gross;
+    const base = atMost(subject, rule.ceilingMinor);
+
+    let amount: bigint;
+    switch (rule.ruleType) {
+      case "percentage_ppm": {
+        if (rule.ratePpm === null) {
+          throw new RangeError(`${rule.code} has no rate`);
+        }
+        amount = portion(base, wholeNonNegative(rule.ratePpm, "a rate"));
+        break;
+      }
+      case "flat_minor": {
+        amount =
+          gross === 0n
+            ? 0n
+            : wholeNonNegative(rule.flatMinor ?? 0, "a flat amount");
+        break;
+      }
+      case "progressive_brackets": {
+        if (!rule.brackets || rule.brackets.length === 0) {
+          throw new RangeError(`${rule.code} has no brackets`);
+        }
+        amount =
+          progressiveTax(toDate + base, rule.brackets) -
+          progressiveTax(toDate, rule.brackets);
+        break;
+      }
+    }
+
+    if (rule.reducesTaxableBase && !rule.isEmployerCost) reducing += amount;
+    lines.push(lineFor(rule, base, amount));
+  }
+
+  const sumOf = (codeList: readonly DeductionCode[]): number =>
+    lines
+      .filter((line) => codeList.includes(line.code))
+      .reduce((total, line) => total + line.amountMinor, 0);
+
+  const socialSecurityMinor = sumOf(["SGK_EMPLOYEE", "UNEMPLOYMENT_EMPLOYEE"]);
+  const incomeTaxMinor = sumOf(["INCOME_TAX_BRACKET"]);
+  const stampDutyMinor = sumOf(["STAMP_TAX"]);
+  const employerCostMinor = sumOf(["SGK_EMPLOYER", "UNEMPLOYMENT_EMPLOYER"]);
+  const netMinor =
+    input.grossMinor - socialSecurityMinor - incomeTaxMinor - stampDutyMinor;
+  if (netMinor < 0) {
+    throw new RangeError("the deductions are more than the gross pay");
+  }
 
   return {
-    socialSecurityMinor: Number(socialSecurity),
-    incomeTaxMinor: Number(incomeTax),
-    stampDutyMinor: Number(stampDuty),
-    netMinor: Number(net),
+    lines,
+    socialSecurityMinor,
+    incomeTaxMinor,
+    stampDutyMinor,
+    employerCostMinor,
+    taxableBaseMinor: Number(taxableKnown ? taxable : gross - reducing),
+    netMinor,
   };
 }

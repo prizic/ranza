@@ -92,18 +92,37 @@ const payslip: PayslipRecord = {
   stampDutyMinor: 26_565,
   netPayMinor: 2_502_185,
   ibanMasked: "TR•• •••• •••• 1326",
+  fullGrossMinor: 3_500_000,
+  calendarDays: 31,
+  employedDays: 31,
+  unpaidLeaveDays: 0,
+  prorationDeductionMinor: 0,
+  unpaidLeaveDeductionMinor: 0,
+  employerCostMinor: 796_250,
+  lines: [],
+  isReversal: false,
+  payout: null,
 };
 
 const draft: PayrollPeriodSummary = {
   period: "2026-10",
   status: "draft",
   currency: "TRY",
+  runId: null,
+  kind: "regular",
   totalGrossMinor: 3_500_000,
   totalNetMinor: 2_502_185,
+  totalEmployerCostMinor: 796_250,
   approvedAt: null,
   payslips: [payslip],
   blocker: null,
+  currencies: [{ currency: "TRY", status: "draft", employeeCount: 1 }],
+  corrections: [],
+  reversed: false,
+  unapprovedTimeEntries: 0,
 };
+
+const RIGHTS = { managePayroll: false, approvePayroll: false };
 
 const PROPERTIES = [{ propertyId: "prop-1", propertyName: "Galata Hotel" }];
 const PEOPLE_HREF = "/en/people?property=prop-1";
@@ -129,6 +148,11 @@ const data: HrViewData = {
   shifts: [],
   leaveRequests: [],
   payroll: draft,
+  deductionRules: [],
+  payrollRights: RIGHTS,
+  timeZone: "Europe/Istanbul",
+  myTimeClock: { open: null, recent: [] },
+  timeEntries: [],
 };
 
 function inLocale(locale: SupportedLocale, node: React.ReactNode) {
@@ -533,9 +557,11 @@ describe("payroll", () => {
           canManage
           locale={locale}
           propertyId="prop-1"
-          employees={[employee]}
           today="2026-10-09"
           onShowEmployees={() => undefined}
+          onShowRules={() => undefined}
+          onShowTimeClock={() => undefined}
+          rights={RIGHTS}
         />,
       );
       const note = screen.getByRole("note");
@@ -554,9 +580,11 @@ describe("payroll", () => {
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     expect(
@@ -573,9 +601,11 @@ describe("payroll", () => {
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Approve payroll" }));
@@ -601,7 +631,7 @@ describe("payroll", () => {
     // It says the deductions are placeholders nobody approved and that the lock
     // is permanent, and will not go ahead until that has been acknowledged.
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "placeholders that nobody has approved",
+      "have not been verified",
     );
     const lock = await screen.findByRole("button", {
       name: "Approve and lock",
@@ -610,7 +640,7 @@ describe("payroll", () => {
     fireEvent.click(lock);
     expect(approvePayrollAction).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("checkbox", { name: /unapproved placeholders/ }),
+      screen.getByRole("checkbox", { name: /checked the deduction rules/ }),
     );
     expect(lock).toBeEnabled();
     fireEvent.click(lock);
@@ -619,6 +649,7 @@ describe("payroll", () => {
         "en",
         "prop-1",
         "2026-10",
+        "TRY",
       ),
     );
   });
@@ -635,14 +666,18 @@ describe("payroll", () => {
         canManage
         locale="tr"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Bordroyu onayla" }));
     fireEvent.click(
-      await screen.findByRole("checkbox", { name: /yer tutucu/ }),
+      await screen.findByRole("checkbox", {
+        name: /Kesinti kurallarını kontrol/,
+      }),
     );
     fireEvent.click(
       await screen.findByRole("button", { name: "Onayla ve kilitle" }),
@@ -669,9 +704,11 @@ describe("payroll", () => {
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     expect(screen.getByText(/has not ended yet/)).toBeInTheDocument();
@@ -688,9 +725,11 @@ describe("payroll", () => {
         canManage
         locale="ar"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     expect(
@@ -715,9 +754,11 @@ describe("payroll", () => {
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     expect(
@@ -740,9 +781,11 @@ describe("payroll", () => {
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
     expect(screen.getByText("Approved")).toBeInTheDocument();
@@ -762,17 +805,21 @@ describe("payroll", () => {
           totalGrossMinor: 0,
           totalNetMinor: 0,
           payslips: [],
-          blocker: "mixed_currency",
+          blocker: "no_deduction_rules",
         }}
         canManage
         locale="en"
         propertyId="prop-1"
-        employees={[employee]}
         today="2026-10-09"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
       />,
     );
-    expect(screen.getByText(/more than one currency/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/no deduction rule for this currency/),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Approve payroll" }),
     ).toBeNull();
@@ -784,6 +831,7 @@ describe("the payslip", () => {
     inLocale(
       "en",
       <PayslipDrawer
+        showPayout={false}
         payslip={payslip}
         period="2026-10"
         currency="TRY"
@@ -802,6 +850,7 @@ describe("the payslip", () => {
     inLocale(
       "en",
       <PayslipDrawer
+        showPayout={false}
         payslip={payslip}
         period="2026-10"
         currency="TRY"
@@ -817,6 +866,7 @@ describe("the payslip", () => {
     inLocale(
       "en",
       <PayslipDrawer
+        showPayout={false}
         payslip={{ ...payslip, ibanMasked: null }}
         period="2026-10"
         currency="TRY"
@@ -971,44 +1021,34 @@ describe("what an empty screen says, and to whom", () => {
     expect(screen.queryByText(/Get started/)).toBeNull();
   });
 
-  it("HR-S1-79: a payroll blocked by two currencies names who is paid in which, with the way to them", () => {
-    const euro = {
-      ...employee,
-      id: "emp-9",
-      firstName: "Eva",
-      lastName: "Meyer",
-      fullName: "Eva Meyer",
-      currency: "EUR",
-    };
+  it("HR-S1-79: a payroll with nobody to pay, or no rules, says where to go", () => {
+    const go = vi.fn();
     inLocale(
       "en",
       <PayrollCard
         canManage
-        employees={[employee, euro]}
         locale="en"
         onShowEmployees={() => undefined}
+        onShowRules={go}
+        onShowTimeClock={() => undefined}
         payroll={{
           ...draft,
-          currency: null,
           totalGrossMinor: 0,
           totalNetMinor: 0,
           payslips: [],
-          blocker: "mixed_currency",
+          blocker: "no_deduction_rules",
         }}
         propertyId="prop-1"
+        rights={RIGHTS}
         today="2026-10-09"
       />,
     );
-    const split = screen.getByTestId("currency-split");
-    expect(split).toHaveTextContent("TRY: Mert Polat");
-    expect(split).toHaveTextContent("EUR: Eva Meyer");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Deduction rules" }),
+    );
+    expect(go).toHaveBeenCalledOnce();
     expect(
-      screen.getByRole("button", {
-        name: messages.en.hr.payroll.goToEmployees,
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByText(messages.en.hr.payroll.blockedBadge.mixed_currency),
+      screen.getByText(messages.en.hr.payroll.blockedBadge.no_deduction_rules),
     ).toBeVisible();
   });
 
@@ -1016,6 +1056,7 @@ describe("what an empty screen says, and to whom", () => {
     inLocale(
       "en",
       <PayslipDrawer
+        showPayout={false}
         currency="TRY"
         locale="en"
         onClose={() => undefined}
@@ -1033,9 +1074,11 @@ describe("what an empty screen says, and to whom", () => {
       "en",
       <PayrollCard
         canManage
-        employees={[employee]}
         locale="en"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
         payroll={draft}
         propertyId="prop-1"
         today="2026-12-09"
@@ -1043,13 +1086,13 @@ describe("what an empty screen says, and to whom", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Approve payroll" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("placeholders that nobody has approved");
-    expect(dialog).toHaveTextContent("this lock is permanent");
+    expect(dialog).toHaveTextContent("have not been verified");
+    expect(dialog).toHaveTextContent("Approving locks the run");
     expect(
       screen.getByRole("button", { name: "Approve and lock" }),
     ).toBeDisabled();
     fireEvent.click(
-      screen.getByRole("checkbox", { name: /unapproved placeholders/ }),
+      screen.getByRole("checkbox", { name: /checked the deduction rules/ }),
     );
     expect(
       screen.getByRole("button", { name: "Approve and lock" }),
@@ -1081,9 +1124,11 @@ describe("what an empty screen says, and to whom", () => {
         "en",
         <PayrollCard
           canManage={false}
-          employees={[employee]}
           locale="en"
           onShowEmployees={() => undefined}
+          onShowRules={() => undefined}
+          onShowTimeClock={() => undefined}
+          rights={RIGHTS}
           payroll={payroll}
           propertyId="prop-1"
           today="2026-12-09"
@@ -1098,9 +1143,11 @@ describe("what an empty screen says, and to whom", () => {
       "en",
       <PayrollCard
         canManage={false}
-        employees={[employee]}
         locale="en"
         onShowEmployees={() => undefined}
+        onShowRules={() => undefined}
+        onShowTimeClock={() => undefined}
+        rights={RIGHTS}
         payroll={draft}
         propertyId="prop-1"
         today="2026-12-09"
