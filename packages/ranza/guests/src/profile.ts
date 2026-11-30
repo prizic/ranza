@@ -231,12 +231,12 @@ export async function listNotesWithin(
            note.visibility                            as "visibility",
            note.body                                  as "body",
            note.property_id                           as "propertyId",
-           split_part(author.email, '@', 1)           as "authorLabel",
+           coalesce(split_part(author.email, '@', 1), '') as "authorLabel",
            (note.author_user_id = app.current_user_id()) as "writtenByViewer",
            to_char(note.created_at at time zone 'utc',
                    ${INSTANT}::text)                  as "createdAt"
       from public.guest_notes as note
-      join public.users as author on author.id = note.author_user_id
+      left join public.users as author on author.id = note.author_user_id
      where note.guest_id = ${guestId}::uuid
      order by note.created_at desc, note.id desc
   `;
