@@ -577,14 +577,21 @@ select is(
     where table_schema = 'public' and column_name like '%\_minor'
       and table_name like 'hr\_%'),
   array[
+    'hr_deduction_rules.ceiling_minor:bigint',
+    'hr_deduction_rules.flat_minor:bigint',
     'hr_employees.gross_pay_minor:bigint',
+    'hr_payroll_payouts.amount_minor:bigint',
     'hr_payroll_runs.total_gross_minor:bigint',
     'hr_payroll_runs.total_net_minor:bigint',
+    'hr_payslips.employer_cost_minor:bigint',
+    'hr_payslips.full_gross_minor:bigint',
     'hr_payslips.gross_pay_minor:bigint',
     'hr_payslips.net_pay_minor:bigint',
+    'hr_payslips.proration_deduction_minor:bigint',
     'hr_payslips.social_security_deduction_minor:bigint',
     'hr_payslips.stamp_duty_minor:bigint',
     'hr_payslips.tax_deduction_minor:bigint',
+    'hr_payslips.unpaid_leave_deduction_minor:bigint',
     'hr_wage_changes.gross_pay_minor:bigint'
   ],
   'HR-S1-32: every amount is a bigint count of minor units'

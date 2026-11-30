@@ -54,6 +54,11 @@ model User {
   exportSchedules         ExportSchedule[]
   hrEmployees             HrEmployee[]
   payrollRunsApproved     HrPayrollRun[]
+  deductionRulesMade      HrDeductionRule[]        @relation("DeductionRuleAuthor")
+  payoutsRecorded         HrPayrollPayout[]        @relation("PayoutRecorder")
+  timeEntriesWorked       HrTimeEntry[]            @relation("TimeEntrySubject")
+  timeEntriesRecorded     HrTimeEntry[]            @relation("TimeEntryRecorder")
+  timeEntriesApproved     HrTimeEntry[]            @relation("TimeEntryApprover")
   brandsSet               OrganizationBrand[]
   brandLogosSet           OrganizationBrandLogo[]
   guestNotesWritten       GuestNote[]
@@ -108,6 +113,9 @@ model Organization {
   hrLeaveRequests      HrLeaveRequest[]
   hrPayrollRuns        HrPayrollRun[]
   hrPayslips           HrPayslip[]
+  hrDeductionRules     HrDeductionRule[]
+  hrPayrollPayouts     HrPayrollPayout[]
+  hrTimeEntries        HrTimeEntry[]
   brand                OrganizationBrand?
 
   @@map("organizations")
@@ -171,6 +179,7 @@ model Property {
   failedOperations     FailedOperation[]
   hrEmployees          HrEmployee[]
   hrShifts             HrShift[]
+  hrTimeEntries        HrTimeEntry[]
 
   @@unique([id, organizationId])
   @@index([organizationId], map: "properties_organization_idx")
@@ -2166,6 +2175,7 @@ model HrEmployee {
   leaveRequests HrLeaveRequest[]
   payslips      HrPayslip[]
   wageChanges   HrWageChange[]
+  timeEntries   HrTimeEntry[]
 
   @@unique([id, organizationId], map: "hr_employees_id_org_key")
   /// A login is one employee record in an Organization, and a record with no
@@ -2252,15 +2262,29 @@ model HrPayrollRun {
   status          String    @default("draft")
   approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
   approvedBy      String?   @map("approved_by") @db.Uuid
+  /// regular, reversal or adjustment (ADR 0079).
+  runKind         String    @default("regular") @map("run_kind")
+  reversesRunId   String?   @map("reverses_run_id") @db.Uuid
+  revisesRunId    String?   @map("revises_run_id") @db.Uuid
+  /// Why a run was reversed: free text, so never put in an event.
+  reason          String?
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  approver     User?        @relation(fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "hr_payroll_runs_approved_by_fkey")
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver     User?          @relation(fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "hr_payroll_runs_approved_by_fkey")
   payslips     HrPayslip[]
+  reverses     HrPayrollRun?  @relation("RunReversal", fields: [reversesRunId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payroll_runs_reverses_fkey")
+  reversedBy   HrPayrollRun[] @relation("RunReversal")
+  revises      HrPayrollRun?  @relation("RunRevision", fields: [revisesRunId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payroll_runs_revises_fkey")
+  revisedBy    HrPayrollRun[] @relation("RunRevision")
 
   @@unique([id, organizationId], map: "hr_payroll_runs_id_org_key")
-  @@unique([organizationId, period], map: "hr_payroll_runs_org_period_key")
+  /// One regular run per Organization, period and currency. A reversal and an
+  /// adjustment of the same period sit beside it.
+  @@unique([organizationId, period, currency], map: "hr_payroll_runs_org_period_currency_key", where: raw("run_kind = 'regular'"))
+  @@unique([reversesRunId], map: "hr_payroll_runs_reversed_once_idx", where: raw("reverses_run_id IS NOT NULL"))
+  @@unique([revisesRunId], map: "hr_payroll_runs_revised_once_idx", where: raw("revises_run_id IS NOT NULL"))
   @@map("hr_payroll_runs")
 }
 
@@ -2276,16 +2300,131 @@ model HrPayslip {
   stampDutyMinor               BigInt   @default(0) @map("stamp_duty_minor")
   netPayMinor                  BigInt   @default(0) @map("net_pay_minor")
   iban                         String?
+  /// The wage for a whole month, before proration and unpaid leave; null on a
+  /// payslip from before they existed.
+  fullGrossMinor               BigInt?  @map("full_gross_minor")
+  calendarDays                 Int?     @map("calendar_days") @db.SmallInt
+  employedDays                 Int?     @map("employed_days") @db.SmallInt
+  unpaidLeaveDays              Int?     @map("unpaid_leave_days") @db.SmallInt
+  prorationDeductionMinor      BigInt   @default(0) @map("proration_deduction_minor")
+  unpaidLeaveDeductionMinor    BigInt   @default(0) @map("unpaid_leave_deduction_minor")
+  employerCostMinor            BigInt   @default(0) @map("employer_cost_minor")
+  /// Every line taken or added, with the rule it came from. Written once.
+  deductionBreakdown           Json     @default("[]") @map("deduction_breakdown") @db.JsonB
+  isReversal                   Boolean  @default(false) @map("is_reversal")
+  reversesPayslipId            String?  @map("reverses_payslip_id") @db.Uuid
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt                    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  payrollRun   HrPayrollRun @relation(fields: [payrollRunId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payslips_run_fkey")
-  employee     HrEmployee   @relation(fields: [employeeId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payslips_employee_fkey")
+  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  payrollRun   HrPayrollRun      @relation(fields: [payrollRunId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payslips_run_fkey")
+  employee     HrEmployee        @relation(fields: [employeeId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payslips_employee_fkey")
+  reverses     HrPayslip?        @relation("PayslipReversal", fields: [reversesPayslipId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payslips_reverses_fkey")
+  reversedBy   HrPayslip[]       @relation("PayslipReversal")
+  payouts      HrPayrollPayout[]
 
+  @@unique([id, organizationId], map: "hr_payslips_id_org_key")
+  @@unique([reversesPayslipId], map: "hr_payslips_reversed_once_idx", where: raw("reverses_payslip_id IS NOT NULL"))
   @@unique([payrollRunId, employeeId], map: "hr_payslips_run_employee_key")
   @@index([organizationId], map: "hr_payslips_org_idx")
   @@map("hr_payslips")
+}
+
+/// An Organization's statutory deduction rules by currency and the day they
+/// apply from (ADR 0079). Rates are parts per million so 0.759% is exact. An
+/// edit closes a rule at a date and adds a new one; a payslip keeps the lines
+/// it was computed from.
+model HrDeductionRule {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  countryCode        String    @map("country_code") @db.Char(2)
+  currency           String    @db.Char(3)
+  effectiveFrom      DateTime  @map("effective_from") @db.Date
+  effectiveTo        DateTime? @map("effective_to") @db.Date
+  code               String
+  label              String
+  ruleType           String    @map("rule_type")
+  /// Parts per million of the base: 140000 is 14%.
+  ratePpm            Int?      @map("rate_ppm")
+  /// [{"upToMinor": 19000000, "ratePpm": 150000}, ..., {"ratePpm": 400000}]
+  bracketsJson       Json?     @map("brackets_json") @db.JsonB
+  flatMinor          BigInt?   @map("flat_minor")
+  ceilingMinor       BigInt?   @map("ceiling_minor")
+  base               String    @default("gross")
+  reducesTaxableBase Boolean   @default(false) @map("reduces_taxable_base")
+  isEmployerCost     Boolean   @default(false) @map("is_employer_cost")
+  isActive           Boolean   @default(true) @map("is_active")
+  createdBy          String?   @map("created_by") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  author       User?        @relation("DeductionRuleAuthor", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([id, organizationId], map: "hr_deduction_rules_id_org_key")
+  @@index([organizationId, currency, effectiveFrom], map: "hr_deduction_rules_lookup_idx")
+  @@map("hr_deduction_rules")
+}
+
+/// One attempt to pay a payslip. Append-only: written only by
+/// app.record_payslip_payout(), and the state of a payslip is its newest row.
+model HrPayrollPayout {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  payslipId      String    @map("payslip_id") @db.Uuid
+  status         String
+  paymentMethod  String    @map("payment_method")
+  bankReference  String?   @map("bank_reference")
+  batchReference String?   @map("batch_reference")
+  amountMinor    BigInt    @map("amount_minor")
+  currency       String    @db.Char(3)
+  paidAt         DateTime? @map("paid_at") @db.Timestamptz(6)
+  failureReason  String?   @map("failure_reason")
+  idempotencyKey String    @map("idempotency_key")
+  recordedBy     String    @map("recorded_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  payslip      HrPayslip    @relation(fields: [payslipId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_payroll_payouts_payslip_fkey")
+  recorder     User         @relation("PayoutRecorder", fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, idempotencyKey], map: "hr_payroll_payouts_key_unique")
+  @@unique([payslipId], map: "hr_payroll_payouts_paid_once_idx", where: raw("status = 'paid'"))
+  @@index([payslipId, createdAt(sort: Desc)], map: "hr_payroll_payouts_payslip_idx")
+  @@map("hr_payroll_payouts")
+}
+
+/// Hours worked: a clock-in and, once the person leaves, a clock-out. At most
+/// one entry is open per employee. An approved entry never changes.
+model HrTimeEntry {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  userId         String?   @map("user_id") @db.Uuid
+  clockInAt      DateTime  @map("clock_in_at") @db.Timestamptz(6)
+  clockOutAt     DateTime? @map("clock_out_at") @db.Timestamptz(6)
+  breakMinutes   Int       @default(0) @map("break_minutes")
+  source         String    @default("self")
+  recordedBy     String    @map("recorded_by") @db.Uuid
+  approvedBy     String?   @map("approved_by") @db.Uuid
+  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(6)
+  note           String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_time_entries_property_fkey")
+  employee     HrEmployee   @relation(fields: [employeeId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "hr_time_entries_employee_fkey")
+  user         User?        @relation("TimeEntrySubject", fields: [userId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  recorder     User         @relation("TimeEntryRecorder", fields: [recordedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  approver     User?        @relation("TimeEntryApprover", fields: [approvedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  /// At most one entry open per employee.
+  @@unique([employeeId], map: "hr_time_entries_one_open_idx", where: raw("clock_out_at IS NULL"))
+  @@index([organizationId, propertyId, clockInAt(sort: Desc)], map: "hr_time_entries_property_day_idx")
+  @@index([userId, clockInAt(sort: Desc)], map: "hr_time_entries_user_idx")
+  @@map("hr_time_entries")
 }
 
 /// An Organization's white-label presentation: one colour (blueprint 8,

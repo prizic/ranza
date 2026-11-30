@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  178,
-  'the definer sweep looked at 178 functions; change this number deliberately');
+  182,
+  'the definer sweep looked at 182 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,8 +579,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  84,
-  'eighty-four of them write, which is what makes the assertion above a test');
+  88,
+  'eighty-eight of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -709,6 +709,14 @@ select is(
 -- are measured against: a Property's calendar date, or the earliest one across
 -- an Organization's. A definer so the triggers that ask it can ask it of
 -- whoever is writing; it reads time zones and returns a date.
+-- HR payroll production (20260916021600) brought four, and all four write:
+-- reverse_payroll_run() is the only way a reversal exists, and checks
+-- hr.approve_payroll across the Organization before it reads a payslip;
+-- record_payslip_payout() is the only way a payout record exists, checks
+-- hr.manage_payroll or hr.approve_payroll, and is idempotent by key;
+-- hr_clock_in() and hr_clock_out() find the employee record linked to the
+-- acting login for somebody who may not read the directory, and write one time
+-- entry for that employee and for nobody else.
 -- The expected arrival (20260916011000) brought one, and it writes:
 -- change_expected_arrival() is the only way a booking's expected time changes
 -- after it is taken, checked like amend_reservation() with the gates and
@@ -895,8 +903,10 @@ select set_eq(
         'reopen_accounting_period',
         'record_ar_invoice', 'record_ar_payment', 'void_ar_invoice',
         'record_ap_bill', 'record_ap_payment', 'void_ap_bill',
-        'post_payroll_run_to_ledger', 'open_chart_of_accounts'],
-  'and they are exactly the hundred and seventy-eight the design gives a reason for');
+        'post_payroll_run_to_ledger', 'open_chart_of_accounts',
+        'reverse_payroll_run', 'record_payslip_payout', 'hr_clock_in',
+        'hr_clock_out'],
+  'and they are exactly the hundred and eighty-two the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
