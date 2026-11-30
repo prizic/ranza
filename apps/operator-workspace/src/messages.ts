@@ -197,6 +197,21 @@ export interface Messages {
   checkInDayClosed: string;
   /** The Guest has been moved since check-in, so it is corrected, not withdrawn. */
   checkInMoved: string;
+  /** Taking a check-out back (ADR 0068). */
+  undoCheckOut: string;
+  undoingCheckOut: string;
+  undoCheckOutFor: string;
+  undoCheckOutTitle: string;
+  undoCheckOutSummary: string;
+  keepCheckOut: string;
+  undoCheckOutWhy: string;
+  undoCheckOutReasonExample: string;
+  undoCheckOutRefused: string;
+  undoCheckOutNotDeparted: string;
+  undoCheckOutDayClosed: string;
+  undoCheckOutUnitTaken: string;
+  undoCheckOutFolioClosedSince: string;
+  undoCheckOutFailed: string;
   stayType: Record<"guest" | "resident", string>;
   unitType: Record<"room" | "bed" | "apartment" | "suite", string>;
   reservationStatus: Record<
@@ -579,6 +594,7 @@ export interface Messages {
       | "cancel"
       | "amend"
       | "closeDay"
+      | "reverseCheckOut"
       | "manageFolio"
       | "closeFolio"
       | "postCharge"
@@ -3202,9 +3218,16 @@ export interface Messages {
       string
     >;
     guest: Record<"identity_document_revealed", string>;
-    stay: Record<"checked_out" | "departure_changed" | "moved", string>;
+    stay: Record<
+      "checked_out" | "check_out_reversed" | "departure_changed" | "moved",
+      string
+    >;
     folio: Record<
-      "charge_posted" | "payment_posted" | "line_reversed" | "closed",
+      | "charge_posted"
+      | "payment_posted"
+      | "line_reversed"
+      | "closed"
+      | "reopened",
       string
     >;
     staff: Record<
@@ -3868,6 +3891,26 @@ export const messages: Record<SupportedLocale, Messages> = {
       "Bu girişin yapıldığı iş günü kapatıldı, bu yüzden giriş geri alınamaz. Misafir kalmıyorsa çıkışını Çıkışlar ekranından yapın.",
     checkInMoved:
       "Misafir girişten sonra başka bir odaya taşındı, bu yüzden giriş geri alınamaz. Kalmıyorsa çıkışını Çıkışlar ekranından yapın.",
+    undoCheckOut: "Çıkışı geri al",
+    undoingCheckOut: "Geri alınıyor",
+    undoCheckOutFor: "{guest} için çıkışı geri al",
+    undoCheckOutTitle: "Bu çıkış geri alınsın mı?",
+    undoCheckOutSummary:
+      "Misafir yeniden konaklıyor sayılır ve planlanan çıkış gününe döner. Çıkışta kapanan folyo yeniden açılır; hiçbir satır silinmez. Geri alma ve gerekçesi kayıtta kalır.",
+    keepCheckOut: "Çıkışı koru",
+    undoCheckOutWhy: "Çıkış neden geri alınıyor?",
+    undoCheckOutReasonExample: "Örneğin: Yanlış misafirin çıkışı yapıldı",
+    undoCheckOutRefused: "Bu çıkış geri alınamıyor.",
+    undoCheckOutNotDeparted:
+      "Bu misafir zaten içeride görünüyor. Sayfayı yenileyin.",
+    undoCheckOutDayClosed:
+      "Misafirin çıktığı iş günü kapatıldı, bu yüzden çıkış geri alınamaz. Önce günü yeniden açın.",
+    undoCheckOutUnitTaken:
+      "Oda artık başka bir misafirde ya da başka bir rezervasyona söz verilmiş; misafir bu geceler için geri alınamaz. Önce odayı boşaltın veya misafiri başka odaya alın.",
+    undoCheckOutFolioClosedSince:
+      "Çıkıştan sonra finans bu folyoyu kapattı; geri alma onu yeniden açmaz. Folyoyu Finans'tan açın, sonra tekrar deneyin.",
+    undoCheckOutFailed:
+      "Çıkış geri alınamadı; bir sorun oluştu ve kaydedildi. Biraz sonra tekrar deneyin.",
     stayType: { guest: "Misafir konaklaması", resident: "Sakin konaklaması" },
     unitType: {
       room: "Oda",
@@ -4337,6 +4380,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         cancel: "Rezervasyon iptali ve gelmedi kaydı",
         amend: "Rezervasyon ve konaklama değiştirme, oda taşıma",
         closeDay: "Günü kapatma (iş günü sonu)",
+        reverseCheckOut: "Yapılmış bir çıkışı geri alma",
         manageFolio: "Folyo (misafir hesabı) açma ve kapatma",
         closeFolio:
           "Bakiyesi olan bir folyoyu kapatma, kapalı folyoyu yeniden açma",
@@ -7227,6 +7271,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       expectedBackOn: "Dönmesi beklenen gün",
       fields: "Değişen alanlar",
       folioClosed: "Folyo kapatıldı",
+      folioReopened: "Folyo yeniden açıldı",
       format: "Dosya türü",
       fromAmountMinor: "Önceki fiyat",
       fromStartsOn: "Önceki giriş",
@@ -7291,6 +7336,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       stay: {
         checked_out: "Çıkış yapıldı",
+        check_out_reversed: "Çıkış geri alındı",
         departure_changed: "Çıkış tarihi değiştirildi",
         moved: "Misafir taşındı",
       },
@@ -7299,6 +7345,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_posted: "Ödeme kaydedildi",
         line_reversed: "Satır ters kaydedildi",
         closed: "Folyo kapatıldı",
+        reopened: "Folyo yeniden açıldı",
       },
       staff: {
         invited: "Ekip üyesi davet edildi",
@@ -8054,6 +8101,26 @@ export const messages: Record<SupportedLocale, Messages> = {
       "The business day this check-in was made on has been closed, so it can't be withdrawn. If the Guest is not staying, check them out on the departures screen.",
     checkInMoved:
       "The Guest has been moved to another room since they checked in, so it can't be withdrawn. If they are not staying, check them out on the departures screen.",
+    undoCheckOut: "Undo check-out",
+    undoingCheckOut: "Undoing",
+    undoCheckOutFor: "Undo check-out for {guest}",
+    undoCheckOutTitle: "Undo this check-out?",
+    undoCheckOutSummary:
+      "The Guest is in house again, due out on their planned day. The Folio the check-out closed is opened again; no line is removed. The reversal and its reason stay on the record.",
+    keepCheckOut: "Keep check-out",
+    undoCheckOutWhy: "Why is the check-out being undone?",
+    undoCheckOutReasonExample: "For example: Checked out the wrong Guest",
+    undoCheckOutRefused: "That check-out cannot be undone.",
+    undoCheckOutNotDeparted:
+      "That Guest already shows as in house. Refresh the page.",
+    undoCheckOutDayClosed:
+      "The day the Guest left on has been closed, so the check-out cannot be undone. Reopen the day first.",
+    undoCheckOutUnitTaken:
+      "The room now has another Guest, or is promised to another booking, so this Guest cannot come back for those nights. Free the room or move the Guest first.",
+    undoCheckOutFolioClosedSince:
+      "Finance closed this Folio after the check-out, and undoing does not open it. Open the Folio in Finance, then try again.",
+    undoCheckOutFailed:
+      "The check-out could not be undone: something went wrong, and it was recorded. Try again in a moment.",
     stayType: { guest: "Guest stay", resident: "Resident stay" },
     unitType: {
       room: "Room",
@@ -8527,6 +8594,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         cancel: "Cancel a booking or record a no-show",
         amend: "Change bookings and stays, and move Guests",
         closeDay: "Close the day (end of the business day)",
+        reverseCheckOut: "Undo a check-out that was made",
         manageFolio: "Open and close a Folio (a guest’s bill)",
         closeFolio:
           "Close a Folio that still has a balance, and reopen a closed one",
@@ -11426,6 +11494,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       expectedBackOn: "Expected back",
       fields: "Fields changed",
       folioClosed: "Folio closed",
+      folioReopened: "Folio reopened",
       format: "File type",
       fromAmountMinor: "Price before",
       fromStartsOn: "Arrival before",
@@ -11490,6 +11559,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       stay: {
         checked_out: "Checked out",
+        check_out_reversed: "Check-out undone",
         departure_changed: "Departure changed",
         moved: "Guest moved",
       },
@@ -11498,6 +11568,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_posted: "Payment posted",
         line_reversed: "Line reversed",
         closed: "Folio closed",
+        reopened: "Folio reopened",
       },
       staff: {
         invited: "Staff Member invited",
@@ -12248,6 +12319,25 @@ export const messages: Record<SupportedLocale, Messages> = {
       "أُغلق يوم العمل الذي سُجِّل فيه هذا الوصول، لذلك لا يمكن التراجع عنه. إن لم يكن الضيف مقيمًا، فسجّل مغادرته من شاشة المغادرة.",
     checkInMoved:
       "نُقل الضيف إلى غرفة أخرى بعد تسجيل وصوله، لذلك لا يمكن التراجع عنه. إن لم يكن مقيمًا، فسجّل مغادرته من شاشة المغادرة.",
+    undoCheckOut: "التراجع عن المغادرة",
+    undoingCheckOut: "جارٍ التراجع",
+    undoCheckOutFor: "التراجع عن مغادرة {guest}",
+    undoCheckOutTitle: "هل تريد التراجع عن هذه المغادرة؟",
+    undoCheckOutSummary:
+      "يعود الضيف مقيمًا ويستحق المغادرة في يومه المخطط. يُعاد فتح الفوليو الذي أُغلق عند المغادرة، ولا يُحذف أي سطر. يبقى التراجع وسببه في السجل.",
+    keepCheckOut: "إبقاء المغادرة",
+    undoCheckOutWhy: "لماذا يُتراجع عن المغادرة؟",
+    undoCheckOutReasonExample: "مثال: سُجّلت مغادرة الضيف الخطأ",
+    undoCheckOutRefused: "لا يمكن التراجع عن هذه المغادرة.",
+    undoCheckOutNotDeparted: "هذا الضيف يظهر مقيمًا بالفعل. حدّث الصفحة.",
+    undoCheckOutDayClosed:
+      "أُغلق يوم العمل الذي غادر فيه الضيف، لذلك لا يمكن التراجع عن المغادرة. أعد فتح اليوم أولًا.",
+    undoCheckOutUnitTaken:
+      "الغرفة مشغولة الآن بضيف آخر أو موعودة لحجز آخر، فلا يمكن إعادة هذا الضيف لتلك الليالي. أخلِ الغرفة أو انقل الضيف أولًا.",
+    undoCheckOutFolioClosedSince:
+      "أغلقت المالية هذا الفوليو بعد المغادرة، والتراجع لا يفتحه. افتح الفوليو من المالية ثم أعد المحاولة.",
+    undoCheckOutFailed:
+      "تعذّر التراجع عن المغادرة: حدث خطأ وتم تسجيله. حاول مجددًا بعد قليل.",
     stayType: { guest: "إقامة ضيف", resident: "إقامة مقيم" },
     unitType: {
       room: "غرفة",
@@ -12705,6 +12795,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         cancel: "إلغاء حجز أو تسجيل عدم الحضور",
         amend: "تعديل الحجوزات والإقامات ونقل النزلاء",
         closeDay: "إغلاق اليوم (نهاية يوم العمل)",
+        reverseCheckOut: "التراجع عن مغادرة سُجّلت",
         manageFolio: "فتح وإغلاق الحساب (فاتورة النزيل)",
         closeFolio: "إغلاق حساب لا يزال عليه رصيد، وإعادة فتح حساب مغلق",
         postCharge: "تسجيل رسم على الحساب",
@@ -15535,6 +15626,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       expectedBackOn: "العودة المتوقعة",
       fields: "الحقول المتغيرة",
       folioClosed: "أُغلق الفوليو",
+      folioReopened: "أُعيد فتح الفوليو",
       format: "نوع الملف",
       fromAmountMinor: "السعر السابق",
       fromStartsOn: "الوصول السابق",
@@ -15599,6 +15691,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       stay: {
         checked_out: "تم تسجيل المغادرة",
+        check_out_reversed: "تم التراجع عن المغادرة",
         departure_changed: "تغيّر موعد المغادرة",
         moved: "نُقل النزيل",
       },
@@ -15607,6 +15700,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_posted: "تم تسجيل دفعة",
         line_reversed: "تم عكس بند",
         closed: "تم إغلاق الفوليو",
+        reopened: "أُعيد فتح الفوليو",
       },
       staff: {
         invited: "تمت دعوة عضو فريق",

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./hydration";
 import { psql } from "./local-database";
-import { signIn, testProperty } from "./front-desk";
+import { DESK_EMAIL, signIn, testProperty } from "./front-desk";
 
 /**
  * Checking a Guest out, and ending a booking, as a front desk does it.
@@ -182,4 +182,99 @@ test("a booking is cancelled from the arrivals row, with a reason", async ({
        where guest.full_name = '${guestName}'`,
     ),
   ).toBe("cancelled");
+});
+
+/** A Guest who arrived, was settled up and left: the case a reversal answers. */
+async function aGuestWhoHasLeft(page: Page, propertyId: string) {
+  const { guestName, unitName } = anArrival(propertyId);
+  await checkIn(page, propertyId, guestName);
+  const { row, dialog } = await openCheckOut(page, propertyId, guestName);
+  await dialog.getByRole("checkbox").click();
+  await dialog.getByRole("button", { name: "Check out", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toHaveCount(0);
+  return { guestName, unitName };
+}
+
+function stayOf(guestName: string, column: "status" | "ends_on"): string {
+  return psql(
+    `select stay.${column}::text from public.stays as stay
+       join public.reservations as reservation on reservation.id = stay.reservation_id
+       join public.guests as guest on guest.id = reservation.guest_id
+      where guest.full_name = '${guestName}'`,
+  );
+}
+
+test("a check-out is undone from Left today, with a reason, and the Guest is in house again (CO-DIFF-06)", async ({
+  page,
+}) => {
+  const propertyId = testProperty();
+  await signIn(page);
+  const { guestName } = await aGuestWhoHasLeft(page, propertyId);
+  const planned = psql(
+    `select reservation.ends_on::text from public.reservations as reservation
+       join public.guests as guest on guest.id = reservation.guest_id
+      where guest.full_name = '${guestName}'`,
+  );
+  expect(stayOf(guestName, "status")).toBe("departed");
+
+  // Left today sits under the day's due list, which is the default view.
+  await page.goto(`/en/departures?property=${propertyId}`);
+  const left = page.getByRole("region", { name: "Left today" });
+  const undo = left.getByRole("button", {
+    name: new RegExp(`Undo check-out for .*${guestName}`),
+  });
+  await undo.click();
+
+  const dialog = page.getByRole("dialog");
+  const confirm = dialog.getByRole("button", {
+    name: "Undo check-out",
+    exact: true,
+  });
+  // Nothing can be sent without the reason the record will carry.
+  await expect(confirm).toBeDisabled();
+  await dialog
+    .getByLabel("Why is the check-out being undone?")
+    .fill("pressed on the wrong Guest");
+  await confirm.click();
+
+  await expect(dialog).toBeHidden();
+  await expect(undo).toHaveCount(0);
+  expect(stayOf(guestName, "status")).toBe("in_house");
+  // The planned day, not the day they left on.
+  expect(stayOf(guestName, "ends_on")).toBe(planned);
+  expect(
+    psql(
+      `select record.reason from audit.records as record
+         join public.stays as stay on stay.id = record.subject_id
+         join public.reservations as reservation on reservation.id = stay.reservation_id
+         join public.guests as guest on guest.id = reservation.guest_id
+        where guest.full_name = '${guestName}' and record.action = 'stay.check_out_reversed'`,
+    ),
+  ).toBe("pressed on the wrong Guest");
+
+  // And back among the Guests still to go, where the desk can check them out.
+  await page.goto(`/en/departures?property=${propertyId}&view=in_house`);
+  await page.getByRole("searchbox").fill(guestName);
+  await expect(
+    page.getByRole("row").filter({ hasText: guestName }),
+  ).toBeVisible();
+});
+
+test("a desk that may check out and not reverse is not offered the button (CO-DIFF-06)", async ({
+  page,
+}) => {
+  const propertyId = testProperty();
+  await signIn(page);
+  const { guestName } = await aGuestWhoHasLeft(page, propertyId);
+
+  await page.context().clearCookies();
+  await signIn(page, DESK_EMAIL);
+  // Left today sits under the day's due list, which is the default view.
+  await page.goto(`/en/departures?property=${propertyId}`);
+  const left = page.getByRole("region", { name: "Left today" });
+  await expect(left.getByText(guestName)).toBeVisible();
+  await expect(
+    left.getByRole("button", { name: /Undo check-out/ }),
+  ).toHaveCount(0);
 });

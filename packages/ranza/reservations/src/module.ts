@@ -1045,7 +1045,10 @@ export function createReservationsModule(deps: ReservationsDeps) {
           to_char(stay.ends_on, 'YYYY-MM-DD')       as "endsOn",
           to_char(stay.departed_at at time zone 'UTC',
                   'YYYY-MM-DD"T"HH24:MI:SS"Z"')     as "departedAt",
-          app.unit_is_ready(stay.accommodation_unit_id) as "unitIsReady"
+          app.unit_is_ready(stay.accommodation_unit_id) as "unitIsReady",
+          app.has_organization_permission(
+            stay.organization_id, 'front_desk.reverse_check_out'
+          )                                         as "mayReverse"
         from public.stays as stay
         join public.properties as property
           on property.id = stay.property_id

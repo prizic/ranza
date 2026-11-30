@@ -56,6 +56,7 @@ export const CONTEXT_KEYS = [
   "reasonKind",
   "earlyDeparture",
   "folioClosed",
+  "folioReopened",
   "nightsCharged",
   "roomNightsCharged",
   "roomNightsNotCharged",

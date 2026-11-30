@@ -24,6 +24,7 @@ import {
 import { frontOfficeKeys, type Scope } from "../query-keys";
 import type { FrontDeskReach } from "../reach";
 import { unitLabel } from "../unit-label";
+import { UndoCheckOutDialog } from "./undo-check-out-dialog";
 
 async function fetchDepartedToday(
   propertyId: string,
@@ -69,6 +70,9 @@ export function LiveLeftToday({
     refetchInterval: 30_000,
   });
   const rows = data ?? [];
+  // A column only for a viewer who can use it: everybody else reads the same
+  // table they always did.
+  const mayReverse = rows.some((row) => row.mayReverse);
 
   return (
     <section aria-labelledby="left-today" className="mt-8">
@@ -96,6 +100,11 @@ export function LiveLeftToday({
                 <TableHead>{t("roomAndBed")}</TableHead>
                 <TableHead>{t("leftAt")}</TableHead>
                 <TableHead>{t("roomRowHeading")}</TableHead>
+                {mayReverse ? (
+                  <TableHead>
+                    <span className="sr-only">{t("undoCheckOut")}</span>
+                  </TableHead>
+                ) : null}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -161,6 +170,18 @@ export function LiveLeftToday({
                       />
                     )}
                   </TableCell>
+                  {mayReverse ? (
+                    <TableCell className="text-end">
+                      {row.mayReverse ? (
+                        <UndoCheckOutDialog
+                          guestName={row.guestName || t("noGuestRecorded")}
+                          locale={locale}
+                          stayId={row.stayId}
+                          unitName={unitLabel(row.roomName, row.unitName)}
+                        />
+                      ) : null}
+                    </TableCell>
+                  ) : null}
                 </TableRow>
               ))}
             </TableBody>

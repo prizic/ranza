@@ -219,6 +219,13 @@ export interface DepartedStay {
    * be cleaned, which is where a check-out leaves it.
    */
   unitIsReady: boolean;
+  /**
+   * Whether this viewer holds `front_desk.reverse_check_out` (ADR 0068): only
+   * then does the row offer to take the check-out back. A reading of what the
+   * viewer holds, never of whether the reversal would succeed, which the
+   * database answers at the moment of asking.
+   */
+  mayReverse: boolean;
 }
 
 export interface Departure {

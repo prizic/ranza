@@ -12,6 +12,13 @@ import { REACHES_EVERYTHING } from "../../apps/operator-workspace/src/features/f
 import type { FrontDeskReach } from "../../apps/operator-workspace/src/features/front-office/reach";
 import { frontOfficeKeys } from "../../apps/operator-workspace/src/features/front-office/query-keys";
 
+// The server action the undo dialog calls reaches the composition root, a
+// database and Next's request context; what is asserted here is who is offered
+// the button.
+vi.mock("../../apps/operator-workspace/src/server/front-office", () => ({
+  reverseCheckOut: vi.fn(),
+}));
+
 vi.mock("../../apps/operator-workspace/node_modules/next/link", () => ({
   default: ({
     children,
@@ -45,6 +52,7 @@ const base: DepartedStay = {
   unitType: "room",
   departedAt: "2026-11-08T09:30:00Z",
   unitIsReady: false,
+  mayReverse: false,
 };
 
 function show(rows: DepartedStay[], reach: FrontDeskReach) {
@@ -91,5 +99,25 @@ describe("who has left today, and the way to each of them", () => {
   it("A-09: a walk-in with no booking has no name link", () => {
     show([{ ...base, reservationId: null }], REACHES_EVERYTHING);
     expect(screen.queryByRole("link", { name: "Ayşe Demir" })).toBeNull();
+  });
+
+  it("CO-DIFF-06: only a viewer who may reverse a check-out is offered to, and only per row", () => {
+    show([base], REACHES_EVERYTHING);
+    expect(screen.queryByRole("button", { name: /Undo check-out/ })).toBeNull();
+    cleanup();
+
+    show(
+      [
+        { ...base, mayReverse: true },
+        { ...base, stayId: "s2", guestName: "Can Yilmaz", mayReverse: false },
+      ],
+      REACHES_EVERYTHING,
+    );
+    expect(
+      screen.getAllByRole("button", { name: /Undo check-out/ }),
+    ).toHaveLength(1);
+    expect(
+      screen.getByRole("button", { name: /Undo check-out for .*Ayşe Demir/ }),
+    ).toBeVisible();
   });
 });

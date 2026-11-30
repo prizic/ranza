@@ -8,6 +8,7 @@ import type { NewInstalment } from "@ranza/payment-plans";
 import {
   BALANCE_REASON,
   CANCELLATION_REASON,
+  CHECK_OUT_REVERSAL_REASON,
   MOVE_REASONS,
   type MoveReason,
   REVERSAL_REASON,
@@ -319,6 +320,88 @@ export async function reverseCheckIn(
     // today; when there is a real one, this is one of the lines that moves.
     console.error("reverseCheckIn failed unexpectedly", { stayId }, error);
     return "refused";
+  }
+
+  revalidateFrontDesk(locale);
+  return "done";
+}
+
+/**
+ * What taking a check-out back can come back as (ADR 0068).
+ *
+ * `dayClosed`, `unitTaken` and `folioClosedSince` are the refusals a desk can
+ * act on, each its own for that reason; `notDeparted` is a Guest who is already
+ * back, which a second press by another desk produces. Everything else —
+ * out of reach, not permitted, never happened, no session — is `refused`, one
+ * answer on purpose. `failed` is a fault, recorded.
+ */
+export type ReverseCheckOutOutcome =
+  | "idle"
+  | "done"
+  | "notDeparted"
+  | "dayClosed"
+  | "unitTaken"
+  | "folioClosedSince"
+  | "reasonTooShort"
+  | "reasonTooLong"
+  | "refused"
+  | "failed";
+
+const CHECK_OUT_REVERSAL_OUTCOME: Record<
+  | "not_permitted"
+  | "not_departed"
+  | "day_closed"
+  | "unit_taken"
+  | "folio_closed_since"
+  | "reason",
+  ReverseCheckOutOutcome
+> = {
+  not_permitted: "refused",
+  not_departed: "notDeparted",
+  day_closed: "dayClosed",
+  unit_taken: "unitTaken",
+  folio_closed_since: "folioClosedSince",
+  reason: "reasonTooShort",
+};
+
+/**
+ * Taking a check-out back, from Departures.
+ *
+ * Same funnel and the same absence of an application check as every write
+ * here: whether this viewer may is `front_desk.reverse_check_out` and the
+ * five gates, asked by the database. The reason's bounds are measured here too,
+ * so the screen can say which way it missed.
+ */
+export async function reverseCheckOut(
+  _previous: ReverseCheckOutOutcome,
+  form: FormData,
+): Promise<ReverseCheckOutOutcome> {
+  const viewer = await currentViewer();
+  if (!viewer) return "refused";
+
+  const stayId = String(form.get("stay") ?? "");
+  const locale = String(form.get("locale") ?? "");
+  if (!isSupportedLocale(locale)) return "refused";
+
+  const reason = String(form.get("reason") ?? "").trim();
+  if (reason.length < CHECK_OUT_REVERSAL_REASON.min) return "reasonTooShort";
+  if (reason.length > CHECK_OUT_REVERSAL_REASON.max) return "reasonTooLong";
+
+  try {
+    await getComposition().reservations.reverseCheckOut(
+      viewer.userId,
+      stayId,
+      reason,
+    );
+  } catch (error) {
+    if (isA(error, "CheckOutReversalError")) {
+      const refusal = (
+        error as { reason?: keyof typeof CHECK_OUT_REVERSAL_OUTCOME }
+      ).reason;
+      return (refusal && CHECK_OUT_REVERSAL_OUTCOME[refusal]) || "refused";
+    }
+    console.error("reverseCheckOut failed unexpectedly", { stayId }, error);
+    return "failed";
   }
 
   revalidateFrontDesk(locale);
