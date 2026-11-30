@@ -6,7 +6,13 @@
  * opened, drawn in the reader's words, absent when the answer is none, and a
  * failed read is said rather than drawn as none.
  */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { messages } from "../../apps/operator-workspace/src/messages";
@@ -254,9 +260,12 @@ describe("the switch for a guardian's alerts (PS-S4-54)", () => {
       alerts: false,
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: WORDS.guardianAlertsTurnOn }),
-    );
+    // The press that just finished is still settling: a disabled button takes no click.
+    const turnOn = await screen.findByRole("button", {
+      name: WORDS.guardianAlertsTurnOn,
+    });
+    await waitFor(() => expect(turnOn).toBeEnabled());
+    fireEvent.click(turnOn);
     expect(await screen.findByText(WORDS.guardianAlertsOn)).toBeVisible();
     expect(setGuardianAlerts).toHaveBeenLastCalledWith({
       locale: "en",
