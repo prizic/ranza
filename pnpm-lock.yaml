@@ -446,6 +446,15 @@ importers:
         specifier: workspace:*
         version: link:../../platform/notifications
 
+  packages/adapters/ranza-procurement:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@ranza/platform-procurement':
+        specifier: workspace:*
+        version: link:../../platform/procurement
+
   packages/adapters/ranza-tasks:
     dependencies:
       '@ranza/db':
@@ -533,6 +542,12 @@ importers:
         version: link:../../db
 
   packages/platform/outbox:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
+  packages/platform/procurement:
     dependencies:
       '@ranza/db':
         specifier: workspace:*
