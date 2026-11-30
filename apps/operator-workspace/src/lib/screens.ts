@@ -122,7 +122,7 @@ export interface Screen {
  * page by being given a command in it and loses it by losing the last one. The
  * database still decides each command; this decides what is offered and opened.
  */
-const FRONT_DESK_WORK = [
+export const FRONT_DESK_WORK = [
   "front_desk.book",
   "front_desk.check_in",
   "front_desk.check_out",
@@ -130,7 +130,10 @@ const FRONT_DESK_WORK = [
   "front_desk.amend",
 ] as const;
 
-const ROOM_WORK = [...FRONT_DESK_WORK, "accommodation.configure"] as const;
+export const ROOM_WORK = [
+  ...FRONT_DESK_WORK,
+  "accommodation.configure",
+] as const;
 
 /**
  * Departures is also the page that says what each leaving Guest owes, which is
@@ -144,7 +147,7 @@ const GUEST_SERVICES_WORK = [
   "guest_services.manage_requests",
 ] as const;
 
-const MAINTENANCE_WORK = [
+export const MAINTENANCE_WORK = [
   "maintenance.report",
   "maintenance.manage",
   "maintenance.take_out_of_order",
@@ -153,7 +156,7 @@ const MAINTENANCE_WORK = [
 
 const TASKS_WORK = ["tasks.view", "tasks.manage", "tasks.handover"] as const;
 
-const FINANCE_WORK = [
+export const FINANCE_WORK = [
   "finance.manage_folio",
   "finance.close_folio",
   "finance.post_charge",
