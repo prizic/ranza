@@ -24,6 +24,7 @@
     "@ranza/crm": "workspace:*",
     "@ranza/data-export": "workspace:*",
     "@ranza/db": "workspace:*",
+    "@ranza/direct-booking": "workspace:*",
     "@ranza/folios": "workspace:*",
     "@ranza/guest-services": "workspace:*",
     "@ranza/guests": "workspace:*",

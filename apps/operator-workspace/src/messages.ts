@@ -26,6 +26,10 @@ import {
   type PaletteMessages,
 } from "./features/command-palette/messages";
 import {
+  storefrontMessages,
+  type StorefrontMessages,
+} from "./features/storefront/messages";
+import {
   featureConfigMessages,
   type FeatureConfigMessages,
 } from "./features/configuration/feature-messages";
@@ -2592,6 +2596,7 @@ export interface Messages {
   portalDesk: PortalDeskMessages;
   brandingPresentation: BrandingPresentationMessages;
   featureConfig: FeatureConfigMessages;
+  storefront: StorefrontMessages;
   palette: PaletteMessages;
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
@@ -6341,6 +6346,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.tr,
     brandingPresentation: brandingPresentationMessages.tr,
     featureConfig: featureConfigMessages.tr,
+    storefront: storefrontMessages.tr,
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     crm: crmMessages.tr,
@@ -11489,6 +11495,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.en,
     brandingPresentation: brandingPresentationMessages.en,
     featureConfig: featureConfigMessages.en,
+    storefront: storefrontMessages.en,
     palette: paletteMessages.en,
     guests: guestsMessages.en,
     crm: crmMessages.en,
@@ -16582,6 +16589,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     portalDesk: portalDeskMessages.ar,
     brandingPresentation: brandingPresentationMessages.ar,
     featureConfig: featureConfigMessages.ar,
+    storefront: storefrontMessages.ar,
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     crm: crmMessages.ar,

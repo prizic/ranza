@@ -217,6 +217,9 @@ importers:
       '@ranza/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@ranza/direct-booking':
+        specifier: workspace:*
+        version: link:../../packages/ranza/storefront
       '@ranza/folios':
         specifier: workspace:*
         version: link:../../packages/ranza/folios

@@ -8,6 +8,7 @@ import {
   CalendarClock,
   ClipboardCheck,
   ExternalLink,
+  Globe,
   Landmark,
   Percent,
   Sparkles,
@@ -34,6 +35,7 @@ const ICONS = {
   stayover: SprayCan,
   maintenance: Wrench,
   features: SlidersHorizontal,
+  storefront: Globe,
   modules: ToggleRight,
   elsewhere: ExternalLink,
 } as const;

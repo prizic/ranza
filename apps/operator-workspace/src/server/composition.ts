@@ -40,6 +40,7 @@ import { createTurkeyPackModule } from "@ranza/turkey-pack";
 import { createImportsModule } from "@ranza/imports";
 import { createIntegrationsModule } from "@ranza/integrations";
 import { createMaintenanceModule } from "@ranza/maintenance";
+import { createStorefrontModule } from "@ranza/direct-booking";
 import { createRatesModule } from "@ranza/rates";
 import { createReservationsModule } from "@ranza/reservations";
 import { createStaffModule } from "@ranza/staff";
@@ -282,6 +283,9 @@ function compose() {
     // link a student opens on the Portal (RANZ-87). It reads nothing the Portal
     // does not, and every refusal in it is the database's.
     stays: createStaysModule({ db: tenantDb }),
+    // A Property's public page: the Staff side only here (the page itself is
+    // served by apps/storefront), run in the acting user's request context.
+    storefront: createStorefrontModule({ db: tenantDb }),
     db: tenantDb,
   };
 }
@@ -300,6 +304,23 @@ export function portalOrigin(): string | null {
     return new URL(configured).origin;
   } catch (error: unknown) {
     console.error("PORTAL_URL is not an address", { configured }, error);
+    return null;
+  }
+}
+
+/**
+ * Where the public storefront is served, as the address a Property's page is
+ * shared by must name it: a different host from this one. Null when it was
+ * never set, which the card says in words rather than showing an address that
+ * opens nothing.
+ */
+export function storefrontOrigin(): string | null {
+  const configured = process.env.STOREFRONT_URL;
+  if (!configured) return null;
+  try {
+    return new URL(configured).origin;
+  } catch (error: unknown) {
+    console.error("STOREFRONT_URL is not an address", { configured }, error);
     return null;
   }
 }

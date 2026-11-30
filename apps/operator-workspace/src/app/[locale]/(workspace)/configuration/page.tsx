@@ -32,6 +32,8 @@ import {
   taxRulesAt,
 } from "../../../../server/billing-reads";
 import { featureConfigurationAt } from "../../../../server/feature-configuration-read";
+import { storefrontSettingsAt } from "../../../../server/storefront-read";
+import { StorefrontCard } from "../../../../features/storefront/components/storefront-card";
 import { screenLinks } from "../../../../server/screen-links";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { stayoverViewOf } from "../../../../server/stayover";
@@ -128,6 +130,7 @@ export default async function ConfigurationPage({
     currency,
     checklist,
     features,
+    storefront,
   ] = await Promise.all([
     housekeepingInspection(property.propertyId),
     stayoverViewOf(property.propertyId),
@@ -145,6 +148,7 @@ export default async function ConfigurationPage({
     currencyOfProperty(property.propertyId),
     onboardingChecklist(property.propertyId),
     featureConfigurationAt(property.propertyId),
+    storefrontSettingsAt(property.propertyId),
   ]);
 
   const switched = GATED_SCREENS.filter((_, index) =>
@@ -217,6 +221,9 @@ export default async function ConfigurationPage({
       : []),
     ...(features
       ? [{ id: "features" as const, label: t("featureConfig.title") }]
+      : []),
+    ...(storefront
+      ? [{ id: "storefront" as const, label: t("storefront.title") }]
       : []),
     ...(switchedOn.length > 0
       ? [{ id: "modules" as const, label: t("configuration.modulesTitle") }]
@@ -332,6 +339,16 @@ export default async function ConfigurationPage({
               configuration={features}
               key={`features-${property.propertyId}`}
               locale={locale}
+            />
+          ) : null}
+          {storefront ? (
+            <StorefrontCard
+              key={`storefront-${property.propertyId}`}
+              locale={locale}
+              mayConfigure={settings.mayConfigure}
+              propertyId={property.propertyId}
+              propertyName={settings.name}
+              settings={storefront}
             />
           ) : null}
           {switchedOn.length > 0 ? (

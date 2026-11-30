@@ -74,6 +74,7 @@ const en = {
       inventory: "Inventory",
       turkey_pack: "Turkey compliance (KBS, GIB, KVKK)",
       crm: "Customers and campaigns",
+      direct_booking: "Direct booking",
     },
   },
   settings: {
@@ -183,6 +184,7 @@ const tr: FeatureConfigMessages = {
       inventory: "Envanter",
       turkey_pack: "Türkiye uyumluluk (KBS, GİB, KVKK)",
       crm: "Müşteriler ve kampanyalar",
+      direct_booking: "Doğrudan rezervasyon",
     },
   },
   settings: {
@@ -289,6 +291,7 @@ const ar: FeatureConfigMessages = {
       inventory: "المخزون",
       turkey_pack: "الامتثال التركي (KBS وGİB وKVKK)",
       crm: "العملاء والحملات",
+      direct_booking: "الحجز المباشر",
     },
   },
   settings: {
