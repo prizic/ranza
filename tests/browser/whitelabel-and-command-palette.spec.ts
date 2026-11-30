@@ -287,3 +287,59 @@ test("WL-S1-10: a verified hostname opens the Portal in the Organization's name,
     );
   }
 });
+
+test("WL-S1-08: a domain is added, shows the record the database chose, stays pending when DNS does not carry it, and is disabled", async ({
+  page,
+}) => {
+  const organization = theOrganization();
+  const hostname = `stay-${Date.now()}.wltest.example`;
+  try {
+    await signIn(page, OWNER_EMAIL);
+    await page.goto(`/en/branding?property=${testProperty()}`);
+    const card = page.locator("#domains");
+
+    await card.getByLabel("Domain", { exact: true }).fill(hostname);
+    await card.getByRole("button", { name: "Add domain" }).click();
+    await expect(card.getByText("Domain added.")).toBeVisible();
+
+    // The record shown is the one the database minted, not one the page made up.
+    const token = psql(
+      `select verification_token from public.brand_custom_domains
+        where hostname = '${hostname}' and organization_id = '${organization}'`,
+    );
+    await expect(card.getByText(`ranza-verify=${token}`)).toBeVisible();
+    await expect(card.getByText(`_ranza.${hostname}`)).toBeVisible();
+    await expect(
+      card.getByRole("row", { name: new RegExp(hostname) }),
+    ).toContainText("Waiting for DNS");
+
+    // Nobody has published the record, so verifying proves nothing.
+    await card.getByRole("button", { name: `Verify ${hostname}` }).click();
+    await expect(
+      card.getByText(/The record is not there yet|DNS could not be reached/),
+    ).toBeVisible();
+    expect(
+      psql(
+        `select status from public.brand_custom_domains where hostname = '${hostname}'`,
+      ),
+    ).toBe("pending_dns");
+
+    await card.getByRole("button", { name: `Disable ${hostname}` }).click();
+    await expect(
+      card.getByText("Disabled. The domain no longer"),
+    ).toBeVisible();
+    expect(
+      psql(
+        `select status from public.brand_custom_domains where hostname = '${hostname}'`,
+      ),
+    ).toBe("disabled");
+    await page.screenshot({
+      fullPage: true,
+      path: path.join(EVIDENCE, "domains-en.png"),
+    });
+  } finally {
+    psql(
+      `delete from public.brand_custom_domains where hostname = '${hostname}'`,
+    );
+  }
+});
