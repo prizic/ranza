@@ -33,6 +33,20 @@ import { storefrontUrl } from "./storefront-url";
 
 const STOREFRONT = storefrontUrl();
 
+/**
+ * With no proxy in front of the dev server a visitor has no address, so every
+ * request this suite makes is one caller and shares one hourly allowance (six
+ * bookings, five leads). A second run inside the hour would then be refused by
+ * the limit it is not testing; the limit itself is proved in pgTAP and in the
+ * integration suite, so each test starts with an empty count.
+ */
+test.beforeEach(() => {
+  psql(
+    `delete from public.storefront_rate_limits
+      where bucket_key like 'sf:booking:%' or bucket_key like 'sf:lead:%'`,
+  );
+});
+
 interface Listing {
   property: FreshProperty;
   slug: string;
