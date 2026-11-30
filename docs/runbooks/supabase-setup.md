@@ -24,12 +24,12 @@ it fails all four assertions; pointed at `ranza_app` it passes.
    `db.<ref>.supabase.co` is IPv6-only; `psql` reports "could not translate host
    name" on an IPv4-only path even though the AAAA record exists.
 
-   | Purpose                        | Port                   | Role                 |
-   | ------------------------------ | ---------------------- | -------------------- |
-   | Runtime (`DATABASE_URL`)       | 6543, transaction mode | `ranza_app.<ref>`    |
-   | Worker (`WORKER_DATABASE_URL`) | 6543, transaction mode | `ranza_worker.<ref>` |
+   | Purpose                                      | Port                   | Role                        |
+   | -------------------------------------------- | ---------------------- | --------------------------- |
+   | Runtime (`DATABASE_URL`)                     | 6543, transaction mode | `ranza_app.<ref>`           |
+   | Worker (`WORKER_DATABASE_URL`)               | 6543, transaction mode | `ranza_worker.<ref>`        |
    | Control Plane (`CONTROL_PLANE_DATABASE_URL`) | 6543, transaction mode | `ranza_control_plane.<ref>` |
-   | Migrations (`DIRECT_URL`)      | 5432, session mode     | `postgres.<ref>`     |
+   | Migrations (`DIRECT_URL`)                    | 5432, session mode     | `postgres.<ref>`            |
 
    Append `?pgbouncer=true&connection_limit=1` to the runtime URL. Transaction
    mode cannot use prepared statements.

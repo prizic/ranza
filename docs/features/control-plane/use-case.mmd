@@ -1,0 +1,54 @@
+%% Slices decide implementation order:
+%%   s1 a Prizic operator signs in with a second factor and, through audited functions only, provisions and suspends Organizations, changes what they have bought, resets a locked-out person's second factor and replays dead letters
+%%   s2 not built: plans and limits (CP-NB-01), managing operators from a screen (CP-NB-02), re-issuing an Owner invitation (CP-NB-03), audit entries an Organization can read (CP-NB-04)
+%% Refusals and contention are test cases, not use cases: they are rows in edge-cases.csv.
+%% State transitions are in states.mmd.
+flowchart TD
+
+  ADMIN["Operator: platform_admin<br/>everything below"]
+  BILLING["Operator: billing_admin<br/>suspends, reactivates, changes plans"]
+  SUPPORT["Operator: support_agent<br/>resets a second factor, replays dead letters"]
+  READONLY["Operator: ops_readonly<br/>reads everything, changes nothing"]
+  OWNER["Organization Owner<br/>receives the invitation link from the operator"]
+  PERSON["A locked-out person<br/>confirmed by the operator outside the system"]
+
+  subgraph S1["slice 1 &mdash; every act is a function, with a reason, and leaves one record"]
+    SIGNIN(["Sign in with a password and a second factor<br/>a person who is not an operator gets a 403"])
+    ENROL(["Enrol a second factor<br/>forced before anything else renders"])
+    CREATE(["Create an Organization<br/>with its first Property, subscription, modules and Owner invitation"])
+    STATUS(["Suspend or reactivate an Organization<br/>the database stops reaching its rows"])
+    PLAN(["Change subscription, modules and Property capabilities<br/>only what changed is sent"])
+    LOOKUP(["Find a person by exact address"])
+    RESET(["Reset their second factor<br/>factor deleted, every session ended"])
+    REPLAY(["Replay a dead letter<br/>shape shown, never values"])
+    READ(["Read Organizations, health and the audit trail"])
+    RECORD(["Write one immutable audit record<br/>who, what, why, before and after, request id"])
+  end
+
+  subgraph S2["Not this slice"]
+    PLANS(["Plans and limits"])
+    OPS(["Add or remove operators from a screen"])
+    REISSUE(["Re-issue an Owner invitation"])
+  end
+
+  ADMIN --> SIGNIN
+  BILLING --> SIGNIN
+  SUPPORT --> SIGNIN
+  READONLY --> SIGNIN
+  SIGNIN --> ENROL
+  ADMIN --> CREATE
+  CREATE -->|"link shown once"| OWNER
+  ADMIN --> STATUS
+  BILLING --> STATUS
+  ADMIN --> PLAN
+  BILLING --> PLAN
+  SUPPORT --> LOOKUP
+  LOOKUP --> RESET
+  PERSON -.->|"asks for help"| SUPPORT
+  SUPPORT --> REPLAY
+  READONLY --> READ
+  CREATE --> RECORD
+  STATUS --> RECORD
+  PLAN --> RECORD
+  RESET --> RECORD
+  REPLAY --> RECORD

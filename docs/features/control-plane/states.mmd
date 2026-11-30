@@ -1,0 +1,23 @@
+%% Lifecycles an operator moves: an Organization's standing, a person's second factor, and a dead letter (ADR 0070)
+%% Archiving is not offered here (CP-S1-27).
+stateDiagram-v2
+
+  state "Organization" as ORG {
+    [*] --> Active : created by a platform_admin, with its Property and Owner invitation
+    Active --> Suspended : platform_admin or billing_admin, with a reason
+    Suspended --> Active : platform_admin or billing_admin, with a reason
+    Active --> Archived : not offered by the Control Plane
+  }
+
+  state "A person's second factor" as MFA {
+    [*] --> Enrolled : the person enrols
+    Enrolled --> NotEnrolled : an operator resets it (factor deleted, every session ended)
+    NotEnrolled --> Enrolled : the next sign-in is sent to enrol again
+  }
+
+  state "Dead letter" as DL {
+    [*] --> Dead : the queue gave up after its attempts
+    Dead --> Queued : support_agent or platform_admin replays it, attempts reset
+    Queued --> Delivered : the worker handles it
+    Queued --> Dead : it fails again
+  }

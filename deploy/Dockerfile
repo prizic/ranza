@@ -112,7 +112,6 @@ ENV NODE_ENV=production PORT=3002 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/control-plane/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/control-plane/.next/static ./apps/control-plane/.next/static
-COPY --from=build --chown=node:node /repo/apps/control-plane/public ./apps/control-plane/public
 USER node
 EXPOSE 3002
 CMD ["node", "apps/control-plane/server.js"]

@@ -30,7 +30,7 @@ apps/                     separately deployable applications
   operator-workspace/     the main authenticated application
   storefront/             public marketing and lead capture
   guest-portal/           where a Guest or Resident sees their own Stay
-  control-plane/          Prizic-internal administration
+  control-plane/          Prizic personnel: provision and suspend Organizations, support, audit
   worker/                 everything that is not inside a request (NestJS, no HTTP)
 packages/
   platform/               host-agnostic reusable modules (generic subdomains)

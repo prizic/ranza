@@ -25,7 +25,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-const APPLICATIONS = ["operator-workspace", "guest-portal"];
+const APPLICATIONS = ["operator-workspace", "guest-portal", "control-plane"];
 
 const SETS_LOCALE = /\bsetRequestLocale\(locale\)/;
 

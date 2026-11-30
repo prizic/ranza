@@ -8,7 +8,7 @@ mechanism.
 
 |                      |                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`         | One build stage, then five targets: `migrate`, `workspace`, `portal`, `control-plane`, `worker`. Build context is the repository root                           |
+| `Dockerfile`         | One build stage, then five targets: `migrate`, `workspace`, `portal`, `control-plane`, `worker`. Build context is the repository root          |
 | `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, both applications and the worker, with Traefik labels for the host's reverse proxy        |
 | `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed |
 | `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                   |
