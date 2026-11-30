@@ -91,7 +91,8 @@ export interface OwnLeaveRequest {
 export interface StatementLine {
   lineId: string;
   postedAt: string;
-  businessDate: string;
+  /** Only a room night carries one; a payment or a manual charge has the day it was posted. */
+  businessDate: string | null;
   kind: string;
   source: string;
   paymentMethod: string | null;
@@ -464,7 +465,7 @@ export function createResidentSelfService(deps: StaysDeps) {
         tx.$queryRaw<
           (Omit<StatementLine, "postedAt" | "businessDate"> & {
             postedAt: Date;
-            businessDate: string;
+            businessDate: string | null;
           })[]
         >`
         select line_id as "lineId", posted_at as "postedAt",

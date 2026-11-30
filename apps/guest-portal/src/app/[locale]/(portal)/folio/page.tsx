@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { calendarDay, formatMoney, isSupportedLocale } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { EmptyState } from "@ranza/ui";
-import { formatDay } from "../../../../lib/format";
+import { formatDay, formatMoment } from "../../../../lib/format";
 import type { PaymentMethod } from "../../../../messages";
 import {
   readInstalments,
@@ -168,9 +168,15 @@ export default async function FolioPage({
                   {money(line.amountMinor, line.currency)}
                 </p>
                 <p className="text-step--1 text-muted-foreground">
-                  <time dateTime={line.businessDate}>
-                    {formatDay(line.businessDate, locale)}
-                  </time>
+                  {line.businessDate === null ? (
+                    <time dateTime={line.postedAt}>
+                      {formatMoment(line.postedAt, locale, stay.timezone)}
+                    </time>
+                  ) : (
+                    <time dateTime={line.businessDate}>
+                      {formatDay(line.businessDate, locale)}
+                    </time>
+                  )}
                 </p>
                 <p className="text-end text-step--1 text-muted-foreground tabular-nums">
                   {t("folio.balanceAfter", {

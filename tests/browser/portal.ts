@@ -35,6 +35,7 @@ export function theOrganization(): string {
  */
 export async function aResident(
   request: APIRequestContext,
+  at: string = testProperty(),
 ): Promise<{ email: string; stayId: string }> {
   const tag = randomUUID().slice(0, 8);
   const email = `e2e-resident-${tag}@example.test`;
@@ -62,7 +63,7 @@ export async function aResident(
     )
     .toBe("1");
 
-  const propertyId = testProperty();
+  const propertyId = at;
   // The Portal shows a Stay only where the Organization is entitled to Front
   // Office and the Property has the capability switched on (blueprint 3.5).
   psql(
