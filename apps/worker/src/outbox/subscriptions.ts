@@ -1,6 +1,7 @@
 import type { OutboxSubscription } from "@ranza/platform-outbox";
 import { depositEventRecordedSubscription } from "./deposit-event";
 import { folioLinePostedSubscription } from "./folio-line";
+import { payrollRunApprovedSubscription } from "./payroll-run";
 import { roomDirtySubscription } from "./room-dirty";
 import { roomMovedSubscription } from "./room-moved";
 import { roomReturnedSubscription } from "./room-returned";
@@ -10,7 +11,7 @@ import { webhookSubscriptions } from "./webhook-deliveries";
 /**
  * Which consumer wants which event.
  *
- * Five, and the last is one subscription per subscribable event.
+ * Six, and the last is one subscription per subscribable event.
  *
  *   - `staff.reach_changed` ends every session that Staff Member holds — the
  *     handler that makes Staff and permissions mean anything, because without
@@ -27,6 +28,9 @@ import { webhookSubscriptions } from "./webhook-deliveries";
  *     same table and the same shape as a departure, and the same later-word
  *     rule, so a room cleaned before the worker got there stays clean.
  *
+ *   - `payroll.approved` posts the run to the general ledger: wages expense
+ *     against salaries payable and the withholdings, derived from the run and
+ *     its payslips and never from the payload (ADR 0078).
  *   - every event an Organization can subscribe a webhook endpoint to is queued
  *     for delivery to each endpoint that asked for it (ADR 0045). The handler
  *     only queues; sending is `apps/worker/src/webhooks`, outside any
@@ -65,5 +69,6 @@ export const subscriptions: readonly OutboxSubscription[] = [
   roomReturnedSubscription,
   folioLinePostedSubscription,
   depositEventRecordedSubscription,
+  payrollRunApprovedSubscription,
   ...webhookSubscriptions,
 ];

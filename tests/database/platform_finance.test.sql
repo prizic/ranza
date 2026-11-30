@@ -257,8 +257,8 @@ select is(
       and qual ~ 'has_organization_wide_reach\(organization_id\)'
       and qual ~ 'has_organization_permission\(organization_id, ''finance.view_ledger''::text\)'
       and qual ~ 'can_use_capability_in_organization\(organization_id, ''billing_folios''::text, ''finance''::text\)'),
-  4,
-  'ACC-S2-02: all four read policies (the three ledger tables and accounting_periods) ask membership, whole-Organization reach, finance.view_ledger and the Folio finance capability'
+  10,
+  'ACC-S2-02: all ten read policies (the three ledger tables, accounting_periods and the six subledger tables) ask membership, whole-Organization reach, finance.view_ledger and the Folio finance capability'
 );
 
 -- ---------------------------------------------------------------------------
@@ -273,8 +273,8 @@ select lives_ok(
 
 select results_eq(
   $$select count(*)::integer from finance.accounts where organization_id = 'e2000002-0000-4000-8000-000000000001'$$,
-  $$values (16)$$,
-  'standard chart of accounts has 16 accounts'
+  $$values (17)$$,
+  'standard chart of accounts has 17 accounts'
 );
 
 select finance.ensure_default_accounts('e2000002-0000-4000-8000-000000000002');
@@ -451,7 +451,9 @@ select throws_ok(
 );
 
 select throws_ok(
-  $$truncate table finance.journal_entries, finance.journal_lines$$,
+  $$truncate table finance.journal_entries, finance.journal_lines,
+      finance.ar_invoices, finance.ar_allocations, finance.ar_invoice_voids,
+      finance.ap_bills, finance.ap_allocations, finance.ap_bill_voids$$,
   '42501', NULL,
   'ACC-S1-20: truncating journal entries is refused by append-only trigger'
 );
@@ -823,7 +825,7 @@ select is(
 
 select is(
   (select count(*)::int from finance.accounts),
-  16,
+  17,
   'ACC-S2-03: an Owner reads the chart of accounts, and only their own Organization''s'
 );
 

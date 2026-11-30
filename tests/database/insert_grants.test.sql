@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  170,
-  'the definer sweep looked at 170 functions; change this number deliberately');
+  177,
+  'the definer sweep looked at 177 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,8 +579,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  77,
-  'seventy-seven of them write, which is what makes the assertion above a test');
+  84,
+  'eighty-four of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -604,6 +604,13 @@ select is(
 -- manual or payroll entry, once), post_manual_journal_entry() (a balanced
 -- adjusting entry), and create_, close_ and reopen_accounting_period(), the
 -- last two writing the audit record in the same transaction.
+-- The subledgers (20260916021100) brought six more writers, each asking the same
+-- questions about the invoice's or bill's own Organization before it reads
+-- anything else: record_ar_invoice(), record_ar_payment() and void_ar_invoice(),
+-- and the payables' three. Every one posts its ledger entry in the same act.
+-- Payroll (20260916021200) brought the seventh, the worker's:
+-- post_payroll_run_to_ledger() names worker_organization_id() first and derives
+-- every posting from the run and its payslips, never from the event.
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
@@ -883,8 +890,11 @@ select set_eq(
         'read_data_export_stored_file',
         'reverse_journal_entry', 'post_manual_journal_entry',
         'create_accounting_period', 'close_accounting_period',
-        'reopen_accounting_period'],
-  'and they are exactly the hundred and seventy the design gives a reason for');
+        'reopen_accounting_period',
+        'record_ar_invoice', 'record_ar_payment', 'void_ar_invoice',
+        'record_ap_bill', 'record_ap_payment', 'void_ap_bill',
+        'post_payroll_run_to_ledger'],
+  'and they are exactly the hundred and seventy-seven the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
