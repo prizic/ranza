@@ -151,8 +151,8 @@ export async function CampaignsPanel({
                       {campaign.sentAt ? (
                         <p className="text-xs text-muted-foreground">
                           {formatDate(new Date(campaign.sentAt), locale, {
-                            dateStyle: "medium",
-                            timeStyle: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
                           })}
                         </p>
                       ) : null}

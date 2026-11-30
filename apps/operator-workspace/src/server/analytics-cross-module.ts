@@ -118,7 +118,6 @@ export interface CrossModulePorts {
 
 interface GateRow {
   organizationId: string;
-  timezone: string;
   maintenance: boolean;
   feedback: boolean;
   accounts: boolean;
@@ -189,23 +188,20 @@ async function revenueByCategory(
   const closed = new Set(
     report.days.filter((day) => day.state === "closed").map((day) => day.date),
   );
-  let moneyTotal = 0;
-  for (const [day, money] of detail.money) {
-    if (!closed.has(day)) continue;
-    moneyTotal +=
-      money.roomGrossMinor + money.roomCorrectionsMinor + money.otherMinor;
-  }
+  // Against the figure the screen shows above it, not against a total rebuilt
+  // from the rows these categories came from: that one cannot disagree.
+  const headline = report.figures?.totalRevenueMinor ?? 0;
   const revenue = categoryRevenueOf(
     closed,
     detail.categories,
-    moneyTotal,
+    headline,
     report.currency,
   );
   if (!revenue.reconciles) {
     console.error("analytics.cross_module.categories_do_not_add_up", {
       propertyId: report.propertyId,
       categoriesMinor: revenue.totalMinor,
-      revenueMinor: moneyTotal,
+      revenueMinor: headline,
     });
   }
   return { ok: true, value: revenue };
@@ -440,7 +436,6 @@ export async function buildCrossModuleReport(
   const propertyId = report.propertyId;
   const [gates] = await tx.$queryRaw<GateRow[]>`
     select property.organization_id::text as "organizationId",
-           property.timezone as "timezone",
            app.can_use_capability(property.id, 'maintenance', 'maintenance') as "maintenance",
            app.crm_reaches(property.organization_id, property.id, 'crm.view') as "feedback",
            app.crm_reaches(property.organization_id, null, 'crm.view') as "accounts"

@@ -284,9 +284,7 @@ export async function AccountDetailView({
             <li className="py-2" key={interaction.id}>
               <p className="text-sm text-muted-foreground">
                 {t(`interaction.kinds.${interaction.kind}`)} ·{" "}
-                {formatDate(new Date(interaction.occurredAt), locale, {
-                  dateStyle: "medium",
-                })}
+                {formatDate(new Date(interaction.occurredAt), locale, {})}
               </p>
               <p className="whitespace-pre-wrap">{interaction.summary}</p>
             </li>

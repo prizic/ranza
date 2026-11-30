@@ -1,12 +1,13 @@
 import path from "node:path";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { test } from "./hydration";
 
 import { messages } from "../../apps/operator-workspace/src/messages";
 import {
   OWNER_EMAIL,
   aStaffMemberHolding,
+  analyticsAtTheTestProperty,
   signIn,
   testProperty,
 } from "./front-desk";
@@ -341,4 +342,219 @@ test("a Guest's privacy tab says campaigns obey the consent log and links to it"
   );
   await link.click();
   await expect(page).toHaveURL(/\/crm\?.*tab=consent/);
+});
+
+/** Fills every language a campaign dialog offers, so the send language is covered. */
+async function fillCampaignWords(dialog: Locator) {
+  for (const language of ["Turkish", "English", "Arabic"]) {
+    const subject = dialog.getByLabel(`Subject in ${language}`);
+    if (await subject.count()) await subject.fill("Hello");
+    const body = dialog.getByLabel(`Message in ${language}`);
+    if (await body.count()) await body.fill("A short note");
+  }
+}
+
+test("a campaign is drafted, edited, sent and cancelled, and each change is kept", async ({
+  page,
+}) => {
+  const property = testProperty();
+  crmAt(property);
+  await signIn(page, OWNER_EMAIL);
+  const stamp = Date.now();
+  const sent = `Sent offer ${stamp}`;
+  const edited = `Edited offer ${stamp}`;
+  const withdrawn = `Withdrawn offer ${stamp}`;
+  await page.goto(crmUrl(property, "en", "&tab=campaigns"));
+
+  await page.getByRole("button", { name: crmWords.campaign.new }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByLabel(crmWords.campaign.name, { exact: true }).fill(sent);
+  await fillCampaignWords(dialog);
+  await dialog.getByRole("button", { name: crmWords.campaign.create }).click();
+  const row = page.getByRole("row").filter({ hasText: sent });
+  await expect(row).toContainText(crmWords.campaign.statuses.draft);
+
+  // Edit: the new name is what the list holds after a reload, not only on screen.
+  await row.getByRole("button", { name: crmWords.campaign.edit }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel(crmWords.campaign.name, { exact: true }).fill(edited);
+  await dialog
+    .getByRole("button", { name: crmWords.campaign.saveChanges })
+    .click();
+  await page.reload();
+  const editedRow = page.getByRole("row").filter({ hasText: edited });
+  await expect(editedRow).toContainText(crmWords.campaign.statuses.draft);
+
+  // Send: one confirmation, then the row says Sent and shows its counts.
+  await editedRow.getByRole("button", { name: crmWords.send.trigger }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: crmWords.send.submit })
+    .click();
+  await expect(editedRow).toContainText(crmWords.campaign.statuses.sent);
+  await page.reload();
+  await expect(page.getByRole("row").filter({ hasText: edited })).toContainText(
+    crmWords.campaign.statuses.sent,
+  );
+  await page.screenshot({ path: path.join(EVIDENCE, "campaign-sent.png") });
+
+  // A second draft is cancelled and stays cancelled.
+  await page.getByRole("button", { name: crmWords.campaign.new }).click();
+  dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel(crmWords.campaign.name, { exact: true })
+    .fill(withdrawn);
+  await fillCampaignWords(dialog);
+  await dialog.getByRole("button", { name: crmWords.campaign.create }).click();
+  const second = page.getByRole("row").filter({ hasText: withdrawn });
+  await second.getByRole("button", { name: crmWords.campaign.cancel }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: crmWords.campaign.cancelSubmit })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByRole("row").filter({ hasText: withdrawn }),
+  ).toContainText(crmWords.campaign.statuses.cancelled);
+});
+
+test("a segment is renamed and feedback is recorded and then answered, each kept", async ({
+  page,
+}) => {
+  const property = testProperty();
+  crmAt(property);
+  await signIn(page, OWNER_EMAIL);
+  const stamp = Date.now();
+
+  await page.goto(crmUrl(property, "en", "&tab=consent"));
+  await page.getByRole("button", { name: crmWords.segment.new }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel(crmWords.segment.name, { exact: true })
+    .fill(`Regulars ${stamp}`);
+  await dialog.getByRole("button", { name: crmWords.segment.create }).click();
+  const segment = page
+    .getByRole("row")
+    .filter({ hasText: `Regulars ${stamp}` });
+  await segment.getByRole("button", { name: crmWords.segment.edit }).click();
+  dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel(crmWords.segment.name, { exact: true })
+    .fill(`Loyal ${stamp}`);
+  await dialog
+    .getByRole("button", { name: crmWords.segment.saveChanges })
+    .click();
+  await page.reload();
+  await expect(page.locator("main")).toContainText(`Loyal ${stamp}`);
+  await expect(page.locator("main")).not.toContainText(`Regulars ${stamp}`);
+
+  await page.goto(crmUrl(property, "en", "&tab=feedback"));
+  await page.getByRole("button", { name: crmWords.feedback.record }).click();
+  dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel(crmWords.feedback.comment, { exact: true })
+    .fill(`Lovely stay ${stamp}`);
+  await dialog
+    .getByRole("button", { name: crmWords.feedback.recordSubmit })
+    .click();
+  const feedback = page
+    .getByRole("listitem")
+    .filter({ hasText: `Lovely stay ${stamp}` });
+  await expect(feedback).toBeVisible();
+  await feedback
+    .getByRole("button", { name: crmWords.feedback.answer })
+    .click();
+  dialog = page.getByRole("dialog");
+  await dialog
+    .getByLabel(crmWords.feedback.response, { exact: true })
+    .fill(`Thank you ${stamp}`);
+  await dialog
+    .getByRole("button", { name: crmWords.feedback.answerSubmit })
+    .click();
+  await page.reload();
+  const answered = page
+    .getByRole("listitem")
+    .filter({ hasText: `Lovely stay ${stamp}` });
+  await expect(answered).toContainText(`Thank you ${stamp}`);
+  // Answered once: the answer is not offered a second time.
+  await expect(
+    answered.getByRole("button", { name: crmWords.feedback.answer }),
+  ).toHaveCount(0);
+});
+
+test("a role that manages customers but may not send is offered no Send", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const property = testProperty();
+  crmAt(property);
+  const { email } = await aStaffMemberHolding(request, baseURL!, property, [
+    "crm.view",
+    "crm.manage",
+  ]);
+  await signIn(page, email);
+  await page.goto(crmUrl(property, "en", "&tab=campaigns"));
+  await expect(
+    page.getByRole("button", { name: crmWords.campaign.new }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: crmWords.send.trigger, exact: true }),
+  ).toHaveCount(0);
+});
+
+test("the readiness block reads the real housekeeping board", async ({
+  page,
+}) => {
+  // Three rooms (Room 1, Room 2, Suite 1) at a Property with housekeeping on.
+  const property = aSettledMonth();
+  crmAt(property.propertyId);
+  psql(
+    `insert into public.property_capabilities
+       (property_id, organization_id, capability_key, enabled)
+     values ('${property.propertyId}', '${organizationOf(property.propertyId)}', 'housekeeping', true)
+     on conflict (property_id, capability_key) do update set enabled = true`,
+  );
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(reportUrl(property.propertyId));
+  const readiness = page.getByRole("region", {
+    name: crossWords.readiness.heading,
+  });
+  await expect(readiness).toContainText(/\d+ of 3 rooms in service/);
+  await expect(readiness).not.toContainText(crossWords.notAvailable);
+});
+
+test("a period with no activity still shows the other departments, and says a Property with no board has none", async ({
+  page,
+}) => {
+  // The browser tests' own Property has no rooms: its current month has no
+  // activity and no board, so the report says so and still draws the rest.
+  const property = testProperty();
+  crmAt(property);
+  analyticsAtTheTestProperty();
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(`/en/analytics?property=${property}`);
+  await expect(page.locator("main")).toContainText(
+    messages.en.analytics.month.noActivityDescription,
+  );
+  const section = page.getByRole("region", { name: crossWords.heading });
+  await expect(section).toBeVisible();
+  await expect(
+    section.getByRole("region", { name: crossWords.outOfOrder.heading }),
+  ).toContainText("0 nights out of order");
+  await expect(
+    section.getByRole("region", { name: crossWords.readiness.heading }),
+  ).toContainText(crossWords.notAvailable);
+});
+
+test("the download link hands over the file", async ({ page }) => {
+  const property = aSettledMonth();
+  crmAt(property.propertyId);
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(reportUrl(property.propertyId));
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: crossWords.download }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("analytics-2026-02.csv");
 });

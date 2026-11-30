@@ -113,9 +113,7 @@ export async function FeedbackPanel({
                   ) : null}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {formatDate(new Date(row.createdAt), locale, {
-                    dateStyle: "medium",
-                  })}
+                  {formatDate(new Date(row.createdAt), locale, {})}
                 </p>
               </div>
               {row.comment ? (

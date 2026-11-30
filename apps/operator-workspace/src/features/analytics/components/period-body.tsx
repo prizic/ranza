@@ -58,12 +58,26 @@ export function PeriodBody({
   const t = useTranslations("analytics");
   const figures = report.figures;
 
+  // A period with no Stay and no charge has no rates to show, and it still has
+  // rooms out of order, rooms to make ready and Guests who said something, so
+  // the other departments are drawn under it rather than hidden with it.
   if (figures === null) {
     return (
-      <EmptyState
-        description={t("month.noActivityDescription")}
-        title={emptyTitle}
-      />
+      <>
+        <EmptyState
+          description={t("month.noActivityDescription")}
+          title={emptyTitle}
+        />
+        {cross ? (
+          <CrossModuleSection
+            availableNights={null}
+            currency={report.currency}
+            exportHref={exportHref}
+            locale={locale}
+            report={cross}
+          />
+        ) : null}
+      </>
     );
   }
 

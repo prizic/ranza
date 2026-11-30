@@ -154,10 +154,7 @@ export async function ConsentPanel({
                   {state.recordedAt ? (
                     <span className="text-sm text-muted-foreground">
                       {" "}
-                      ·{" "}
-                      {formatDate(new Date(state.recordedAt), locale, {
-                        dateStyle: "medium",
-                      })}
+                      · {formatDate(new Date(state.recordedAt), locale, {})}
                     </span>
                   ) : null}
                 </dd>
@@ -188,8 +185,8 @@ export async function ConsentPanel({
                     <TableRow key={row.id}>
                       <TableCell>
                         {formatDate(new Date(row.recordedAt), locale, {
-                          dateStyle: "medium",
-                          timeStyle: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
                         })}
                       </TableCell>
                       <TableCell>
@@ -218,9 +215,7 @@ export async function ConsentPanel({
                   <li className="py-2" key={interaction.id}>
                     <p className="text-sm text-muted-foreground">
                       {t(`interaction.kinds.${interaction.kind}`)} ·{" "}
-                      {formatDate(new Date(interaction.occurredAt), locale, {
-                        dateStyle: "medium",
-                      })}
+                      {formatDate(new Date(interaction.occurredAt), locale, {})}
                     </p>
                     <p className="whitespace-pre-wrap">{interaction.summary}</p>
                   </li>

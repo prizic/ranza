@@ -134,7 +134,9 @@ async function seedWorld(): Promise<void> {
   );
 }
 
-async function newProperty(): Promise<{ id: string; today: string }> {
+async function newProperty(
+  capabilities: readonly string[] = ["analytics", "crm", "maintenance"],
+): Promise<{ id: string; today: string }> {
   const id = randomUUID();
   await run(
     `insert into public.properties (id, organization_id, name, timezone, currency, business_date_cutoff)
@@ -142,7 +144,7 @@ async function newProperty(): Promise<{ id: string; today: string }> {
     id,
     ORG,
   );
-  for (const capability of ["analytics", "crm", "maintenance"]) {
+  for (const capability of capabilities) {
     await run(
       `insert into public.property_capabilities (property_id, organization_id, capability_key, enabled)
        values ($1::uuid, $2::uuid, $3, true)`,
@@ -652,6 +654,29 @@ describe("cross-module analytics against the database", () => {
       expect(cross.revenueByCategory).toEqual({ ok: false, reason: "denied" });
       expect(windowCsv).not.toMatch(/revenue_by_category,room/);
       expect(windowCsv).toContain("revenue_by_category,all,,,not_available");
+    },
+    BUDGET_MS,
+  );
+
+  it(
+    "out_of_order_is_denied_where_the_property_has_not_switched_maintenance_on",
+    async () => {
+      const bare = await newProperty(["analytics", "crm"]);
+      const report = await getWindowReport(MANAGER, bare.id, "30d");
+      const cross = await withOrganizationContext(
+        prisma,
+        { userId: MANAGER },
+        (tx) =>
+          buildCrossModuleReport(tx, noPorts, {
+            report: report!,
+            period: { start: report!.startDate, end: report!.endDate },
+            month: null,
+          }),
+      );
+      expect(cross.outOfOrder).toEqual({ ok: false, reason: "denied" });
+      // The same viewer at a Property that has it reads it, so the refusal is
+      // the Property's, not the viewer's.
+      expect((await crossFor(MANAGER)).cross.outOfOrder.ok).toBe(true);
     },
     BUDGET_MS,
   );

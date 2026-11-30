@@ -6,6 +6,8 @@
  * regression in would not announce itself by failing a query: which criteria a
  * segment may carry, and what a refusal is called.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AUDIENCE_BUCKETS,
@@ -124,5 +126,27 @@ describe("the Customers screen's vocabulary", () => {
     ] as const) {
       expect([...vocabulary[name]], name).toEqual([...module[name]]);
     }
+  });
+});
+
+describe("the Customers screen's dates", () => {
+  // formatDate supplies day, month and year itself, and Intl refuses those
+  // beside dateStyle or timeStyle, so a screen that passes either throws as it
+  // renders a row that has a date: a sent campaign, a consent record, feedback.
+  // None of them is on screen until the data exists, which is how this reached
+  // a browser run before it reached a person.
+  it("never hands formatDate a dateStyle or a timeStyle", () => {
+    const directory = path.resolve(
+      __dirname,
+      "../../apps/operator-workspace/src/features/crm/components",
+    );
+    const offenders = readdirSync(directory)
+      .filter((file) => file.endsWith(".tsx"))
+      .filter((file) =>
+        /\b(dateStyle|timeStyle)\b/.test(
+          readFileSync(path.join(directory, file), "utf8"),
+        ),
+      );
+    expect(offenders).toEqual([]);
   });
 });
