@@ -83,6 +83,31 @@ through a raw query came back shifted by the session's offset.
 (`app.resident_folio_balances()`). A Stay with no Folio has `balance: null`,
 which is not a zero balance (ADR 0015).
 
+## What a Resident does for themselves
+
+(RANZ-97, [ADR 0073](../../../docs/adr/0073-guest-portal-self-service-guardian-alerts-and-maintenance-escalation.md),
+proposed.) Each call takes the viewer's user id and the Stay id, and is one
+database function that proves the Stay is the caller's and asks the Resident
+form of the capability gate; none is a table grant.
+
+```ts
+await stays.readPortalInfo(userId, stayId); // Wi-Fi, phones, check-in, rules; null when none are set
+await stays.listAnnouncements(userId, stayId);
+await stays.acknowledgeAnnouncement(userId, stayId, announcementId); // once; a second tap returns the first moment
+await stays.askForService(userId, stayId, { category, title, details });
+await stays.reportFault(userId, stayId, { title, details, location });
+await stays.requestLeave(userId, stayId, { fromNight, toNight, reason });
+await stays.withdrawLeave(userId, stayId, requestId);
+await stays.readStatement(userId, stayId); // never the desk's own description of a line
+await stays.readInstalments(userId, stayId);
+```
+
+A refusal is a `ResidentRefusedError` whose `reason` is `unavailable`,
+`too_many_open`, `nights`, `notice` or `not_waiting`, so the screen words it; a
+value the table would refuse is a `ResidentInputError` before any statement.
+`OwnStay.offers` says which pages the Stay's Property offers. Hiding a page is
+courtesy: the function behind it refuses all the same.
+
 ## Rules
 
 - Receives its client; never constructs one and never reads `process.env`.

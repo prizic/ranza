@@ -12,6 +12,17 @@ words live.
   a booking confirmation and an overdue-instalment alert (to the Resident, or to
   the person who answers for them, the _veli_). An SMS is the text alone, with no
   subject and no markup.
+- **Writes to a guardian** (RANZ-112, ADR 0073): `createGuardianAlerts({ db })`
+  is the worker's pass over what a Resident's guardian is owed: an instalment
+  overdue for up to thirty days, a leave decided either way,
+  and a night missed with no leave. It reads what is due through
+  `app.guardian_alerts_pending()` in each Organization's context, renders in the
+  Organization's language (a leave message names the nights and never the
+  reason), and queues one message per channel the guardian has through
+  `notifications.enqueue_for_worker()`, one transaction per alert. A cause is
+  written once per channel however often the pass runs: the message key is the
+  idempotency. A failure is reported by Organization and error, never by
+  guardian, address or number.
 - **Queues** four of them, through the caller's transaction:
   `queueStaffInvitationEmail`, `queuePortalInvitationEmail`,
   `queueBookingConfirmationEmail`, `queueOverdueInstalmentAlert`. A password
@@ -38,7 +49,8 @@ words live.
 
 It does not decide _when_ a message is owed. Nothing here is subscribed to an
 event: `queueBookingConfirmationEmail` and `queueOverdueInstalmentAlert` exist
-and are tested, and nothing yet calls them (NT-DEF-01, NT-DEF-02). The two
+and are tested, and nothing yet calls them (NT-DEF-01, NT-DEF-02); the
+guardian's alerts are written by the worker's own pass, described above. The two
 invitations are called by the Workspace's own commands.
 
 The Turkish and Arabic copy was written without a native reader's review.

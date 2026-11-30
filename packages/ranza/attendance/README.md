@@ -31,7 +31,16 @@ await attendance.grantLeave(userId, { stayId, fromNight, toNight, reason });
 await attendance.returnFromLeave(userId, leaveId); // "ended" or "cancelled"
 await attendance.cancelLeave(userId, leaveId);
 await attendance.setCurfew(userId, propertyId, "23:00"); // or null: none
+await attendance.listLeaveRequests(userId, propertyId); // waiting first, then the last thirty days
+await attendance.decideLeaveRequest(userId, requestId, "approved", null); // or "declined" with a note
 ```
+
+A Resident asks for nights away through the Portal (`@ranza/stays`); the request
+is `attendance_leave_requests`, moves once, and has no update grant.
+`decideLeaveRequest` calls `app.decide_leave_request()`, which asks the five
+gates again and, on approval, writes the leave and its reason in the same
+transaction ([ADR 0073](../../../docs/adr/0073-guest-portal-self-service-guardian-alerts-and-maintenance-escalation.md),
+proposed). The audit record names the nights and never the reason or the note.
 
 `rollCall` and `figuresTonight` answer null for a Property out of the viewer's
 reach, one without the `attendance` capability, and a viewer holding neither

@@ -24,13 +24,31 @@ request holding it lets go.
   The line itself is the Folio's, posted through `@ranza/folios`, so a charge
   takes `finance.post_charge` and a mistake is a reversal on the Folio.
 
+- `maintenance_vendors`: who a Property calls out (MT-DEF-12), read and written
+  with `maintenance.manage`, retired and never deleted. A work order's vendor
+  name follows the vendor picked; a name typed instead lets go of the pick.
+- `maintenance_parts_used`: the parts fitted on a work order, append-only and
+  priceless: what a repair cost is on the work order, once.
+- Where a work order came from (`source_type`: manual, portal, guest_service,
+  housekeeping, preventive), the service request it was raised from, and the
+  date a planned service was due. None is in any request role's insert grant;
+  only `app.escalate_service_request_to_maintenance()`,
+  `app.report_room_issue_to_maintenance()`, the Portal's fault function and the
+  worker's `app.worker_generate_preventive_maintenance()` can say them. A work
+  order the plan raised has no reporter, and is the only one that may.
+  `createPreventiveMaintenance({ db })` is the worker's half: it lists which
+  Organizations have a service due, then raises them one transaction each.
+
 The tables, policies and triggers are in
 [`20260916004300_a_problem_is_reported_and_worked`](../../../prisma/migrations/20260916004300_a_problem_is_reported_and_worked/migration.sql)
 [`20260916004400_a_request_takes_a_room_out_of_order`](../../../prisma/migrations/20260916004400_a_request_takes_a_room_out_of_order/migration.sql),
 [`20260916004500_equipment_is_registered`](../../../prisma/migrations/20260916004500_equipment_is_registered/migration.sql),
 [`20260916004600_a_service_plan`](../../../prisma/migrations/20260916004600_a_service_plan/migration.sql)
 and
-[`20260916004700_what_a_repair_cost`](../../../prisma/migrations/20260916004700_what_a_repair_cost/migration.sql).
+[`20260916004700_what_a_repair_cost`](../../../prisma/migrations/20260916004700_what_a_repair_cost/migration.sql);
+vendors, parts, escalation and the plan's own work orders are in
+[`20260916018700_maintenance_escalation_vendors_and_parts`](../../../prisma/migrations/20260916018700_maintenance_escalation_vendors_and_parts/migration.sql),
+[ADR 0073](../../../docs/adr/0073-guest-portal-self-service-guardian-alerts-and-maintenance-escalation.md).
 Why out of order is `accommodation_units.status` held by requests is
 [ADR 0032](../../../docs/adr/0032-out-of-order-is-a-unit-status-a-maintenance-request-holds.md);
 the design is [`docs/features/maintenance/`](../../../docs/features/maintenance/).

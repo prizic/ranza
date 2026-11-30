@@ -95,6 +95,22 @@ src/
                              (five). Not how: that is @ranza/data-export and
                              fourteen functions. Names every failure it logs
     tokens.ts                injection token
+  guardian-alerts/
+    guardian-alerts.module.ts     wiring
+    guardian-alerts.service.ts    when to write to a guardian (five minutes).
+                                  Not who or what: that is
+                                  @ranza/adapter-notifications and two
+                                  functions. Logs counts, and a failure by
+                                  Organization, never a guardian or an address
+    tokens.ts                     injection token
+  maintenance/
+    maintenance.module.ts                wiring
+    preventive-maintenance.service.ts    when to raise a work order for a
+                                         service that is falling due (an
+                                         hour). Not whether it is due or
+                                         already raised: that is
+                                         @ranza/maintenance and two functions
+    tokens.ts                            injection token
   imports/
     imports.module.ts           wiring
     import-sweeper.service.ts   when to forget old imports' rows (an hour). Not
