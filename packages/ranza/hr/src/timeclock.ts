@@ -16,7 +16,8 @@ interface EntryRow {
   approvedAt: Date | null;
   note: string | null;
   userId: string | null;
-  employee: { firstName: string; lastName: string };
+  /** Null for the person's own clock when they may not read the directory. */
+  employee: { firstName: string; lastName: string } | null;
 }
 
 function toEntry(row: EntryRow, viewerId: string): TimeEntryRecord {
@@ -33,7 +34,9 @@ function toEntry(row: EntryRow, viewerId: string): TimeEntryRecord {
     id: row.id,
     propertyId: row.propertyId,
     employeeId: row.employeeId,
-    employeeName: `${row.employee.firstName} ${row.employee.lastName}`.trim(),
+    employeeName: row.employee
+      ? `${row.employee.firstName} ${row.employee.lastName}`.trim()
+      : "",
     clockInAt: row.clockInAt,
     clockOutAt: row.clockOutAt,
     breakMinutes: row.breakMinutes,
@@ -87,7 +90,17 @@ export function createTimeClock(deps: HrDeps) {
         if (!row) throw new HrRefusedError("clock_no_employee");
         return row.id;
       } catch (error: unknown) {
-        throw refusal(error);
+        const refused = refusal(error);
+        // The database answers a login with no employee record the way it
+        // answers any other refusal, so as not to say who is employed. Here it
+        // is the person's own login, and the screen has a better sentence.
+        if (
+          refused instanceof HrRefusedError &&
+          refused.reason === "not_permitted"
+        ) {
+          throw new HrRefusedError("clock_no_employee", { cause: error });
+        }
+        throw refused;
       }
     });
   }

@@ -40,7 +40,6 @@ import {
   withOrganizationContext,
 } from "../../packages/db/src";
 import {
-  calculatePlaceholderDeductions,
   createHrModule,
   HrInputError,
   HrRefusedError,
@@ -73,6 +72,35 @@ interface Fixture {
   outsider: string;
   /** A person with a login, whose access is withdrawn in one test. */
   linked: string;
+}
+
+/**
+ * A copy of the Organization's seeded Turkish rules in another currency or for
+ * another span. A new Organization is seeded from 2026-01-01 (ADR 0079); the
+ * suites approve 2025 periods too, so each is given an earlier span as well.
+ */
+async function copyRules(
+  organization: string,
+  currency: string,
+  from: string,
+  to: string | null,
+) {
+  await owner.$executeRawUnsafe(
+    `insert into public.hr_deduction_rules
+       (organization_id, country_code, currency, effective_from, effective_to,
+        code, label, rule_type, rate_ppm, brackets_json, flat_minor,
+        ceiling_minor, base, reduces_taxable_base, is_employer_cost)
+     select organization_id, country_code, $2, $3::date, $4::date,
+            code, label, rule_type, rate_ppm, brackets_json, flat_minor,
+            ceiling_minor, base, reduces_taxable_base, is_employer_cost
+       from public.hr_deduction_rules
+      where organization_id = $1::uuid and currency = 'TRY'
+        and effective_from = date '2026-01-01'`,
+    organization,
+    currency,
+    from,
+    to,
+  );
 }
 
 async function seed(label: string): Promise<Fixture> {
@@ -116,6 +144,7 @@ async function seed(label: string): Promise<Fixture> {
     f.south,
     f.organization,
   );
+  await copyRules(f.organization, "TRY", "2020-01-01", "2025-12-31");
   await owner.$executeRawUnsafe(
     `insert into public.subscriptions (organization_id, status)
      values ($1::uuid, 'active')`,
@@ -1003,18 +1032,22 @@ describe("payroll", () => {
           payslip.taxDeductionMinor -
           payslip.stampDutyMinor,
       );
-      expect(payslip).toMatchObject(
-        (({
-          socialSecurityMinor,
-          incomeTaxMinor,
-          stampDutyMinor,
-          netMinor,
-        }) => ({
-          socialSecurityDeductionMinor: socialSecurityMinor,
-          taxDeductionMinor: incomeTaxMinor,
-          stampDutyMinor,
-          netPayMinor: netMinor,
-        }))(calculatePlaceholderDeductions(payslip.grossPayMinor)),
+      // The same figures from the rules the run was calculated from: nothing
+      // about a payslip is read back from a float.
+      expect(payslip.stampDutyMinor).toBe(
+        Number(
+          (BigInt(payslip.grossPayMinor) * 7_590n + 500_000n) / 1_000_000n,
+        ),
+      );
+      const employeeLines = payslip.lines.filter(
+        (line) => !line.isEmployerCost,
+      );
+      expect(
+        employeeLines.reduce((sum, line) => sum + line.amountMinor, 0),
+      ).toBe(
+        payslip.socialSecurityDeductionMinor +
+          payslip.taxDeductionMinor +
+          payslip.stampDutyMinor,
       );
     }
   });
@@ -1165,35 +1198,46 @@ describe("payroll", () => {
     );
   });
 
-  it("HR-S1-33: a run in two currencies is refused and says so", async () => {
+  it("HR-S1-33: two currencies are two runs; a currency with no rules is refused and says so", async () => {
     await hr.registerEmployee(currencies.manager, anEmployee(currencies));
     await hr.registerEmployee(
       currencies.manager,
       anEmployee(currencies, { currency: "EUR" }),
     );
 
+    // No euro rules yet: that currency cannot be paid, and the lira still can.
     const preview = await hr.payrollSummary(
       currencies.manager,
       currencies.organization,
       "2026-09",
+      { currency: "EUR" },
     );
     expect(preview).toMatchObject({
       status: "draft",
-      currency: null,
-      blocker: "mixed_currency",
+      currency: "EUR",
+      blocker: "no_deduction_rules",
     });
     await expect(
       hr.approvePayroll(currencies.manager, {
         organizationId: currencies.organization,
         period: "2026-09",
+        currency: "EUR",
       }),
-    ).rejects.toMatchObject({ reason: "payroll_mixed_currency" });
+    ).rejects.toMatchObject({ reason: "payroll_no_deduction_rules" });
     expect(
       await count(
         `select count(*) as n from public.hr_payroll_runs where organization_id = $1::uuid`,
         currencies.organization,
       ),
     ).toBe(0);
+
+    // Naming no currency in a period with two is not a guess.
+    await expect(
+      hr.approvePayroll(currencies.manager, {
+        organizationId: currencies.organization,
+        period: "2026-09",
+      }),
+    ).rejects.toMatchObject({ reason: "payroll_currency_required" });
   });
 
   it("HR-S1-34: a currency that is not one is refused", async () => {
