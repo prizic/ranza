@@ -17,5 +17,12 @@ export default defineConfig({
     // connections.
     globalSetup: ["./tests/integration/local-database.ts"],
     fileParallelism: false,
+    // These tests talk to a real database, and CI's runs on a shared machine:
+    // in the first CI run of this suite, two Reservations-list tests took 2.7s
+    // per list query (50 to 190ms on a developer machine) and a test that
+    // lists twice crossed vitest's 5s default. A timeout is a ceiling on a
+    // hang, not a budget — a test that hangs still fails, a few seconds later.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });
