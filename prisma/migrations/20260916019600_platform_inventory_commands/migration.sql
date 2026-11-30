@@ -662,6 +662,16 @@ begin
 
   why := inventory.clean_reason(why);
 
+  -- Two people pressing Reverse on one movement, or on the two legs of one
+  -- transfer, must be told "already reversed" and not whatever the stock guard
+  -- happens to say second. The check below reads committed rows, so it has to
+  -- run after whoever is ahead has committed: one lock per movement, or per
+  -- pair, taken before looking.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(
+      'inventory:reverse:' || least(original.id, coalesce(original.paired_movement_id, original.id))::text,
+      0));
+
   if original.movement_type = 'reversal'
      or exists (
           select 1 from inventory.movements as answer

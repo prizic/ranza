@@ -781,7 +781,8 @@ select is(
       and location_id = 'c4000004-0000-4000-8000-000000000001'
       and reason is not null),
   (select count(*)::int from inventory.movements
-    where movement_type in ('receipt', 'issue')),
+    where movement_type in ('receipt', 'issue')
+      and organization_id = 'c2000002-0000-4000-8000-000000000001'),
   'INV-S7-01: every receipt and issue has an audit record naming who, where and why');
 
 select is(
@@ -793,7 +794,8 @@ select is(
   'INV-S7-02: a reversal is audited against the movement it answers, with its reason');
 
 select is(
-  (select count(*)::int from audit.records where action = 'inventory.stock_transferred'),
+  (select count(*)::int from audit.records
+    where action = 'inventory.stock_transferred' and organization_id = 'c2000002-0000-4000-8000-000000000001'),
   2,
   'INV-S7-03: a transfer is audited once, not once a leg, and a replay or a refusal writes none');
 
@@ -801,7 +803,7 @@ select is(
   (select count(*)::int from outbox.events
     where event_type = 'inventory.movement_posted'
       and organization_id = 'c2000002-0000-4000-8000-000000000001'),
-  (select count(*)::int from inventory.movements),
+  (select count(*)::int from inventory.movements where organization_id = 'c2000002-0000-4000-8000-000000000001'),
   'INV-S7-04: every movement publishes inventory.movement_posted, and nothing else does');
 
 select is(

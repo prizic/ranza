@@ -373,6 +373,15 @@ importers:
         specifier: 0.28.2
         version: 0.28.2
 
+  packages/adapters/ranza-inventory:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@ranza/platform-inventory':
+        specifier: workspace:*
+        version: link:../../platform/inventory
+
   packages/adapters/ranza-notifications:
     dependencies:
       '@ranza/db':
@@ -451,6 +460,12 @@ importers:
         version: link:../../db
 
   packages/platform/finance:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
+  packages/platform/inventory:
     dependencies:
       '@ranza/db':
         specifier: workspace:*
