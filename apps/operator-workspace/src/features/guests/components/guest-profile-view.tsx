@@ -141,11 +141,19 @@ export function GuestProfileView({
             rows={[
               [
                 t("profile.fields.email"),
-                profile.email ?? t("profile.fields.none"),
+                profile.email ? (
+                  <bdi dir="ltr">{profile.email}</bdi>
+                ) : (
+                  t("profile.fields.none")
+                ),
               ],
               [
                 t("profile.fields.phone"),
-                profile.phone ?? t("profile.fields.none"),
+                profile.phone ? (
+                  <bdi dir="ltr">{profile.phone}</bdi>
+                ) : (
+                  t("profile.fields.none")
+                ),
               ],
               [
                 t("profile.fields.gender"),

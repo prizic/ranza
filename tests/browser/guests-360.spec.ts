@@ -387,11 +387,16 @@ for (const [locale, direction, tab] of [
   ["ar", "rtl", "الخصوصية وKVKK"],
 ] as const) {
   test(`the_guest_screens_are_laid_out_in_${locale}`, async ({ page }) => {
-    const guest = aGuest(`Lang ${tag()}`);
+    const phone = "+90 532 111 22 33";
+    const guest = aGuest(`Lang ${tag()}`, { phone });
     await signIn(page);
     await openProfile(page, guest, locale);
     await expect(page.locator("html")).toHaveAttribute("dir", direction);
     await expect(page.getByRole("tab", { name: tab })).toBeVisible();
+    // A telephone number keeps its own direction inside Arabic text.
+    await expect(
+      page.locator(`bdi[dir="ltr"]`, { hasText: phone }),
+    ).toBeVisible();
     await page.goto(`/${locale}/guests?property=${propertyId}`);
     await expect(page.locator("html")).toHaveAttribute("dir", direction);
   });

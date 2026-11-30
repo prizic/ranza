@@ -162,9 +162,12 @@ export function GuestDirectoryView({
                       {entry.fullName}
                     </Link>
                   </TableCell>
-                  <TableCell className="text-muted-foreground" dir="auto">
-                    {[entry.email, entry.phone].filter(Boolean).join(" · ") ||
-                      t("profile.fields.none")}
+                  <TableCell className="text-muted-foreground">
+                    <ContactLine
+                      email={entry.email}
+                      phone={entry.phone}
+                      none={t("profile.fields.none")}
+                    />
                   </TableCell>
                   <TableCell className="text-end tabular-nums">
                     {entry.reservationCount}
@@ -290,13 +293,39 @@ function Side({ side }: { side: DuplicateCandidate["first"] }) {
   return (
     <div className="grid gap-0.5 text-sm">
       <span className="font-medium">{side.fullName}</span>
-      <span className="text-muted-foreground" dir="auto">
-        {[side.email, side.phone].filter(Boolean).join(" · ") ||
-          t("profile.fields.none")}
+      <span className="text-muted-foreground">
+        <ContactLine
+          email={side.email}
+          phone={side.phone}
+          none={t("profile.fields.none")}
+        />
       </span>
       <span className="text-muted-foreground">
         {t("duplicates.bookings", { count: side.reservationCount })}
       </span>
     </div>
+  );
+}
+
+/**
+ * An address and a telephone number are left-to-right whatever the page's
+ * direction: isolated, so Arabic does not reorder their digits.
+ */
+function ContactLine({
+  email,
+  phone,
+  none,
+}: {
+  email: string | null;
+  phone: string | null;
+  none: string;
+}) {
+  if (!email && !phone) return none;
+  return (
+    <>
+      {email ? <bdi dir="ltr">{email}</bdi> : null}
+      {email && phone ? " · " : null}
+      {phone ? <bdi dir="ltr">{phone}</bdi> : null}
+    </>
   );
 }
