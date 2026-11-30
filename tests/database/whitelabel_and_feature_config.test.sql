@@ -402,7 +402,8 @@ select ok(
 
 reset role;
 insert into wl_ids (name, id, token)
-select hostname, id, verification_token from public.brand_custom_domains;
+select hostname, id, verification_token from public.brand_custom_domains
+ where organization_id::text like 'e2000000-%';
 set local role ranza_app;
 
 -- Who may claim and who may prove.

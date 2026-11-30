@@ -41,8 +41,7 @@ export const defaultBrandVariables = {
 } as CSSProperties;
 
 /** The four typefaces a brand may choose between; each is bundled with the product. */
-export type TypographyName =
-  "geist" | "inter" | "ibm_plex" | "editorial_serif";
+export type TypographyName = "geist" | "inter" | "ibm_plex" | "editorial_serif";
 
 /**
  * The font stack a typography preset sets, as the one theme token that carries

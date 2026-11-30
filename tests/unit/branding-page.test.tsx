@@ -29,6 +29,9 @@ const PROPERTY = {
   organizationName: "Deniz Otelleri",
 };
 const DEFAULT_BRAND = {
+  brandName: null,
+  typographyPreset: "geist",
+  terminology: {},
   primaryColor: null,
   primaryForeground: null,
   primaryText: null,
@@ -145,6 +148,9 @@ describe("the Branding page", () => {
       canManage: true,
       reason: null,
       brand: DEFAULT_BRAND,
+      emailSender: { name: null, address: null, verified: false },
+      domains: [],
+      overrides: [],
     });
     await show();
     expect(screen.getByLabelText(/Colour \(#rrggbb\)/)).toBeInTheDocument();

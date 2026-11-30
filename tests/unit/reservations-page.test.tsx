@@ -51,6 +51,10 @@ vi.mock("../../apps/operator-workspace/src/server/front-office", () => ({
   createBookingGroup: vi.fn(),
   releaseLapsedQuotes: vi.fn(),
 }));
+vi.mock("../../apps/operator-workspace/src/server/saved-views", () => ({
+  savedViews: async () => [],
+}));
+
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   FRONT_DESK_CAPABILITY: {
     moduleKey: "front_office",

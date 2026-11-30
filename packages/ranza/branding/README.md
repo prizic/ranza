@@ -2,7 +2,10 @@
 
 White-label presentation per Organization (blueprint 2 "White-label
 Configuration", 3.1, 8; story 29): one brand colour and one logo, set by the
-Organization and drawn by the Guest/Resident Portal.
+Organization and drawn by the Guest/Resident Portal, and since
+[ADR 0081](../../../docs/adr/0081-white-label-domains-feature-configuration-and-command-palette.md)
+a brand name, a typeface, four renameable words, an email sender identity,
+custom domains proved by DNS and a brand per Property.
 [ADR 0046](../../../docs/adr/0046-an-organization-brands-the-portal-with-one-colour-and-one-logo.md)
 says why it is this small; [`docs/features/branding/`](../../../docs/features/branding/edge-cases.csv)
 says what it owes.
@@ -35,6 +38,22 @@ await branding.logoOf(userId, organizationId); // the bytes, for the preview
 // A Resident, on the runtime connection (apps/guest-portal).
 await branding.stayBrands(userId); // one per own current Stay, by Stay id
 await branding.logoOfStay(userId, stayId);
+
+// Identity, custom domains and Property brands (ADR 0081), on the runtime
+// connection. A domain is claimed, then proved by a DNS TXT record whose token
+// the database chose; only the database moves it to `verified`.
+await branding.addDomain(userId, { organizationId, hostname, propertyId }); // propertyId optional
+await branding.verifyDomain(userId, domainId); // reads _ranza.<hostname>
+await branding.disableDomain(userId, domainId);
+await branding.saveOverride(userId, {
+  organizationId,
+  propertyId,
+  brandName,
+  accentColor,
+  typographyPreset,
+});
+await branding.resolveByHost(host); // no session: the Portal's Host header
+await branding.senderIdentity(userId, organizationId); // only on a verified domain
 
 // Pure: what the screen shows while somebody is still choosing.
 assessBrandColor("#e67e22"); // { status: "ok", foreground: "#000000", textColor: "#a35200", … }

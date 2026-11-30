@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Bookmark, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { SupportedLocale } from "@ranza/i18n";
 import {
@@ -57,7 +57,6 @@ export function SavedViewsBar({
 }) {
   const t = useTranslations("palette.views");
   const router = useRouter();
-  const pathname = usePathname();
   const search = useSearchParams();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");

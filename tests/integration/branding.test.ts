@@ -408,6 +408,9 @@ describe("branding an Organization", () => {
 
     const settings = await branding.brandSettings(f.admin, f.organization);
     expect(settings.brand).toEqual({
+      brandName: null,
+      typographyPreset: "geist",
+      terminology: {},
       primaryColor: null,
       primaryForeground: null,
       primaryText: null,
@@ -417,6 +420,9 @@ describe("branding an Organization", () => {
     expect(await branding.stayBrands(f.resident)).toEqual([
       {
         stayId: f.residentStay,
+        brandName: null,
+        typographyPreset: "geist",
+        terminology: {},
         primaryColor: null,
         primaryForeground: null,
         primaryText: null,
@@ -589,15 +595,20 @@ describe("branding an Organization", () => {
 
     for (const person of [f.manager, f.frontDesk]) {
       const settings = await branding.brandSettings(person, f.organization);
-      expect(settings).toEqual({
+      expect(settings).toMatchObject({
         canManage: false,
         reason: "unavailable",
         brand: {
+          brandName: null,
+          typographyPreset: "geist",
+          terminology: {},
           primaryColor: null,
           primaryForeground: null,
           primaryText: null,
           logo: null,
         },
+        domains: [],
+        overrides: [],
       });
       expect(await branding.logoOf(person, f.organization)).toBeNull();
     }
@@ -618,16 +629,33 @@ describe("branding an Organization", () => {
   it("BR-S1-34: an Organization that never branded reads as the default", async () => {
     const f = await seed("never");
     expect(await branding.stayBrands(f.resident)).toEqual([]);
-    expect(await branding.brandSettings(f.admin, f.organization)).toEqual({
-      canManage: true,
-      reason: null,
-      brand: {
-        primaryColor: null,
-        primaryForeground: null,
-        primaryText: null,
-        logo: null,
+    expect(await branding.brandSettings(f.admin, f.organization)).toMatchObject(
+      {
+        canManage: true,
+        reason: null,
+        brand: {
+          brandName: null,
+          typographyPreset: "geist",
+          terminology: {},
+          primaryColor: null,
+          primaryForeground: null,
+          primaryText: null,
+          logo: null,
+        },
+        emailSender: { name: null, address: null, verified: false },
+        domains: [],
+        // Every Property is listed, none yet carrying a brand of its own.
+        overrides: [
+          {
+            propertyId: expect.any(String),
+            propertyName: "Brand House never",
+            brandName: null,
+            accentColor: null,
+            typographyPreset: null,
+          },
+        ],
       },
-    });
+    );
     // Resetting nothing is not an error and records nothing.
     await branding.resetBrand(f.admin, f.organization);
     expect(await records(f.organization, "branding.reset")).toBe(0);

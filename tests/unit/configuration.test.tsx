@@ -84,6 +84,13 @@ vi.mock("next-intl/server", () => ({
 const PROPERTY = "cf000003-0000-4000-8000-000000000001";
 const ORGANIZATION = "cf000002-0000-4000-8000-000000000001";
 
+vi.mock(
+  "../../apps/operator-workspace/src/server/feature-configuration-read",
+  () => ({
+    featureConfigurationAt: async () => null,
+  }),
+);
+
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   CONFIGURATION_CAPABILITY: {
     moduleKey: "platform_core",

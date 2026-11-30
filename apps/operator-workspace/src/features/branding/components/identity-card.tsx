@@ -102,7 +102,9 @@ export function IdentityCard({
   const shownSenderName = senderName ?? saved.senderName;
   const shownSenderAddress = senderAddress ?? saved.senderAddress;
   const termOf = (label: string, language: string) =>
-    terms[termKey(label, language)] ?? saved.terms[termKey(label, language)]!;
+    terms[termKey(label, language)] ??
+    saved.terms[termKey(label, language)] ??
+    "";
 
   const dirty =
     shownName !== saved.brandName ||

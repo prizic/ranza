@@ -19,6 +19,15 @@ vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(route.search),
 }));
 
+// The palette in the header asks the server for saved views and for search
+// results; neither is what this suite is about, and both need a request.
+vi.mock("../../apps/operator-workspace/src/server/saved-views", () => ({
+  savedViews: async () => [],
+}));
+vi.mock("../../apps/operator-workspace/src/server/search", () => ({
+  searchProperty: async () => ({ guests: [] }),
+}));
+
 const { WorkspacePageBar } =
   await import("../../apps/operator-workspace/src/app/[locale]/(workspace)/workspace-page-bar");
 const { WorkspaceHomeProvider, HomeButton } =

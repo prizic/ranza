@@ -33,6 +33,7 @@ const { navigation } = vi.hoisted(() => ({
       throw new Error(`redirect ${to}`);
     },
     usePathname: () => "/en/finance",
+    useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
     useSearchParams: () => new URLSearchParams(),
   }),
 }));
@@ -46,6 +47,10 @@ vi.mock("next-intl/server", () => ({
     createTranslator({ locale: "en", messages: messages.en as never }),
   setRequestLocale: vi.fn(),
 }));
+vi.mock("../../apps/operator-workspace/src/server/saved-views", () => ({
+  savedViews: async () => [],
+}));
+
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   FOLIO_CAPABILITY: { moduleKey: "billing_folios", capabilityKey: "finance" },
   POST_CHARGE_PERMISSION: "finance.post_charge",

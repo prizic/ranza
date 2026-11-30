@@ -46,7 +46,7 @@ test("WL-S1-02: the Branding screen previews the typeface it names and saves a b
   });
 });
 
-test("WL-S3-09: Ctrl+K opens the palette, finds a Guest, and Enter opens them", async ({
+test("WL-S3-18: Ctrl+K opens the palette, finds a Guest, and Enter opens them", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
@@ -81,7 +81,7 @@ test("WL-S3-09: Ctrl+K opens the palette, finds a Guest, and Enter opens them", 
   ).toBeHidden();
 });
 
-test("WL-S3-10: the palette is Arabic and right to left in Arabic", async ({
+test("WL-S3-19: the palette is Arabic and right to left in Arabic", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
@@ -97,7 +97,7 @@ test("WL-S3-10: the palette is Arabic and right to left in Arabic", async ({
   await page.screenshot({ path: path.join(EVIDENCE, "palette-ar.png") });
 });
 
-test("WL-S3-04: a view is saved from the filters in the address and applied again", async ({
+test("WL-S3-20: a view is saved from the filters in the address and applied again", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
@@ -119,7 +119,7 @@ test("WL-S3-04: a view is saved from the filters in the address and applied agai
   );
 });
 
-test("WL-S3-04: the Reservations tab follows the address in both directions", async ({
+test("WL-S3-21: the Reservations tab follows the address in both directions", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);

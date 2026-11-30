@@ -151,7 +151,7 @@ afterAll(async () => {
 });
 
 describe("a brand beyond a colour (WL-S1-01..06)", () => {
-  it("saves a name, a typography preset, terminology and a sender, and reads them back", async () => {
+  it("WL-S1-01: saves a name, a typography preset, terminology and a sender, and reads them back", async () => {
     const f = await seed("brand");
     await branding.saveBrand(f.admin, {
       organizationId: f.organization,
@@ -178,7 +178,7 @@ describe("a brand beyond a colour (WL-S1-01..06)", () => {
     expect(await actions(f.organization, "branding.changed")).toBe(1);
   });
 
-  it("refuses markup, an unknown label, an unknown preset and a header-injecting name before any statement", async () => {
+  it("WL-S1-02: refuses markup, an unknown label, an unknown preset and a header-injecting name before any statement", async () => {
     const f = await seed("invalid");
     const refused = async (input: Record<string, unknown>) => {
       await expect(
@@ -199,7 +199,7 @@ describe("a brand beyond a colour (WL-S1-01..06)", () => {
     expect(await actions(f.organization, "branding.changed")).toBe(0);
   });
 
-  it("is read by a manager who may not manage the brand as nothing, and refused on save", async () => {
+  it("WL-S1-04: is read by a manager who may not manage the brand as nothing, and refused on save", async () => {
     const f = await seed("denied");
     const settings = await branding.brandSettings(f.frontDesk, f.organization);
     expect(settings.canManage).toBe(false);
@@ -212,7 +212,7 @@ describe("a brand beyond a colour (WL-S1-01..06)", () => {
     ).rejects.toBeInstanceOf(BrandingRefusedError);
   });
 
-  it("resets the name, typography and labels with the colour and the logo, and records it", async () => {
+  it("WL-S1-20: resets the name, typography and labels with the colour and the logo, and records it", async () => {
     const f = await seed("reset");
     await branding.saveBrand(f.admin, {
       organizationId: f.organization,
@@ -230,7 +230,7 @@ describe("a brand beyond a colour (WL-S1-01..06)", () => {
 });
 
 describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
-  it("is pending until the record carries the database's token, then resolves a brand with no session", async () => {
+  it("WL-S1-08: is pending until the record carries the database's token, then resolves a brand with no session", async () => {
     const f = await seed("domain");
     await branding.saveBrand(f.admin, {
       organizationId: f.organization,
@@ -282,14 +282,14 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     expect(await actions(f.organization, "branding.domain_verified")).toBe(1);
   });
 
-  it("answers a Host header that is not a hostname with nothing, and asks the database nothing", async () => {
+  it("WL-S1-07: answers a Host header that is not a hostname with nothing, and asks the database nothing", async () => {
     expect(await branding.resolveByHost("127.0.0.1:3048")).toBeNull();
     expect(await branding.resolveByHost("localhost")).toBeNull();
     expect(await branding.resolveByHost("a b.example")).toBeNull();
     expect(await branding.resolveByHost("")).toBeNull();
   });
 
-  it("will not let a second Organization verify a hostname already proved", async () => {
+  it("WL-S1-11: will not let a second Organization verify a hostname already proved", async () => {
     const first = await seed("first");
     const second = await seed("second");
     const hostname = `shared-${TAG}.example`;
@@ -315,7 +315,7 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     ).toBe("verified");
   });
 
-  it("disables a domain, which stops resolving it, and refuses a manager without branding rights", async () => {
+  it("WL-S1-09: disables a domain, which stops resolving it, and refuses a manager without branding rights", async () => {
     const f = await seed("disable");
     const domain = await branding.addDomain(f.admin, {
       organizationId: f.organization,
@@ -333,7 +333,7 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     expect(await actions(f.organization, "branding.domain_disabled")).toBe(1);
   });
 
-  it("says the resolver is unavailable, and keeps the cause, when the lookup itself fails", async () => {
+  it("WL-S1-21: says the resolver is unavailable, and keeps the cause, when the lookup itself fails", async () => {
     const f = await seed("resolver");
     const broken = createBrandingModule({
       db: prisma,
@@ -355,7 +355,7 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     });
   });
 
-  it("cannot verify without a DNS lookup configured", async () => {
+  it("WL-S1-21: cannot verify without a DNS lookup configured", async () => {
     const f = await seed("nolookup");
     const bare = createBrandingModule({ db: prisma });
     const domain = await bare.addDomain(f.admin, {
@@ -367,7 +367,7 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
     });
   });
 
-  it("uses the sender address only on a verified domain of the Organization", async () => {
+  it("WL-S1-18: uses the sender address only on a verified domain of the Organization", async () => {
     const f = await seed("sender");
     await branding.saveBrand(f.admin, {
       organizationId: f.organization,
@@ -388,7 +388,7 @@ describe("a custom domain is proved by DNS (WL-S1-07..11)", () => {
 });
 
 describe("a Property's own brand (WL-S1-12..15)", () => {
-  it("overrides the name and accent for one Property and inherits the rest", async () => {
+  it("WL-S1-13: overrides the name and accent for one Property and inherits the rest", async () => {
     const f = await seed("override");
     await branding.saveBrand(f.admin, {
       organizationId: f.organization,
@@ -417,7 +417,7 @@ describe("a Property's own brand (WL-S1-12..15)", () => {
     ).toBe(1);
   });
 
-  it("records nothing when nothing changed, and refuses a front desk", async () => {
+  it("WL-S1-13: records nothing when nothing changed, and refuses a front desk", async () => {
     const f = await seed("override-same");
     const input = {
       organizationId: f.organization,
@@ -438,7 +438,7 @@ describe("a Property's own brand (WL-S1-12..15)", () => {
 });
 
 describe("Feature Configuration (WL-S2-*)", () => {
-  it("changes the default language, once, with who and why", async () => {
+  it("WL-S2-01: changes the default language, once, with who and why", async () => {
     const f = await seed("locale");
     expect(
       await core.setDefaultLocale(f.admin, {
@@ -475,7 +475,7 @@ describe("Feature Configuration (WL-S2-*)", () => {
     ).rejects.toMatchObject({ refusal: "unknown" });
   });
 
-  it("lists only the modules the Organization holds in the capabilities panel", async () => {
+  it("WL-S2-14: lists only the modules the Organization holds in the capabilities panel", async () => {
     const f = await seed("panel");
     const section = await core.featureConfiguration(f.admin, f.property);
     const modules = new Set(section?.capabilities.map((row) => row.moduleKey));
@@ -484,7 +484,7 @@ describe("Feature Configuration (WL-S2-*)", () => {
     expect(modules.has("analytics")).toBe(false);
   });
 
-  it("switches an entitled capability and refuses one the Subscription does not hold", async () => {
+  it("WL-S2-03: switches an entitled capability and refuses one the Subscription does not hold", async () => {
     const f = await seed("switch");
     await core.setCapabilityEnabled(f.admin, {
       propertyId: f.property,
@@ -535,7 +535,7 @@ describe("Feature Configuration (WL-S2-*)", () => {
     ).rejects.toMatchObject({ refusal: "cannot_switch_off" });
   });
 
-  it("resolves a setting down the chain and records each change", async () => {
+  it("WL-S2-07: resolves a setting down the chain and records each change", async () => {
     const f = await seed("scopes");
     const set = (
       scope: "organization" | "property" | "department",
@@ -594,7 +594,7 @@ describe("Feature Configuration (WL-S2-*)", () => {
     ).rejects.toMatchObject({ refusal: "unknown" });
   });
 
-  it("refuses a change with no reason before touching the database", async () => {
+  it("WL-S2-13: refuses a change with no reason before touching the database", async () => {
     const f = await seed("reason");
     await expect(
       core.setDefaultLocale(f.admin, {
@@ -605,7 +605,7 @@ describe("Feature Configuration (WL-S2-*)", () => {
     ).rejects.toMatchObject({ refusal: "invalid_reason" });
   });
 
-  it("shows nothing of the Organization to the front desk, which lacks the permission", async () => {
+  it("WL-S2-12: shows nothing of the Organization to the front desk, which lacks the permission", async () => {
     const f = await seed("fd");
     const section = await core.featureConfiguration(f.frontDesk, f.property);
     expect(section?.mayManage ?? false).toBe(false);
