@@ -578,8 +578,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  217,
-  'the definer sweep looked at 217 functions; change this number deliberately');
+  236,
+  'the definer sweep looked at 236 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -590,9 +590,18 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  112,
-  'one hundred and twelve of them write, which is what makes the assertion above a test');
+  128,
+  'one hundred and twenty-eight of them write, which is what makes the assertion above a test');
 
+-- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
+-- every writer asks its caller first, through app.crm_reaches() or the
+-- capability and reach functions beside it. The fifteen commands are the only
+-- way a CRM row is written, because ranza_app holds SELECT and nothing else on
+-- the nine tables; send_crm_campaign() is the sixteenth and the only one that
+-- also queues messages, deciding each recipient once through app.crm_decide().
+-- preview_crm_audience(), crm_campaign_delivery() and crm_account_production()
+-- read and write nothing. Nineteen and sixteen.
+--
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
 -- only answers whether a line may be reversed by a Staff Member's own
@@ -965,8 +974,16 @@ select set_eq(
         'tr_gib_configure_series', 'tr_gib_issue_document',
         'tr_gib_record_submission', 'tr_gib_cancel_document',
         'tr_kvkk_set_retention', 'tr_kvkk_open_request',
-        'tr_kvkk_resolve_request'],
-  'and they are exactly the two hundred and seventeen the design gives a reason for');
+        'tr_kvkk_resolve_request',
+        'create_crm_account', 'update_crm_account', 'link_crm_account_guest',
+        'unlink_crm_account_guest', 'link_crm_account_booking_group',
+        'unlink_crm_account_booking_group', 'record_guest_marketing_consent',
+        'create_crm_segment', 'update_crm_segment', 'create_crm_campaign',
+        'update_crm_campaign', 'cancel_crm_campaign', 'send_crm_campaign',
+        'record_crm_interaction', 'record_crm_feedback',
+        'respond_to_crm_feedback', 'preview_crm_audience',
+        'crm_campaign_delivery', 'crm_account_production'],
+  'and they are exactly the two hundred and thirty-six the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

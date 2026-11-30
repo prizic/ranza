@@ -133,6 +133,9 @@ model Organization {
   featureConfigurations FeatureConfiguration[]
   trKvkkRetention      TrKvkkRetentionPolicy[]
   trKvkkRequests       TrKvkkRequest[]
+  crmAccounts          CrmAccount[]
+  crmSegments          CrmSegment[]
+  crmCampaigns         CrmCampaign[]
 
   @@map("organizations")
 }
@@ -167,6 +170,9 @@ model Property {
   reservations         Reservation[]
   guestNotes           GuestNote[]
   bookingGroups        BookingGroup[]
+  crmSegments          CrmSegment[]
+  crmCampaigns         CrmCampaign[]
+  crmFeedback          CrmFeedback[]
   folios               Folio[]
   taxRules             PropertyTaxRule[]
   chargeItems          PropertyChargeItem[]
@@ -838,6 +844,11 @@ model Guest {
   portalInvites   GuestPortalInvitation[]
   trKbsDispatches TrKbsDispatch[]
   trKvkkRequests  TrKvkkRequest[]
+  crmAccountLinks CrmAccountGuest[]
+  marketingConsents GuestMarketingConsent[]
+  crmInteractions CrmInteraction[]
+  crmFeedback     CrmFeedback[]
+  campaignRecipients CrmCampaignRecipient[]
 
   /// What a Reservation's composite foreign key resolves against, so a
   /// Reservation naming another Organization's Guest is unrepresentable rather
@@ -1050,6 +1061,7 @@ model BookingGroup {
   contactGuest Guest?        @relation(fields: [contactGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_contact_fkey")
   creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_created_by_fkey")
   reservations Reservation[]
+  crmAccountLinks CrmAccountBookingGroup[]
 
   @@unique([id, propertyId, organizationId], map: "booking_groups_id_property_organization_key")
   @@unique([propertyId, groupCode], map: "booking_groups_code_key")
@@ -1102,6 +1114,7 @@ model Stay {
   leaveRequests   AttendanceLeaveRequest[]
   maintenanceRequests MaintenanceRequest[]
   trKbsDispatches TrKbsDispatch[]
+  crmFeedback     CrmFeedback[]
 
   // The composite foreign key above forces property and organization to be the
   // Reservation's own, so uniqueness across the three is uniqueness on
@@ -2908,4 +2921,232 @@ model TrKvkkRequest {
   @@index([organizationId, dueOn], map: "tr_kvkk_requests_open_idx", where: raw("status = ANY (ARRAY['open'::text, 'in_review'::text])"))
   @@index([guestId], map: "tr_kvkk_requests_guest_idx")
   @@map("tr_kvkk_requests")
+}
+
+/// A corporate customer, travel agency, university or partner the Organization
+/// does business with (blueprint 5.12, ADR 0080). Written only through
+/// `app.create_crm_account` and `app.update_crm_account`; retired, never
+/// removed. `created_by` is history and not a live reference, as
+/// `audit.records.actor_id` is.
+model CrmAccount {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  /// `corporate`, `travel_agency`, `university` or `partner`.
+  accountType           String   @map("account_type")
+  name                  String
+  taxId                 String?  @map("tax_id")
+  contactName           String?  @map("contact_name")
+  contactEmail          String?  @map("contact_email")
+  contactPhone          String?  @map("contact_phone")
+  billingAddress        String?  @map("billing_address")
+  /// Basis points: 10000 is the whole price.
+  negotiatedDiscountBps Int      @default(0) @map("negotiated_discount_bps")
+  creditLimitMinor      BigInt?  @map("credit_limit_minor")
+  currency              String?  @db.Char(3)
+  /// `active`, `suspended` or `archived`.
+  status                String   @default("active")
+  notes                 String?
+  createdBy             String   @map("created_by") @db.Uuid
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization  Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "crm_accounts_organization_fkey")
+  guests        CrmAccountGuest[]
+  bookingGroups CrmAccountBookingGroup[]
+  interactions  CrmInteraction[]
+
+  @@unique([id, organizationId], map: "crm_accounts_id_organization_key")
+  @@unique([organizationId, name], map: "crm_accounts_organization_name_key")
+  @@index([organizationId, status], map: "crm_accounts_organization_status_idx")
+  @@map("crm_accounts")
+}
+
+/// The Guests who travel for an account. A link is a present fact; ending one
+/// removes the row and the audit log keeps that it existed.
+model CrmAccountGuest {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  guestId        String   @map("guest_id") @db.Uuid
+  roleLabel      String?  @map("role_label")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account CrmAccount @relation(fields: [accountId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_account_guests_account_fkey")
+  guest   Guest      @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_account_guests_guest_fkey")
+
+  @@unique([accountId, guestId], map: "crm_account_guests_account_guest_key")
+  @@index([guestId], map: "crm_account_guests_guest_idx")
+  @@index([organizationId], map: "crm_account_guests_organization_idx")
+  @@map("crm_account_guests")
+}
+
+/// Which account a group booking is for, so what it earns rolls up to the
+/// account. A group belongs to at most one account.
+model CrmAccountBookingGroup {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  accountId      String   @map("account_id") @db.Uuid
+  bookingGroupId String   @unique(map: "crm_account_booking_groups_group_key") @map("booking_group_id") @db.Uuid
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account      CrmAccount   @relation(fields: [accountId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_account_booking_groups_account_fkey")
+  bookingGroup BookingGroup @relation(fields: [bookingGroupId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_account_booking_groups_group_fkey")
+
+  @@index([accountId], map: "crm_account_booking_groups_account_idx")
+  @@map("crm_account_booking_groups")
+}
+
+/// What a Guest agreed to, per channel, as a log (KVKK). Append-only for every
+/// role: the row with the latest `recorded_at` decides, and none means no
+/// consent. Written only through `app.record_guest_marketing_consent`.
+model GuestMarketingConsent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  guestId        String   @map("guest_id") @db.Uuid
+  /// `email` or `sms`.
+  channel        String
+  granted        Boolean
+  source         String
+  recordedBy     String?  @map("recorded_by") @db.Uuid
+  recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  guest Guest @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guest_marketing_consents_guest_fkey")
+
+  @@index([guestId, channel, recordedAt(sort: Desc), id(sort: Desc)], map: "guest_marketing_consents_latest_idx")
+  @@index([organizationId], map: "guest_marketing_consents_organization_idx")
+  @@map("guest_marketing_consents")
+}
+
+/// A saved question about Guests, as criteria the evaluator knows. What it
+/// matches is computed when asked and never stored.
+model CrmSegment {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String?   @map("property_id") @db.Uuid
+  name           String
+  description    String?
+  criteriaJson   Json      @default("{}") @map("criteria_json")
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "crm_segments_organization_fkey")
+  property     Property?     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_segments_property_fkey")
+  campaigns    CrmCampaign[]
+
+  @@unique([id, organizationId], map: "crm_segments_id_organization_key")
+  @@unique([organizationId, name], map: "crm_segments_organization_name_key")
+  @@map("crm_segments")
+}
+
+/// A message to a segment in Turkish, English and Arabic. Editable while a
+/// draft; once sent or cancelled it is not changed and never removed.
+model CrmCampaign {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String?   @map("property_id") @db.Uuid
+  segmentId      String?   @map("segment_id") @db.Uuid
+  name           String
+  /// `email` or `sms`.
+  channel        String
+  subjectTr      String?   @map("subject_tr")
+  subjectEn      String?   @map("subject_en")
+  subjectAr      String?   @map("subject_ar")
+  bodyTr         String?   @map("body_tr")
+  bodyEn         String?   @map("body_en")
+  bodyAr         String?   @map("body_ar")
+  /// `draft`, `queued`, `sent` or `cancelled`.
+  status         String    @default("draft")
+  createdBy      String    @map("created_by") @db.Uuid
+  sentBy         String?   @map("sent_by") @db.Uuid
+  sentAt         DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_organization_fkey")
+  property     Property?     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_property_fkey")
+  segment      CrmSegment?   @relation(fields: [segmentId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_segment_fkey")
+  recipients   CrmCampaignRecipient[]
+
+  @@unique([id, organizationId], map: "crm_campaigns_id_organization_key")
+  @@index([organizationId, status, createdAt(sort: Desc)], map: "crm_campaigns_organization_status_idx")
+  @@map("crm_campaigns")
+}
+
+/// The send ledger: one row for every Guest a campaign considered, with the
+/// decision made at send time. Append-only; holds no address and no words.
+model CrmCampaignRecipient {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  campaignId     String   @map("campaign_id") @db.Uuid
+  guestId        String   @map("guest_id") @db.Uuid
+  /// `queued`, `skipped_no_consent`, `skipped_anonymized`, `dispatched` or `failed`.
+  status         String
+  reason         String?
+  idempotencyKey String   @map("idempotency_key")
+  decidedAt      DateTime @default(now()) @map("decided_at") @db.Timestamptz(6)
+
+  campaign CrmCampaign @relation(fields: [campaignId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaign_recipients_campaign_fkey")
+  guest    Guest       @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaign_recipients_guest_fkey")
+
+  @@unique([campaignId, guestId], map: "crm_campaign_recipients_campaign_guest_key")
+  @@index([guestId], map: "crm_campaign_recipients_guest_idx")
+  @@map("crm_campaign_recipients")
+}
+
+/// What was said to an account or a Guest, in order. Append-only; only the
+/// words about an erased Guest are replaced.
+model CrmInteraction {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  accountId      String?  @map("account_id") @db.Uuid
+  guestId        String?  @map("guest_id") @db.Uuid
+  /// `call`, `email`, `meeting`, `contract` or `note`.
+  kind           String
+  summary        String
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  recordedBy     String   @map("recorded_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  account CrmAccount? @relation(fields: [accountId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_interactions_account_fkey")
+  guest   Guest?      @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_interactions_guest_fkey")
+
+  @@index([accountId, occurredAt(sort: Desc)], map: "crm_interactions_account_idx", where: raw("account_id IS NOT NULL"))
+  @@index([guestId, occurredAt(sort: Desc)], map: "crm_interactions_guest_idx", where: raw("guest_id IS NOT NULL"))
+  @@index([organizationId], map: "crm_interactions_organization_idx")
+  @@map("crm_interactions")
+}
+
+/// A rating and a comment about a stay or a Property, and the one answer staff
+/// gave. Append-only apart from that answer and the replacement of an erased
+/// Guest's words.
+model CrmFeedback {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  stayId         String?   @map("stay_id") @db.Uuid
+  guestId        String?   @map("guest_id") @db.Uuid
+  rating         Int       @db.SmallInt
+  /// `overall`, `cleanliness`, `service`, `value` or `facilities`.
+  category       String
+  comment        String?
+  recordedBy     String    @map("recorded_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  response       String?
+  respondedBy    String?   @map("responded_by") @db.Uuid
+  respondedAt    DateTime? @map("responded_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_feedback_property_fkey")
+  stay     Stay?    @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_feedback_stay_fkey")
+  guest    Guest?   @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_feedback_guest_fkey")
+
+  @@unique([id, organizationId], map: "crm_feedback_id_organization_key")
+  @@index([propertyId, createdAt(sort: Desc)], map: "crm_feedback_property_idx")
+  @@index([guestId], map: "crm_feedback_guest_idx", where: raw("guest_id IS NOT NULL"))
+  @@index([stayId], map: "crm_feedback_stay_idx", where: raw("stay_id IS NOT NULL"))
+  @@map("crm_feedback")
 }
