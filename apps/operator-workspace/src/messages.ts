@@ -4622,6 +4622,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         frontDesk: "Ön büro",
         money: "Para",
         rooms: "Odalar ve kat hizmetleri",
+        work: "Görevler ve vardiya devri",
         guests: "Misafir hizmetleri",
         people: "Kişiler ve İK",
         setup: "Ayarlar ve kayıtlar",
@@ -4644,7 +4645,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       retireBody:
         "{role} artık birini davet ederken ya da rol değiştirirken sunulmaz. Kimse tutmadığı için kimse etkilenmez. İstediğiniz zaman yeniden sunabilirsiniz.",
       retireHeld:
-        work: "Görevler ve vardiya devri",
         "{role} rolünü {count} kişi tutuyor. Önce onlara başka bir rol verin, sonra sunmayı bırakın.",
       startFrom: "Şundan başla",
       startFromPlaceholder: "Boş bir rol",
@@ -4835,6 +4835,9 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Pazarlama onayını, yasal tutmayı ve KVKK anonimleştirmesini yönetme",
         readManagementGuestNotes:
           "Yönetime özel misafir notlarını okuma ve yazma",
+        viewTasks: "Görevleri ve devir notlarını görme",
+        manageTasks: "Görev açma, yürütme, atama ve yorum yazma",
+        handoverTasks: "Vardiya devri yazma ve onaylama",
       },
       emptyRosterTitle: "Henüz kimse yok",
       emptyRosterDescription:
@@ -4857,9 +4860,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       upcoming: "Yaklaşanlar",
     },
     reservationsTabEmpty: {
-        viewTasks: "Görevleri ve devir notlarını görme",
-        manageTasks: "Görev açma, yürütme, atama ve yorum yazma",
-        handoverTasks: "Vardiya devri yazma ve onaylama",
       arriving: "Bugün gelecek kimse yok",
       inHouse: "Konaklayan kimse yok",
       departing: "Bugün ayrılacak kimse yok",
@@ -5944,6 +5944,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     imports: importsMessages.tr,
     portalDesk: portalDeskMessages.tr,
     guests: guestsMessages.tr,
+    tasks: tasksMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -5966,7 +5967,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       blocked: "Giriş yapılamaz",
       blockerNotConfirmed: "Rezervasyon henüz onaylanmadı.",
       blockerUnitBlocked: "Birim satışa kapalı.",
-    tasks: tasksMessages.tr,
       blockerUnitOutOfService: "Birim hizmet dışı.",
       blockerUnitOccupied: "Birimde hâlâ bir konuk var.",
       overdue: "Gecikmiş çıkış",
@@ -8556,6 +8556,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       "guest-experience": "Misafir deneyimi",
       housekeeping: "Kat hizmetleri",
       maintenance: "Bakım",
+      tasks: "Görevler",
       "food-and-beverage": "Yiyecek içecek",
       inventory: "Stok",
       finance: "Finans",
@@ -8599,7 +8600,6 @@ export const messages: Record<SupportedLocale, Messages> = {
     denied: {
       notReachableTitle: "Bu tesisi açamazsınız",
       notReachableDescription:
-      tasks: "Görevler",
         "Bağlantıdaki tesis mevcut değil ya da artık erişiminiz yok. Üstteki tesis menüsünden birini seçin veya Bugün'e dönün.",
       notSubscribedTitle: "Bu modül aboneliğinizde yok",
       notSubscribedDescription:
@@ -9277,6 +9277,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         frontDesk: "Front desk",
         money: "Money",
         rooms: "Rooms and housekeeping",
+        work: "Tasks and shift handover",
         guests: "Guest services",
         people: "People and HR",
         setup: "Setup and records",
@@ -9320,7 +9321,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         },
         restore: {
           title: "Restore access for {member}?",
-        work: "Tasks and shift handover",
           body: "{member} gets back the role and the Properties they had. They must sign in again, because their sessions ended when access was removed.",
           until: "You can restore until {until}.",
           confirm: "Restore access",
@@ -9488,6 +9488,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageGuestPrivacy:
           "Manage marketing consent, legal holds and KVKK anonymization",
         readManagementGuestNotes: "Read and write management-only Guest notes",
+        viewTasks: "See tasks and handover notes",
+        manageTasks: "Raise, work, assign and comment on tasks",
+        handoverTasks: "Write and acknowledge shift handovers",
       },
       emptyRosterTitle: "Nobody here yet",
       emptyRosterDescription: "This Organization has no Staff Member to show.",
@@ -9531,9 +9534,6 @@ export const messages: Record<SupportedLocale, Messages> = {
     departureHint: "Leave empty for an open-ended Reservation.",
     departureRequiredHint:
       "A Guest booking needs a departure date. Only a Resident's may be left open-ended.",
-        viewTasks: "See tasks and handover notes",
-        manageTasks: "Raise, work, assign and comment on tasks",
-        handoverTasks: "Write and acknowledge shift handovers",
     noBookableUnit:
       "No Unit can be booked here — every Unit is blocked, out of service, or let by the bed.",
     openRooms: "Go to Rooms",
@@ -10599,6 +10599,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     imports: importsMessages.en,
     portalDesk: portalDeskMessages.en,
     guests: guestsMessages.en,
+    tasks: tasksMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -10642,7 +10643,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       urgentRepair: "Urgent repair",
       dueBack: "Overdue return",
       dueBackDetail: "Was due back on {date}.",
-    tasks: tasksMessages.en,
       requestReference: "MT-{number}",
       openMaintenance: "Open maintenance",
       daysWaiting: "Days not closed",
@@ -13217,6 +13217,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       "guest-experience": "Guest Experience",
       housekeeping: "Housekeeping",
       maintenance: "Maintenance",
+      tasks: "Tasks",
       "food-and-beverage": "Food & Beverage",
       inventory: "Inventory",
       finance: "Finance",
@@ -13281,7 +13282,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Ledger entries belong to the Organization, not to a Property, so it opens only for a role that can read the ledger and reaches every Property. Yours reaches some of them. Ask whoever manages staff in your Organization.",
       goToToday: "Go to Today",
       goToPage: "Go to {page}",
-      tasks: "Tasks",
       thisPage: "This page",
     },
     ledger: {
@@ -13918,6 +13918,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         frontDesk: "الاستقبال",
         money: "المال",
         rooms: "الغرف والتدبير",
+        work: "المهام وتسليم الورديات",
         guests: "خدمات النزلاء",
         people: "الأشخاص والموارد البشرية",
         setup: "الإعداد والسجلات",
@@ -13982,7 +13983,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       readOnly: "يمكنك رؤية الفريق. يستطيع من يدير الفريق تغييره.",
       peopleTab: "الأشخاص",
       rolesTab: "ما يستطيعه كل دور",
-        work: "المهام وتسليم الورديات",
       person: "الشخص",
       permission: "الصلاحية",
       heldByCount:
@@ -14122,6 +14122,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageGuestPrivacy:
           "إدارة الموافقة التسويقية والحجز القانوني وتجهيل البيانات وفق KVKK",
         readManagementGuestNotes: "قراءة وكتابة ملاحظات الضيوف الخاصة بالإدارة",
+        viewTasks: "عرض المهام وملاحظات التسليم",
+        manageTasks: "إنشاء المهام والعمل عليها وإسنادها والتعليق عليها",
+        handoverTasks: "كتابة تسليم الورديات وتأكيده",
       },
       emptyRosterTitle: "لا أحد هنا بعد",
       emptyRosterDescription: "لا يوجد في هذه المؤسسة موظف لعرضه.",
@@ -14186,9 +14189,6 @@ export const messages: Record<SupportedLocale, Messages> = {
     stayNights:
       "{count, plural, one {ليلة واحدة} two {ليلتان} few {# ليالٍ} many {# ليلة} other {# ليلة}}",
     dateRangeClear: "مسح",
-        viewTasks: "عرض المهام وملاحظات التسليم",
-        manageTasks: "إنشاء المهام والعمل عليها وإسنادها والتعليق عليها",
-        handoverTasks: "كتابة تسليم الورديات وتأكيده",
     dateRangeDone: "تم",
     chooseUnit: "اختر وحدة",
     takeBooking: "إنشاء الحجز",
@@ -15201,6 +15201,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     imports: importsMessages.ar,
     portalDesk: portalDeskMessages.ar,
     guests: guestsMessages.ar,
+    tasks: tasksMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",
@@ -15265,7 +15266,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         "{count, plural, one {مغادرة واحدة متأخرة منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} two {مغادرتان متأخرتان، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} few {# مغادرات متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} many {# مغادرة متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}} other {# مغادرة متأخرة، الأطول منذ {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}}}",
       occupancy: "الإشغال",
       inHouseOf: "المقيمون · {count} من {of}",
-    tasks: tasksMessages.ar,
       expectedTonight: "المتوقع الليلة {count} من {of} غرفة متاحة ({value})",
       tonightOverdue:
         "يُحتسب {count, plural, zero {لا ضيف متأخر} one {ضيف متأخر واحد} two {ضيفان متأخران} few {# ضيوف متأخرين} many {# ضيفًا متأخرًا} other {# ضيف متأخر}} مقيمًا حتى تسجيل خروجه.",
@@ -17782,6 +17782,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       "guest-experience": "تجربة الضيف",
       housekeeping: "التدبير الفندقي",
       maintenance: "الصيانة",
+      tasks: "المهام",
       "food-and-beverage": "الأطعمة والمشروبات",
       inventory: "المخزون",
       finance: "المالية",
@@ -17866,7 +17867,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       amount: "المبلغ",
       sourceFolioLine: "بند فوليو",
       emptyTitle: "لا توجد قيود بعد",
-      tasks: "المهام",
       emptyDescription: "تظهر القيود هنا بعد تسجيل رسم أو دفعة على فوليو.",
       noMatchTitle: "لا توجد قيود مطابقة",
       noMatchDescription: "وسّع نطاق التواريخ أو أزل أحد عوامل التصفية.",
