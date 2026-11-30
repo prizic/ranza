@@ -17,6 +17,7 @@
     "@prisma/client": "^7.10.0",
     "@ranza/adapter-notifications": "workspace:*",
     "@ranza/business-day": "workspace:*",
+    "@ranza/config": "workspace:*",
     "@ranza/data-export": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/imports": "workspace:*",

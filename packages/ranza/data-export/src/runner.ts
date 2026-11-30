@@ -33,6 +33,10 @@ import { renderCsv, renderJson, type Dataset } from "./render";
  */
 const TRANSACTION = { maxWait: 15_000, timeout: 120_000 };
 
+/** What the storage module calls an export's file, and how long the database keeps an export. */
+const EXPORT_FILE_PURPOSE = "data_export";
+const EXPORT_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** The SQLSTATE-free way a reader says "the requester may no longer export this". */
 const REFUSED = /export_refused:(requester_not_permitted)/;
 
@@ -58,7 +62,7 @@ function inCatalogueOrder(named: readonly string[]): ExportResourceType[] {
   return EXPORT_RESOURCE_TYPES.filter((type) => named.includes(type));
 }
 
-export function createExportRunner({ db }: DataExportDeps) {
+export function createExportRunner({ db, files }: DataExportDeps) {
   async function inContext<T>(
     organizationId: string,
     job: string,
@@ -80,6 +84,7 @@ export function createExportRunner({ db }: DataExportDeps) {
 
   async function build(
     tx: ExportClient,
+    organizationId: string,
     exportId: string,
     resourceTypes: readonly string[],
     format: ExportFormat,
@@ -98,9 +103,41 @@ export function createExportRunner({ db }: DataExportDeps) {
       throw new ExportTooLargeError("export");
     }
 
-    await tx.$executeRaw`
-      select app.complete_data_export(
-               ${exportId}::uuid, ${content}, ${JSON.stringify(recordCounts)}::jsonb)`;
+    if (!files) {
+      await tx.$executeRaw`
+        select app.complete_data_export(
+                 ${exportId}::uuid, ${content}, ${JSON.stringify(recordCounts)}::jsonb)`;
+      return;
+    }
+
+    // The same seven days the database gives the export, so the retention sweep
+    // takes the bytes out when the export itself expires.
+    const [named] = await tx.$queryRaw<{ name: string }[]>`
+      select app.data_export_file_name(${exportId}::uuid) as name`;
+    if (!named) throw new Error("an export being built has no file name");
+    const stored = await files.uploadWithin(
+      tx,
+      {
+        organizationId,
+        scopeId: null,
+        purpose: EXPORT_FILE_PURPOSE,
+        filename: named.name,
+        contentType: format === "json" ? "application/json" : "text/csv",
+        body: Buffer.from(content, "utf8"),
+        allowedContentTypes: ["application/json", "text/csv"],
+        maxBytes: EXPORT_FILE_LIMIT_BYTES,
+        retentionUntil: new Date(Date.now() + EXPORT_RETENTION_MS),
+      },
+      { as: "worker" },
+    );
+    try {
+      await tx.$executeRaw`
+        select app.complete_data_export_stored(
+                 ${exportId}::uuid, ${stored.id}::uuid, ${JSON.stringify(recordCounts)}::jsonb)`;
+    } catch (error) {
+      await files.abandon(stored);
+      throw error;
+    }
   }
 
   async function recordFailure(
@@ -155,7 +192,14 @@ export function createExportRunner({ db }: DataExportDeps) {
         await inContext(
           organizationId,
           EXPORT_JOBS.run,
-          (tx) => build(tx, exportId, claimed.resourceTypes, claimed.format),
+          (tx) =>
+            build(
+              tx,
+              organizationId,
+              exportId,
+              claimed.resourceTypes,
+              claimed.format,
+            ),
           { isolationLevel: "RepeatableRead" },
         );
         report.succeeded += 1;

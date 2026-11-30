@@ -45,3 +45,98 @@ export function parsePublicEnvironment(input: unknown) {
 export function parseServerEnvironment(input: unknown) {
   return serverEnvironmentSchema.parse(input);
 }
+
+/**
+ * Where uploaded files live, as the storage module wants to be told
+ * (`@ranza/platform-files`, ADR 0074). Declared here and not imported: this
+ * package sits below every module and names none of them.
+ */
+export type FilesStorageConfiguration =
+  | { driver: "none" }
+  | { driver: "local"; directory: string }
+  | {
+      driver: "s3";
+      endpoint: string;
+      region: string;
+      bucket: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      forcePathStyle: boolean;
+    };
+
+const S3_VARIABLES = [
+  "FILES_S3_ENDPOINT",
+  "FILES_S3_REGION",
+  "FILES_S3_BUCKET",
+  "FILES_S3_ACCESS_KEY_ID",
+  "FILES_S3_SECRET_ACCESS_KEY",
+] as const;
+
+function present(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed === undefined || trimmed === "" ? undefined : trimmed;
+}
+
+/**
+ * Reads the storage settings from an environment and refuses the ones that
+ * cannot work.
+ *
+ * Unset means files stay where they have always been, in the database: an
+ * application must start before anybody has a bucket. A driver that IS chosen is
+ * held to being complete in every environment, because a half-configured store
+ * is never what an operator meant and the failure it would cause is at upload
+ * time, in front of a user. The refusal names the variables that are missing and
+ * never what they held.
+ */
+export function resolveFilesStorage(
+  env: Readonly<Record<string, string | undefined>>,
+): FilesStorageConfiguration {
+  const driver = present(env.FILES_STORAGE_DRIVER)?.toLowerCase();
+
+  if (driver === undefined) return { driver: "none" };
+
+  if (driver === "local") {
+    const directory = present(env.FILES_LOCAL_DIR);
+    if (!directory) {
+      throw new Error("FILES_STORAGE_DRIVER=local needs FILES_LOCAL_DIR");
+    }
+    return { driver: "local", directory };
+  }
+
+  if (driver === "s3") {
+    const missing = S3_VARIABLES.filter((name) => !present(env[name]));
+    if (missing.length > 0) {
+      throw new Error(`FILES_STORAGE_DRIVER=s3 needs ${missing.join(", ")}`);
+    }
+    const endpoint = new URL(present(env.FILES_S3_ENDPOINT) as string);
+    const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
+      endpoint.hostname,
+    );
+    if (
+      endpoint.protocol !== "https:" &&
+      !(endpoint.protocol === "http:" && loopback)
+    ) {
+      throw new Error(
+        "FILES_S3_ENDPOINT must be https, or http on this machine: credentials travel in every request",
+      );
+    }
+    if (endpoint.username || endpoint.password) {
+      throw new Error("FILES_S3_ENDPOINT must not carry credentials");
+    }
+    const style = present(env.FILES_S3_FORCE_PATH_STYLE)?.toLowerCase();
+    if (style !== undefined && style !== "true" && style !== "false") {
+      throw new Error("FILES_S3_FORCE_PATH_STYLE is true or false");
+    }
+    return {
+      driver: "s3",
+      endpoint: endpoint.origin + endpoint.pathname.replace(/\/$/, ""),
+      region: present(env.FILES_S3_REGION) as string,
+      bucket: present(env.FILES_S3_BUCKET) as string,
+      accessKeyId: present(env.FILES_S3_ACCESS_KEY_ID) as string,
+      secretAccessKey: present(env.FILES_S3_SECRET_ACCESS_KEY) as string,
+      forcePathStyle: style === "true",
+    };
+  }
+
+  throw new Error(`FILES_STORAGE_DRIVER is local or s3, not "${driver}"`);
+}

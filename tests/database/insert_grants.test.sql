@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  162,
-  'the definer sweep looked at 162 functions; change this number deliberately');
+  165,
+  'the definer sweep looked at 165 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,8 +579,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  71,
-  'seventy-one of them write, which is what makes the assertion above a test');
+  72,
+  'seventy-two of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -669,6 +669,14 @@ select is(
 -- role's way to a file and asks who is asking. None of the readers writes. They
 -- call capability_is_available() because a worker has no Staff Member for
 -- can_use_capability() to ask about.
+-- Stored files (20260916019050) brought three. The file of an export may be in
+-- the object store rather than in its row: data_export_file_name() tells the
+-- worker what to register the object under and writes nothing,
+-- complete_data_export_stored() is complete_data_export()'s twin and writes
+-- (the export and its event), and read_data_export_stored_file() is
+-- read_data_export_file()'s for the runtime role, asking the same questions.
+-- The first two name worker_organization_id() before anything; the third names
+-- the acting user.
 -- The ledger (20260916010600) brought one, and it writes:
 -- post_folio_line_to_ledger() is the only way a journal entry exists. It is the
 -- worker's, it names worker_organization_id() first, and it derives every
@@ -862,8 +870,10 @@ select set_eq(
         'line_is_corrected_elsewhere', 'post_taxed_charge', 'post_folio_adjustment',
         'refund_payment', 'open_split_folio', 'transfer_folio_charge',
         'reverse_folio_transfer', 'issue_folio_receipt', 'record_deposit_event',
-        'post_deposit_event_to_ledger', 'open_cashier_shift', 'close_cashier_shift'],
-  'and they are exactly the hundred and sixty-two the design gives a reason for');
+        'post_deposit_event_to_ledger', 'open_cashier_shift', 'close_cashier_shift',
+        'data_export_file_name', 'complete_data_export_stored',
+        'read_data_export_stored_file'],
+  'and they are exactly the hundred and sixty-five the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

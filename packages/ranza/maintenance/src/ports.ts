@@ -1,6 +1,7 @@
 import type { UnitWriteClient } from "@ranza/accommodation";
 import type { PrismaClient } from "@ranza/db";
 import type { AuditClient } from "@ranza/platform-audit";
+import type { FileService } from "@ranza/platform-files";
 
 /**
  * What the host must provide (ADR 0006).
@@ -17,6 +18,12 @@ export interface MaintenanceDeps {
    * here, and a privileged role is not subject to them.
    */
   db: PrismaClient;
+  /**
+   * Where photographs and PDFs are kept. Absent where the deployment has no
+   * object store, and then a work order takes no attachment and says so,
+   * rather than putting a photograph in a table (ADR 0074).
+   */
+  files?: FileService;
 }
 
 /** A transaction that writes a Unit and records what it did. */

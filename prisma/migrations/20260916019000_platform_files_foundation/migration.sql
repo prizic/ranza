@@ -259,22 +259,22 @@ alter table files.objects force row level security;
 alter table files.access_logs enable row level security;
 alter table files.access_logs force row level security;
 
--- Reach is the Organization, and inside it the place the file belongs to: a
--- file with no place is the whole Organization's and needs reach of all of it,
--- exactly as a ledger row with no Property does (app.has_organization_wide_reach).
--- This is a bound on rows and nothing more. WHAT a Staff Member may do with a
--- file is the host's own table: an attachment, an export, a logo each carry the
--- permission that decides whether the bytes are fetched, and a request holds no
--- credential for the store (ADR 0074).
+-- Reading the RECORD of a file is bounded by the place it belongs to: a file
+-- with a place is reached by whoever reaches the place, and a file with none
+-- belongs to the whole Organization and is readable by any member of it. That
+-- last half is the compromise: an export spans Properties and a Staff Member
+-- assigned to one of them may have requested it, so "reach all of it" would
+-- refuse them their own download. The record holds a name, a size, a hash and
+-- a location, never the bytes, and a request holds no credential for the
+-- store. WHAT a Staff Member may do with a file is the host's own table: an
+-- attachment, an export, a logo each carry the permission that decides whether
+-- the bytes are fetched (ADR 0074).
 create policy objects_read_reach
   on files.objects for select
   to ranza_app
   using (
     organization_id in (select app.accessible_organization_ids())
-    and (
-      (scope_id is not null and scope_id in (select app.accessible_property_ids()))
-      or (scope_id is null and app.has_organization_wide_reach(organization_id))
-    )
+    and (scope_id is null or scope_id in (select app.accessible_property_ids()))
   );
 
 -- A Resident reads the metadata of the logo of an Organization they have a

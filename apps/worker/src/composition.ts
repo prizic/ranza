@@ -23,7 +23,15 @@ import {
   createPreventiveMaintenance,
   type PreventiveMaintenance,
 } from "@ranza/maintenance";
+import { resolveFilesStorage } from "@ranza/config";
 import { createExportRunner, type ExportRunner } from "@ranza/data-export";
+import {
+  createFileService,
+  createObjectStore,
+  createRetentionSweeper,
+  type FileService,
+  type RetentionSweeper,
+} from "@ranza/platform-files";
 import { createImportSweeper, type ImportSweeper } from "@ranza/imports";
 import {
   createLogger,
@@ -158,6 +166,8 @@ export interface Composition {
   guardianAlerts: GuardianAlerts;
   preventiveMaintenance: PreventiveMaintenance;
   dataExport: ExportRunner;
+  /** Absent where no object store is configured: there is nothing to sweep. */
+  fileRetention: RetentionSweeper | null;
   webhooks: WebhookDelivery;
   imports: ImportSweeper;
   disconnect(): Promise<void>;
@@ -184,6 +194,14 @@ export async function createComposition(): Promise<Composition> {
     );
   }
 
+  // Refused here, before a connection is opened, so a half-set store stops the
+  // worker at start-up and not on the first export it cannot store.
+  const storage = resolveFilesStorage(process.env);
+  const store = createObjectStore(storage);
+  const files: FileService | undefined = store
+    ? createFileService({ store })
+    : undefined;
+
   const allowLoopbackHttp = allowsLoopbackWebhooks();
   const transports = notificationTransports();
 
@@ -208,7 +226,8 @@ export async function createComposition(): Promise<Composition> {
     instalments: createInstalmentPoster({ db }),
     guardianAlerts: createGuardianAlerts({ db }),
     preventiveMaintenance: createPreventiveMaintenance({ db }),
-    dataExport: createExportRunner({ db }),
+    dataExport: createExportRunner({ db, ...(files ? { files } : {}) }),
+    fileRetention: store ? createRetentionSweeper({ db, store }) : null,
     webhooks: createWebhookDelivery({ db, allowLoopbackHttp }),
     imports: createImportSweeper({ db }),
     disconnect: () => db.$disconnect(),

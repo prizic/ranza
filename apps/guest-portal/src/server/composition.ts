@@ -1,4 +1,10 @@
 import "server-only";
+import { resolveFilesStorage } from "@ranza/config";
+import {
+  createFileService,
+  createObjectStore,
+  type FileService,
+} from "@ranza/platform-files";
 import { createPasswordResetSender } from "@ranza/adapter-notifications";
 import {
   createAuthModule,
@@ -128,8 +134,20 @@ function passwordResetSender() {
   });
 }
 
+/**
+ * The object store this process was configured with, or nothing (ADR 0074).
+ * Read once per composition, and refused at start-up when half set: a store the
+ * first upload would discover is broken is a store the operator learns about
+ * from a user.
+ */
+function configuredFiles(): { files: FileService } | Record<string, never> {
+  const store = createObjectStore(resolveFilesStorage(process.env));
+  return store ? { files: createFileService({ store }) } : {};
+}
+
 function compose() {
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
+  const withFiles = configuredFiles();
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
 
   const policy = authPolicy();
@@ -156,7 +174,7 @@ function compose() {
     },
     disconnect: () =>
       Promise.all([tenantDb.$disconnect(), authDb.$disconnect()]),
-    branding: createBrandingModule({ db: tenantDb }),
+    branding: createBrandingModule({ db: tenantDb, ...withFiles }),
     stays: createStaysModule({ db: tenantDb }),
   };
 }

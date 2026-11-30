@@ -5,6 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { isSupportedLocale } from "@ranza/i18n";
 import { MaintenanceInputError } from "@ranza/maintenance";
 import type {
+  AttachmentContentType,
   ChargeableStay,
   OutOfOrderImpact,
   RequestStatus,
@@ -495,4 +496,50 @@ export async function loadOutOfOrderImpact(
   const viewer = await currentViewer();
   if (!viewer || !UUID.test(unitId)) return null;
   return getComposition().maintenance.outOfOrderImpact(viewer.userId, unitId);
+}
+
+/** One file on a work order, as the sheet draws it. Dates travel as text. */
+export interface AttachmentListing {
+  attachmentId: string;
+  filename: string;
+  contentType: AttachmentContentType;
+  sizeBytes: number;
+  caption: string | null;
+  uploaderEmail: string | null;
+  createdAt: string;
+}
+
+export interface RequestAttachments {
+  /** False where this deployment keeps no files: the sheet then shows no control. */
+  available: boolean;
+  items: AttachmentListing[];
+}
+
+/**
+ * The photographs and PDFs on a work order, read when its sheet opens rather
+ * than for every card on the board. Empty for anything malformed or out of
+ * reach.
+ */
+export async function loadRequestAttachments(
+  requestId: string,
+): Promise<RequestAttachments> {
+  const viewer = await currentViewer();
+  const maintenance = getComposition().maintenance;
+  const available = maintenance.attachmentsAvailable();
+  if (!viewer || !available || !UUID.test(requestId)) {
+    return { available, items: [] };
+  }
+  const items = await maintenance.attachmentsOf(viewer.userId, requestId);
+  return {
+    available,
+    items: items.map((item) => ({
+      attachmentId: item.attachmentId,
+      filename: item.filename,
+      contentType: item.contentType,
+      sizeBytes: item.sizeBytes,
+      caption: item.caption,
+      uploaderEmail: item.uploadedBy.email,
+      createdAt: item.createdAt.toISOString(),
+    })),
+  };
 }

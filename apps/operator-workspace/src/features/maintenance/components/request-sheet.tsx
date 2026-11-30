@@ -48,6 +48,7 @@ import { staffName } from "../../../lib/staff-name";
 import { ImpactNotice } from "./impact-notice";
 import { formatDay, formatInstant, STATE_ICON } from "./look";
 import { OutcomeMessage } from "./outcome-message";
+import { RequestAttachmentsSection } from "./request-attachments";
 import { RequestMoney } from "./request-money";
 import { RequestParts, RequestVendor } from "./request-vendor-and-parts";
 import { useCommand } from "./use-command";
@@ -552,6 +553,12 @@ export function RequestSheet({
             locale={locale}
             mayManage={mayManage}
             request={request}
+            timeZone={timeZone}
+          />
+
+          <RequestAttachmentsSection
+            locale={locale}
+            requestId={request.requestId}
             timeZone={timeZone}
           />
 

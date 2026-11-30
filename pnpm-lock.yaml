@@ -126,6 +126,9 @@ importers:
       '@ranza/branding':
         specifier: workspace:*
         version: link:../../packages/ranza/branding
+      '@ranza/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@ranza/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -135,6 +138,9 @@ importers:
       '@ranza/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../packages/platform/files
       '@ranza/platform-notifications':
         specifier: workspace:*
         version: link:../../packages/platform/notifications
@@ -193,6 +199,9 @@ importers:
       '@ranza/business-day':
         specifier: workspace:*
         version: link:../../packages/ranza/business-day
+      '@ranza/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@ranza/core':
         specifier: workspace:*
         version: link:../../packages/ranza/core
@@ -320,6 +329,9 @@ importers:
       '@ranza/business-day':
         specifier: workspace:*
         version: link:../../packages/ranza/business-day
+      '@ranza/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@ranza/data-export':
         specifier: workspace:*
         version: link:../../packages/ranza/data-export

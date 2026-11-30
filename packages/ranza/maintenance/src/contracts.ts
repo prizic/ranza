@@ -523,3 +523,53 @@ export class OutOfOrderImpactError extends Error {
     this.name = "OutOfOrderImpactError";
   }
 }
+
+/** What an attachment is for, as the storage module names it. */
+export const ATTACHMENT_PURPOSE = "maintenance_attachment";
+
+export const ATTACHMENT_CONTENT_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+] as const;
+
+export type AttachmentContentType = (typeof ATTACHMENT_CONTENT_TYPES)[number];
+
+/** The most a single attachment may be, in bytes. The database holds the same bound. */
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export const ATTACHMENT_CAPTION = { max: 200 } as const;
+
+export interface AttachmentUpload {
+  filename: string;
+  /** What the sender says it is. Checked against the bytes, never trusted. */
+  contentType: string;
+  body: Uint8Array;
+  caption?: string | null;
+}
+
+export interface RequestAttachment {
+  attachmentId: string;
+  filename: string;
+  contentType: AttachmentContentType;
+  sizeBytes: number;
+  caption: string | null;
+  uploadedBy: { userId: string; email: string | null };
+  createdAt: Date;
+}
+
+export interface AttachmentFile {
+  filename: string;
+  contentType: AttachmentContentType;
+  sizeBytes: number;
+  body: Uint8Array;
+}
+
+/** This deployment keeps no files, so nothing can be attached. */
+export class AttachmentsUnavailableError extends Error {
+  constructor() {
+    super("this deployment has no file storage");
+    this.name = "AttachmentsUnavailableError";
+  }
+}

@@ -1,6 +1,7 @@
 import { withOrganizationContext } from "@ranza/db";
 import { PORTAL_STAY_CAPABILITY } from "@ranza/stays";
 import { recordWithin } from "@ranza/platform-audit";
+import { ObjectNotFoundError } from "@ranza/platform-files";
 import { assessBrandColor, requireBrandColor, type Foreground } from "./color";
 import type {
   BrandLogo,
@@ -11,8 +12,12 @@ import type {
   StoredLogo,
 } from "./contracts";
 import { BrandingRefusedError } from "./errors";
-import { inspectLogo, type LogoContentType } from "./image";
+import { inspectLogo, LOGO_MAX_BYTES, type LogoContentType } from "./image";
 import type { BrandingDeps, BrandingTransaction } from "./ports";
+
+/** What the storage module calls a logo, and the types it takes (ADR 0074). */
+const LOGO_FILE_PURPOSE = "brand_logo";
+const LOGO_CONTENT_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 /** A policy or a grant said no. */
 const INSUFFICIENT_PRIVILEGE = "42501";
@@ -174,6 +179,32 @@ export function createBrandingModule(deps: BrandingDeps) {
     return row;
   }
 
+  /** The object a stored logo is in, if it is in one. */
+  async function storedLogoId(
+    tx: BrandingTransaction,
+    organizationId: string,
+  ): Promise<string | null> {
+    const [row] = await tx.$queryRaw<{ fileObjectId: string | null }[]>`
+      select file_object_id as "fileObjectId"
+        from public.organization_brand_logos
+       where organization_id = ${organizationId}::uuid`;
+    return row?.fileObjectId ?? null;
+  }
+
+  /**
+   * Takes a logo that is no longer the brand's out of the store, as the last
+   * thing a change does: the row that pointed at it has already moved on, and
+   * what is left to fail is only the commit.
+   */
+  async function retire(
+    tx: BrandingTransaction,
+    previousId: string | null,
+    currentId: string | null,
+  ): Promise<void> {
+    if (!previousId || previousId === currentId || !deps.files) return;
+    await deps.files.deleteWithin(tx, previousId);
+  }
+
   /**
    * Makes two changes to one Organization's brand happen one after the other,
    * so that each audit record's old value is what that change replaced. A row
@@ -246,16 +277,19 @@ export function createBrandingModule(deps: BrandingDeps) {
     const [row] = await tx.$queryRawUnsafe<
       {
         content: Uint8Array | null;
+        fileObjectId: string | null;
         contentType: LogoContentType | null;
         contentHash: string | null;
       }[]
     >(
       column === "organization_id"
-        ? `select content, content_type as "contentType",
+        ? `select content, file_object_id as "fileObjectId",
+                  content_type as "contentType",
                   content_hash as "contentHash"
              from public.organization_brand_logos
             where organization_id = $1::uuid`
-        : `select logo.content, logo.content_type as "contentType",
+        : `select logo.content, logo.file_object_id as "fileObjectId",
+                  logo.content_type as "contentType",
                   logo.content_hash as "contentHash"
              from public.stays as stay
              join public.organization_brand_logos as logo
@@ -270,12 +304,30 @@ export function createBrandingModule(deps: BrandingDeps) {
         ? []
         : [PORTAL_MODULE, PORTAL_CAPABILITY]),
     );
-    if (!row?.content || !row.contentType || !row.contentHash) return null;
-    return {
-      bytes: row.content,
-      contentType: row.contentType,
-      hash: row.contentHash,
-    };
+    if (!row?.contentType || !row.contentHash) return null;
+    if (row.content) {
+      return {
+        bytes: row.content,
+        contentType: row.contentType,
+        hash: row.contentHash,
+      };
+    }
+    if (!row.fileObjectId || !deps.files) return null;
+    try {
+      // Not logged: a logo is drawn on every page, and an access record per
+      // page view would bury the records that mean something.
+      const { body } = await deps.files.downloadWithin(tx, row.fileObjectId, {
+        log: false,
+      });
+      return {
+        bytes: body,
+        contentType: row.contentType,
+        hash: row.contentHash,
+      };
+    } catch (error) {
+      if (error instanceof ObjectNotFoundError) return null;
+      throw error;
+    }
   }
 
   /**
@@ -329,6 +381,7 @@ export function createBrandingModule(deps: BrandingDeps) {
     return withOrganizationContext(deps.db, { userId }, async (tx) => {
       await serialise(tx, input.organizationId);
       const before = await readBrand(tx, input.organizationId);
+      const previousFileId = await storedLogoId(tx, input.organizationId);
       const previous = before ? toBrand(before) : null;
       const nextColor =
         color === undefined ? (previous?.primaryColor ?? null) : color;
@@ -345,17 +398,31 @@ export function createBrandingModule(deps: BrandingDeps) {
                 updated_at = now()
         `;
         if (logo !== undefined && logo !== null) {
+          const stored = deps.files
+            ? await deps.files.uploadWithin(tx, {
+                organizationId: input.organizationId,
+                scopeId: null,
+                purpose: LOGO_FILE_PURPOSE,
+                filename: `logo.${logo.facts.contentType.split("/")[1]}`,
+                contentType: logo.facts.contentType,
+                body: logo.bytes,
+                allowedContentTypes: LOGO_CONTENT_TYPES,
+                maxBytes: LOGO_MAX_BYTES,
+              })
+            : null;
           await tx.$executeRaw`
             insert into public.organization_brand_logos
-              (organization_id, content, content_type, content_hash,
-               size_bytes, width, height, updated_by)
+              (organization_id, content, file_object_id, content_type,
+               content_hash, size_bytes, width, height, updated_by)
             values (${input.organizationId}::uuid,
-                    ${Buffer.from(logo.bytes)}::bytea,
+                    ${stored ? null : Buffer.from(logo.bytes)}::bytea,
+                    ${stored?.id ?? null}::uuid,
                     ${logo.facts.contentType}, ${logo.facts.hash},
                     ${logo.facts.sizeBytes}::int, ${logo.facts.width}::int,
                     ${logo.facts.height}::int, app.current_user_id())
             on conflict (organization_id) do update
               set content = excluded.content,
+                  file_object_id = excluded.file_object_id,
                   content_type = excluded.content_type,
                   content_hash = excluded.content_hash,
                   size_bytes = excluded.size_bytes,
@@ -367,9 +434,10 @@ export function createBrandingModule(deps: BrandingDeps) {
         } else if (logo === null) {
           await tx.$executeRaw`
             update public.organization_brand_logos
-               set content = null, content_type = null, content_hash = null,
-                   size_bytes = null, width = null, height = null,
-                   updated_by = app.current_user_id(), updated_at = now()
+               set content = null, file_object_id = null, content_type = null,
+                   content_hash = null, size_bytes = null, width = null,
+                   height = null, updated_by = app.current_user_id(),
+                   updated_at = now()
              where organization_id = ${input.organizationId}::uuid
           `;
         }
@@ -380,6 +448,7 @@ export function createBrandingModule(deps: BrandingDeps) {
       const after = await readBrand(tx, input.organizationId);
       if (!after) throw new BrandingRefusedError();
       const brand = toBrand(after);
+      const currentFileId = await storedLogoId(tx, input.organizationId);
 
       const colorChanged =
         (previous?.primaryColor ?? null) !== brand.primaryColor;
@@ -416,6 +485,7 @@ export function createBrandingModule(deps: BrandingDeps) {
           },
         });
       }
+      await retire(tx, previousFileId, currentFileId);
       return brand;
     });
   }
@@ -438,6 +508,7 @@ export function createBrandingModule(deps: BrandingDeps) {
         throw new BrandingRefusedError();
       }
       const before = await readBrand(tx, organizationId);
+      const previousFileId = await storedLogoId(tx, organizationId);
       const previous = before ? toBrand(before) : DEFAULT_BRAND;
       if (previous.primaryColor === null && previous.logo === null) return;
 
@@ -450,9 +521,10 @@ export function createBrandingModule(deps: BrandingDeps) {
         `;
         await tx.$executeRaw`
           update public.organization_brand_logos
-             set content = null, content_type = null, content_hash = null,
-                 size_bytes = null, width = null, height = null,
-                 updated_by = app.current_user_id(), updated_at = now()
+             set content = null, file_object_id = null, content_type = null,
+                 content_hash = null, size_bytes = null, width = null,
+                 height = null, updated_by = app.current_user_id(),
+                 updated_at = now()
            where organization_id = ${organizationId}::uuid
         `;
       } catch (error: unknown) {
@@ -478,6 +550,7 @@ export function createBrandingModule(deps: BrandingDeps) {
             : { logo: { from: logoFact(previous.logo), to: null } }),
         },
       });
+      await retire(tx, previousFileId, null);
     });
   }
 

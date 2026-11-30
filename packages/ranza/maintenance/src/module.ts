@@ -45,6 +45,7 @@ import {
   type TodayMaintenance,
   type UnitHold,
 } from "./contracts";
+import { createAttachmentCommands } from "./attachments";
 import { createEquipmentCommands, recordServiceWithin } from "./equipment";
 import { createEscalationCommands } from "./escalation";
 import { boundedDate } from "./input";
@@ -1639,6 +1640,7 @@ export function createMaintenanceModule(deps: MaintenanceDeps) {
     settings,
     setPropertySettings,
     setOrganizationSettings,
+    ...createAttachmentCommands(deps),
     ...createEquipmentCommands(deps),
     ...createEscalationCommands(deps),
     ...createMoneyCommands(deps),

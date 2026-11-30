@@ -18,6 +18,7 @@
     "@ranza/auth": "workspace:*",
     "@ranza/branding": "workspace:*",
     "@ranza/business-day": "workspace:*",
+    "@ranza/config": "workspace:*",
     "@ranza/core": "workspace:*",
     "@ranza/data-export": "workspace:*",
     "@ranza/db": "workspace:*",

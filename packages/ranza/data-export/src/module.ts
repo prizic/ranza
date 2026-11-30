@@ -1,5 +1,6 @@
 import { withOrganizationContext } from "@ranza/db";
 import { recordWithin, type AuditClient } from "@ranza/platform-audit";
+import { ObjectNotFoundError } from "@ranza/platform-files";
 import {
   DATA_EXPORT_CREATE_PERMISSION,
   DataExportInputError,
@@ -267,7 +268,7 @@ async function emailOf(tx: AuditClient, userId: string): Promise<string> {
   return user.email;
 }
 
-export function createDataExportModule({ db }: DataExportDeps) {
+export function createDataExportModule({ db, files }: DataExportDeps) {
   return {
     /**
      * The Organization's recent exports, newest first: who asked, what, and how
@@ -436,13 +437,35 @@ export function createDataExportModule({ db }: DataExportDeps) {
             organization_id: string;
             file_name: string;
             format: ExportFormat;
-            file_content: string;
+            file_content: string | null;
             resource_types: string[];
           }[]
         >`
           select organization_id, file_name, format, file_content, resource_types
             from app.read_data_export_file(${exportId}::uuid)`;
         if (!file) return null;
+
+        // A row that holds no content has its bytes in the object store. The
+        // same gate has already said this person may have the file; this asks
+        // which object, and the storage module checks the bytes are the ones
+        // that were stored.
+        let content = file.file_content;
+        if (content === null) {
+          if (!files) return null;
+          const [stored] = await tx.$queryRaw<{ file_object_id: string }[]>`
+            select file_object_id from app.read_data_export_stored_file(${exportId}::uuid)`;
+          if (!stored) return null;
+          try {
+            const { body } = await files.downloadWithin(
+              tx,
+              stored.file_object_id,
+            );
+            content = Buffer.from(body).toString("utf8");
+          } catch (error) {
+            if (error instanceof ObjectNotFoundError) return null;
+            throw error;
+          }
+        }
 
         await recordWithin(tx, {
           organizationId: file.organization_id,
@@ -453,13 +476,13 @@ export function createDataExportModule({ db }: DataExportDeps) {
           context: {
             resourceTypes: file.resource_types,
             format: file.format,
-            bytes: Buffer.byteLength(file.file_content, "utf8"),
+            bytes: Buffer.byteLength(content, "utf8"),
           },
         });
         return {
           fileName: file.file_name,
           format: file.format,
-          content: file.file_content,
+          content,
         };
       });
     },

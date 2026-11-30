@@ -1,7 +1,14 @@
 import type { PrismaClient } from "@ranza/db";
+import type { FileService } from "@ranza/platform-files";
 
 export interface DataExportDeps {
   readonly db: PrismaClient;
+  /**
+   * Where a finished export's file is kept. Absent where the deployment has no
+   * object store, and then an export is a row, as it always was (ADR 0074).
+   * Exports already made stay readable either way: a row says which it is.
+   */
+  readonly files?: FileService;
 }
 
 /**
@@ -16,4 +23,5 @@ export interface ExportClient {
     ...values: unknown[]
   ): Promise<number>;
   $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>;
+  $queryRawUnsafe<T>(query: string, ...values: unknown[]): Promise<T>;
 }

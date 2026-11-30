@@ -1,6 +1,7 @@
 export { createMaintenanceModule } from "./module";
 export type { MaintenanceModule } from "./module";
 export type { MaintenanceDeps } from "./ports";
+export { sniffAttachmentType } from "./attachments";
 export {
   createPreventiveMaintenance,
   PREVENTIVE_MAINTENANCE_JOB,
@@ -11,6 +12,11 @@ export type {
   PreventiveMaintenanceReport,
 } from "./preventive";
 export {
+  ATTACHMENT_CAPTION,
+  ATTACHMENT_CONTENT_TYPES,
+  ATTACHMENT_MAX_BYTES,
+  ATTACHMENT_PURPOSE,
+  AttachmentsUnavailableError,
   AssigneeOutOfReachError,
   AssigneeRequiredError,
   BOARD_STATES,
@@ -47,6 +53,10 @@ export {
   UnitBlockedError,
 } from "./contracts";
 export type {
+  AttachmentContentType,
+  AttachmentFile,
+  AttachmentUpload,
+  RequestAttachment,
   BoardState,
   ChargeableStay,
   EquipmentCondition,

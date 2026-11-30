@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ScheduleModule } from "@nestjs/schedule";
 import { BusinessDayModule } from "./business-day/business-day.module";
 import { DataExportModule } from "./export/data-export.module";
+import { FilesModule } from "./files/files.module";
 import { GuardianAlertsModule } from "./guardian-alerts/guardian-alerts.module";
 import { HeartbeatModule } from "./heartbeat/heartbeat.module";
 import { ImportsModule } from "./imports/imports.module";
@@ -21,6 +22,7 @@ import { WebhookDeliveryModule } from "./webhooks/webhook-delivery.module";
     GuardianAlertsModule,
     MaintenanceModule,
     DataExportModule,
+    FilesModule,
     WebhookDeliveryModule,
     ImportsModule,
     HeartbeatModule,
