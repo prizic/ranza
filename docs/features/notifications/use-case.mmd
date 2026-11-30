@@ -1,0 +1,54 @@
+%% Slices decide implementation order:
+%%   s1 a queue the worker sends from, email and sms, localized messages, real password reset, invitation emails
+%%   s2 not built: booking confirmations and overdue-instalment alerts sent from their events (NT-DEF-01, NT-DEF-02), an inbox (NT-DEF-05), a screen for the queue (NT-DEF-06)
+%% Refusals and contention are test cases, not use cases: they are rows in edge-cases.csv.
+%% State transitions are in states.mmd.
+flowchart TD
+
+  STAFF["Staff Member<br/>invites a colleague, or a Guest to the Portal"]
+  ANYONE["Anyone with an account<br/>in the Workspace or the Portal, who lost the password"]
+  RECIPIENT["Recipient<br/>the invited colleague, the Guest, the person resetting"]
+  OPERATOR["Staff Member holding integrations.view<br/>reads the queue and its history"]
+  WORKER["Background worker (ranza_worker)<br/>leases, sends, records"]
+  PROVIDER["Provider<br/>Resend for email, Netgsm or Twilio for sms"]
+
+  subgraph S1["slice 1 &mdash; a message is owed, sent once, and its fate is written down"]
+    INVITE(["Invite: the link is made and shown,<br/>and the same link is queued as an email<br/>in the inviter's language"])
+    ENQUEUE(["Queue a message<br/>in the transaction of the Staff Member who caused it,<br/>idempotent on a key built from the cause"])
+    REQUEST(["Ask for a reset link<br/>the same answer for every address"])
+    SENDRESET(["Send the reset email<br/>straight to the provider, not queued,<br/>because no Organization is known yet"])
+    CHOOSE(["Choose a new password<br/>from the link, once"])
+    REVOKE(["End every session of the account"])
+    LEASE(["Lease what is due<br/>only channels with a way to send,<br/>one attempt counted as it starts"])
+    SEND(["Send with the message id<br/>as the provider's idempotency key"])
+    RECORD(["Record the outcome<br/>sent, retry after a backoff, or dead letter"])
+    PAUSE(["Leave a channel alone<br/>while its provider is failing"])
+    HOLD(["Hold messages, not send them,<br/>in production with no provider configured"])
+    READ(["Read messages and attempts<br/>no body, no link"])
+  end
+
+  subgraph S2["Not this slice"]
+    CONFIRM(["Booking confirmation, overdue-instalment alert<br/>templates exist, nothing sends them yet"])
+    INBOX(["In-app inbox"])
+    SCREEN(["A screen for the queue and its dead letters"])
+  end
+
+  STAFF --> INVITE
+  INVITE --> ENQUEUE
+  ANYONE --> REQUEST
+  REQUEST --> SENDRESET
+  SENDRESET --> PROVIDER
+  PROVIDER -- "email" --> RECIPIENT
+  RECIPIENT --> CHOOSE
+  CHOOSE --> REVOKE
+
+  ENQUEUE --> LEASE
+  LEASE --> WORKER
+  WORKER --> SEND
+  SEND --> PROVIDER
+  PROVIDER -- "accepted, 429, 5xx, refused, silence" --> RECORD
+  RECORD -- "retry later" --> LEASE
+  WORKER --> PAUSE
+  WORKER --> HOLD
+  OPERATOR --> READ
+  RECORD --> READ

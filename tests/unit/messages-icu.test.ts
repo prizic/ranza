@@ -199,6 +199,7 @@ describe("every catalogue parses", () => {
                 member: "x",
                 method: "x",
                 min: 2,
+                minutes: 60,
                 minimum: 128,
                 month: "x",
                 n: 2,

@@ -20,6 +20,7 @@ const changeRole = vi.fn();
 
 // Resolved from the application's own node_modules, which is where the
 // actions import it from.
+vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
 const revalidatePath = vi.hoisted(() => vi.fn());
 vi.mock("../../apps/operator-workspace/node_modules/next/cache", () => ({
   revalidatePath,

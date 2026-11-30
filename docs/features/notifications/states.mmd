@@ -1,0 +1,36 @@
+%% Lifecycles for a queued message, the circuit around a provider, and a password reset (ADR 0069)
+%% The retry schedule is 30 seconds doubling to a cap of six hours, jittered to between half and all of it; six attempts by default (NT-S1-26, NT-S1-35).
+stateDiagram-v2
+
+  state "Message" as MS {
+    [*] --> Queued : enqueued in the transaction that caused it
+    Queued --> Sending : leased, attempt counted as it starts
+    Sending --> Sent : the provider accepted it
+    Sending --> Failed : retryable answer, attempts left, a backoff scheduled
+    Sending --> DeadLetter : refused for good, or the last attempt failed
+    Failed --> Sending : due again after the backoff
+    Sending --> Sending : lease expired, the worker died, taken over as the next attempt
+    Sending --> DeadLetter : lease expired on the last attempt
+    Sent --> [*]
+    DeadLetter --> [*]
+  }
+
+  state "Provider circuit, per channel, per worker process" as CB {
+    [*] --> Closed
+    Closed --> Open : a run of retryable failures reaches the threshold
+    Open --> HalfOpen : the cooldown has passed
+    HalfOpen --> Closed : the one probe is accepted
+    HalfOpen --> Open : the probe failed, a whole new cooldown
+    HalfOpen --> HalfOpen : the probe was taken and never used, given back
+  }
+
+  state "Password reset" as PR {
+    [*] --> Requested : an address is submitted, the answer is the same for every address
+    Requested --> Emailed : an account exists, the sender is called and not awaited
+    Requested --> Nothing : no account, nothing is sent, nothing differs
+    Emailed --> Reset : the link is used within an hour
+    Emailed --> Expired : an hour passes
+    Reset --> [*] : every session ended, the token is spent
+    Expired --> [*]
+    Nothing --> [*]
+  }
