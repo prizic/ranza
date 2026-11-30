@@ -1,4 +1,10 @@
 import "server-only";
+import { resolveFilesStorage } from "@ranza/config";
+import {
+  createFileService,
+  createObjectStore,
+  type FileService,
+} from "@ranza/platform-files";
 import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
@@ -147,8 +153,20 @@ function passwordResetSender() {
   });
 }
 
+/**
+ * The object store this process was configured with, or nothing (ADR 0074).
+ * Read once per composition, and refused at start-up when half set: a store the
+ * first upload would discover is broken is a store the operator learns about
+ * from a user.
+ */
+function configuredFiles(): { files: FileService } | Record<string, never> {
+  const store = createObjectStore(resolveFilesStorage(process.env));
+  return store ? { files: createFileService({ store }) } : {};
+}
+
 function compose() {
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
+  const withFiles = configuredFiles();
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
 
   const policy = authPolicy();
@@ -217,7 +235,7 @@ function compose() {
     housekeeping: createHousekeepingModule({ db: tenantDb }),
     businessDay: createBusinessDayModule({ db: tenantDb }),
     attendance: createAttendanceModule({ db: tenantDb }),
-    maintenance: createMaintenanceModule({ db: tenantDb }),
+    maintenance: createMaintenanceModule({ db: tenantDb, ...withFiles }),
     rates: createRatesModule({ db: tenantDb }),
     guestServices: createGuestServicesModule({ db: tenantDb }),
     // The people the Organization has served: read as a whole, corrected,
@@ -226,8 +244,8 @@ function compose() {
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
     integrations: createIntegrationsModule({ db: tenantDb }),
     hr: createHrModule({ db: tenantDb }),
-    branding: createBrandingModule({ db: tenantDb }),
-    dataExport: createDataExportModule({ db: tenantDb }),
+    branding: createBrandingModule({ db: tenantDb, ...withFiles }),
+    dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),
     imports: createImportsModule({ db: tenantDb }),
     // The Resident's module, here for the other side of it: the desk makes the

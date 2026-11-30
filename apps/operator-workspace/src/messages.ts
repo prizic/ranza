@@ -2908,6 +2908,28 @@ export interface Messages {
     readOnly: string;
     /** Heads a request drawer the viewer may read but not change. */
     sheetReadOnly: string;
+    /** Photographs and PDFs on a work order (ADR 0074). */
+    attachments: {
+      title: string;
+      empty: string;
+      add: string;
+      sending: string;
+      caption: string;
+      /** `{max}` is the size limit, written for the locale. */
+      hint: string;
+      open: string;
+      /** `{who}`, `{when}`, `{size}`. */
+      by: string;
+      /** `{count}`. */
+      added: string;
+      tooLarge: string;
+      wrongType: string;
+      refused: string;
+      invalid: string;
+      unavailable: string;
+      failed: string;
+      loadFailed: string;
+    };
     filterPriority: string;
     filterAssignee: string;
     allPriorities: string;
@@ -7302,6 +7324,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Tüm talepleri görebilirsiniz. Taşımak, atamak ve iptal etmek için bakım yönetme yetkisi gerekir.",
       sheetReadOnly:
         "Bu talebi okuyabilirsiniz ama değiştiremezsiniz. Değiştirmek için bakım yönetme yetkisi gerekir.",
+      attachments: {
+        title: "Fotoğraflar ve belgeler",
+        empty: "Bu talebe henüz dosya eklenmedi.",
+        add: "Fotoğraf veya PDF ekle",
+        sending: "Yükleniyor…",
+        caption: "Açıklama (isteğe bağlı)",
+        hint: "JPEG, PNG, WebP veya PDF; her biri en fazla {max}. Dosyaları buraya sürükleyebilirsiniz.",
+        open: "{name} dosyasını aç",
+        by: "{who}, {when} · {size}",
+        added:
+          "{count, plural, one {# dosya eklendi.} other {# dosya eklendi.}}",
+        tooLarge: "Dosya en fazla {max} olabilir.",
+        wrongType: "Yalnızca JPEG, PNG, WebP ve PDF eklenebilir.",
+        refused:
+          "Bu talebe dosya ekleme yetkiniz yok ya da talep artık erişiminizde değil.",
+        invalid:
+          "Dosya kabul edilmedi: içeriği söylediği türde değil ya da boş.",
+        unavailable: "Bu kurulumda dosya depolama açık değil.",
+        failed: "Dosya yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.",
+        loadFailed: "Dosyalar okunamadı. Sayfayı yenileyin.",
+      },
       filterPriority: "Öncelik",
       filterAssignee: "Atanan",
       allPriorities: "Tüm öncelikler",
@@ -11969,6 +12012,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         "You can see every request. Moving, assigning and cancelling them needs the permission to manage maintenance.",
       sheetReadOnly:
         "You can read this request but not change it. Changing it needs the permission to manage maintenance.",
+      attachments: {
+        title: "Photos and documents",
+        empty: "Nothing has been attached to this request yet.",
+        add: "Add a photo or PDF",
+        sending: "Uploading…",
+        caption: "Caption (optional)",
+        hint: "JPEG, PNG, WebP or PDF, up to {max} each. You can drop files here.",
+        open: "Open {name}",
+        by: "{who}, {when} · {size}",
+        added: "{count, plural, one {# file added.} other {# files added.}}",
+        tooLarge: "A file can be at most {max}.",
+        wrongType: "Only JPEG, PNG, WebP and PDF files can be attached.",
+        refused:
+          "You may not attach files to this request, or it is no longer within your reach.",
+        invalid:
+          "The file was not accepted: it is empty or is not the type it says it is.",
+        unavailable: "File storage is not switched on for this installation.",
+        failed:
+          "The file could not be uploaded. Check your connection and try again.",
+        loadFailed: "The files could not be read. Reload the page.",
+      },
       filterPriority: "Priority",
       filterAssignee: "Assignee",
       allPriorities: "Any priority",
@@ -16540,6 +16604,26 @@ export const messages: Record<SupportedLocale, Messages> = {
         "يمكنك رؤية كل الطلبات. نقلها وإسنادها وإلغاؤها يتطلب صلاحية إدارة الصيانة.",
       sheetReadOnly:
         "يمكنك قراءة هذا الطلب لكن لا يمكنك تغييره. التغيير يتطلب صلاحية إدارة الصيانة.",
+      attachments: {
+        title: "الصور والمستندات",
+        empty: "لم يُرفق أي ملف بهذا الطلب بعد.",
+        add: "إضافة صورة أو ملف PDF",
+        sending: "جارٍ الرفع…",
+        caption: "وصف (اختياري)",
+        hint: "JPEG أو PNG أو WebP أو PDF، بحد أقصى {max} لكل ملف. يمكنك إفلات الملفات هنا.",
+        open: "فتح {name}",
+        by: "{who}، {when} · {size}",
+        added:
+          "{count, plural, zero {لم يُضف أي ملف.} one {أُضيف ملف واحد.} two {أُضيف ملفان.} few {أُضيفت # ملفات.} many {أُضيف # ملفًا.} other {أُضيف # ملف.}}",
+        tooLarge: "الحد الأقصى للملف {max}.",
+        wrongType: "يمكن إرفاق ملفات JPEG وPNG وWebP وPDF فقط.",
+        refused:
+          "ليست لديك صلاحية إرفاق ملفات بهذا الطلب، أو لم يعد ضمن نطاقك.",
+        invalid: "لم يُقبل الملف: إما فارغ أو ليس من النوع الذي يدّعيه.",
+        unavailable: "تخزين الملفات غير مفعّل في هذا التثبيت.",
+        failed: "تعذّر رفع الملف. تحقق من اتصالك وحاول مرة أخرى.",
+        loadFailed: "تعذّرت قراءة الملفات. أعد تحميل الصفحة.",
+      },
       filterPriority: "الأولوية",
       filterAssignee: "المُسنَد إليه",
       allPriorities: "كل الأولويات",
