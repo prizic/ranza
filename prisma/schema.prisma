@@ -56,6 +56,8 @@ model User {
   payrollRunsApproved     HrPayrollRun[]
   brandsSet               OrganizationBrand[]
   brandLogosSet           OrganizationBrandLogo[]
+  guestNotesWritten       GuestNote[]
+  bookingGroupsCreated    BookingGroup[]
   portalInvitationsSent   GuestPortalInvitation[]  @relation("GuestPortalInvitationAuthor")
   portalInvitationsTaken  GuestPortalInvitation[]  @relation("GuestPortalInvitationAcceptor")
   portalInvitationsPulled GuestPortalInvitation[]  @relation("GuestPortalInvitationRevoker")
@@ -139,6 +141,8 @@ model Property {
   units                AccommodationUnit[]
   stays                Stay[]
   reservations         Reservation[]
+  guestNotes           GuestNote[]
+  bookingGroups        BookingGroup[]
   folios               Folio[]
   housekeepingSettings HousekeepingSetting[]
   stayoverSettings     HousekeepingStayoverSetting[]
@@ -762,10 +766,30 @@ model Guest {
   /// `female` or `male` when recorded, null when not. Asked for only when a
   /// gendered room needs it (RB-S5-*).
   gender         String?
+  /// A flat object of short strings (a pillow, a floor). Written only through
+  /// `app.update_guest` (ADR 0071).
+  preferencesJson     Json?     @map("preferences_json")
+  accessibilityNotes  String?   @map("accessibility_notes")
+  /// False until somebody records that the Guest agreed (KVKK).
+  marketingConsent    Boolean   @default(false) @map("marketing_consent")
+  consentRecordedAt   DateTime? @map("consent_recorded_at") @db.Timestamptz(6)
+  /// A record a legal obligation keeps from erasure. Its reason is not granted
+  /// to the runtime role; `app.guest_privacy_status` reads it.
+  legalHold           Boolean   @default(false) @map("legal_hold")
+  legalHoldReason     String?   @map("legal_hold_reason")
+  /// Set by `app.anonymize_guest`. The row stays so history keeps its joins.
+  anonymizedAt        DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  /// The survivor, when staff found this Guest to be a duplicate (blueprint
+  /// 18.7). Set only by `app.merge_guests`.
+  mergedIntoGuestId   String?   @map("merged_into_guest_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  mergedInto      Guest?                  @relation("GuestMerge", fields: [mergedIntoGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guests_merged_into_guest_fkey")
+  mergedGuests    Guest[]                 @relation("GuestMerge")
+  notes           GuestNote[]
+  contactOfGroups BookingGroup[]
   reservations    Reservation[]
   serviceRequests ServiceRequest[]
   /// At most one: `guest_particulars.guest_id` is its primary key. A list here
@@ -785,6 +809,7 @@ model Guest {
   /// same is the automatic merge blueprint 18.7 forbids.
   @@unique([organizationId, email], map: "guests_organization_email_key", where: raw("email IS NOT NULL"))
   @@index([organizationId], map: "guests_organization_idx")
+  @@index([mergedIntoGuestId], map: "guests_merged_into_idx", where: raw("merged_into_guest_id IS NOT NULL"))
   @@map("guests")
 }
 
@@ -906,10 +931,23 @@ model Reservation {
   /// Property; null when nobody said. Set when the booking is taken and changed
   /// only by `app.change_expected_arrival()`, which records a revision.
   expectedArrivalTime DateTime? @map("expected_arrival_time") @db.Time(0)
+  /// The party (ADR 0071): 1 to 50 adults, 0 to 50 children.
+  adults              Int       @default(1) @db.SmallInt
+  children            Int       @default(0) @db.SmallInt
+  /// What was asked for when the booking was taken. Cleared when its Guest is
+  /// anonymized.
+  notes               String?
+  /// `direct`, `walk_in`, `phone`, `ota`, `corporate` or `agency`.
+  bookingSource       String    @default("direct") @map("booking_source")
+  bookingGroupId      String?   @map("booking_group_id") @db.Uuid
+  /// When a `requested` quote lapses. A quote does not hold its Unit;
+  /// confirming it does.
+  holdExpiresAt       DateTime? @map("hold_expires_at") @db.Timestamptz(6)
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   property     Property            @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  bookingGroup BookingGroup?       @relation(fields: [bookingGroupId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "reservations_booking_group_fkey")
   unit         AccommodationUnit   @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   guest        Guest               @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   /// Several, of which at most one is not cancelled. A withdrawn check-in keeps
@@ -925,7 +963,58 @@ model Reservation {
   @@unique([reference], map: "reservations_reference_key")
   @@index([propertyId, startsOn], map: "reservations_property_arrival_idx")
   @@index([guestId], map: "reservations_guest_idx")
+  @@index([bookingGroupId], map: "reservations_booking_group_idx", where: raw("booking_group_id IS NOT NULL"))
   @@map("reservations")
+}
+
+/// What staff wrote about a Guest, for the people its `visibility` names
+/// (ADR 0071). Append-only: no UPDATE or DELETE is granted, and only
+/// anonymization rewrites a body. The read policy carries the visibility.
+model GuestNote {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  guestId        String   @map("guest_id") @db.Uuid
+  /// `front_desk`, `management` or `finance`.
+  visibility     String
+  body           String
+  authorUserId   String   @map("author_user_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  guest    Guest    @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guest_notes_guest_fkey")
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guest_notes_property_fkey")
+  author   User     @relation(fields: [authorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "guest_notes_author_fkey")
+
+  @@index([guestId, createdAt(sort: Desc)], map: "guest_notes_guest_idx")
+  @@index([organizationId], map: "guest_notes_organization_idx")
+  @@map("guest_notes")
+}
+
+/// Several rooms taken together for one contact (ADR 0071). Each room is its
+/// own Reservation naming the group.
+model BookingGroup {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  groupCode      String   @default(dbgenerated("('G'::text || upper(substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 6)))")) @map("group_code")
+  groupName      String   @map("group_name")
+  contactGuestId String?  @map("contact_guest_id") @db.Uuid
+  companyName    String?  @map("company_name")
+  notes          String?
+  /// `open` or `closed`.
+  status         String   @default("open")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  property     Property      @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_property_fkey")
+  contactGuest Guest?        @relation(fields: [contactGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_contact_fkey")
+  creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_created_by_fkey")
+  reservations Reservation[]
+
+  @@unique([id, propertyId, organizationId], map: "booking_groups_id_property_organization_key")
+  @@unique([propertyId, groupCode], map: "booking_groups_code_key")
+  @@index([propertyId, createdAt(sort: Desc)], map: "booking_groups_property_idx")
+  @@map("booking_groups")
 }
 
 /// The operational record connecting a Guest or Resident to an Accommodation

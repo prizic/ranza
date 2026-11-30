@@ -163,8 +163,10 @@ select set_eq(
      where table_schema='public' and table_name='reservations'
        and grantee='ranza_app' and privilege_type='INSERT'$$,
   array['organization_id','property_id','accommodation_unit_id','guest_id',
-        'stay_type','status','starts_on','ends_on','expected_arrival_time'],
-  'reservations: the nine createReservation names');
+        'stay_type','status','starts_on','ends_on','expected_arrival_time',
+        'adults','children','notes','booking_source','booking_group_id',
+        'hold_expires_at'],
+  'reservations: the nine createReservation names and the six a party, a note, a source, a group and a quote add (ADR 0071)');
 
 select set_eq(
   $$select column_name::text from information_schema.column_privileges
@@ -565,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  141,
-  'the definer sweep looked at 141 functions; change this number deliberately');
+  150,
+  'the definer sweep looked at 150 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -577,10 +579,10 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  54,
-  'fifty-four of them write, which is what makes the assertion above a test');
+  60,
+  'sixty of them write, which is what makes the assertion above a test');
 
--- Part B: the inventory itself, so a hundred-and-eighth definer is a red test
+-- Part B: the inventory itself, so a hundred-and-twenty-eighth definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
 -- four are housekeeping; two are maintenance; five are the audit log's reach;
@@ -838,8 +840,12 @@ select set_eq(
         'escalate_service_request_to_maintenance',
         'report_room_issue_to_maintenance', 'preventive_maintenance_candidates',
         'organizations_with_preventive_maintenance_due',
-        'worker_generate_preventive_maintenance'],
-  'and they are exactly the hundred and forty-one the design gives a reason for');
+        'worker_generate_preventive_maintenance',
+        'update_guest', 'guest_privacy_status', 'set_guest_legal_hold',
+        'anonymize_guest', 'find_guest_duplicate_candidates',
+        'preview_guest_merge', 'merge_guests',
+        'confirm_tentative_reservation', 'release_expired_holds'],
+  'and they are exactly the hundred and fifty the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

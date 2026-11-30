@@ -99,8 +99,10 @@ select set_eq(
      where table_schema = 'public' and table_name = 'reservations'
        and grantee = 'ranza_app' and privilege_type = 'INSERT'$$,
   array['organization_id', 'property_id', 'accommodation_unit_id', 'guest_id',
-        'stay_type', 'status', 'starts_on', 'ends_on', 'expected_arrival_time'],
-  'FD-S6-01: ranza_app inserts a booking''s expected arrival with the nine columns a booking is taken with');
+        'stay_type', 'status', 'starts_on', 'ends_on', 'expected_arrival_time',
+        'adults', 'children', 'notes', 'booking_source', 'booking_group_id',
+        'hold_expires_at'],
+  'FD-S6-01: ranza_app inserts a booking''s expected arrival with the nine columns a booking is taken with, and the six a party, a note, a source, a group and a quote add (ADR 0071)');
 
 select is_empty(
   $$select column_name::text from information_schema.column_privileges
