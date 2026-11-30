@@ -593,11 +593,22 @@ select set_eq(
 -- in their own text: the sweep counts them as definers and not as writers,
 -- which is why the writers number rises by eight and not eleven. They are
 -- asserted in platform_inventory.test.sql instead (INV-S1, INV-S5, INV-S8).
+-- Procurement (20260916020000, 20260916020100, 20260916020200, ADR 0076
+-- Proposed) brought nineteen, every one a Staff Member's command, and every one
+-- begins with the acting user and asks blueprint 3.5's gates through
+-- procurement.gate() or procurement.gate_organization() before it touches a
+-- row. Eighteen of them name insert or update in their own body and are counted
+-- as writers below. The nineteenth, procurement_create_purchase_order(), writes
+-- the order through procurement.insert_purchase_order(), as
+-- procurement_convert_requisition() does, so its own text carries no such word:
+-- the sweep counts it as a definer and not as a writer, which is why the writers
+-- number rises by eighteen and not nineteen. It is asserted in
+-- platform_procurement.test.sql instead (PR-S1, PR-S3).
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  242,
-  'the definer sweep looked at 242 functions; change this number deliberately');
+  261,
+  'the definer sweep looked at 261 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -608,8 +619,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  131,
-  'one hundred and thirty-one of them write, which is what makes the assertion above a test');
+  149,
+  'one hundred and forty-nine of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -1017,8 +1028,18 @@ select set_eq(
         'crm_campaign_delivery', 'crm_account_production',
         'storefront_resolve_property', 'storefront_list_properties',
         'storefront_search_availability', 'storefront_create_direct_booking',
-        'storefront_submit_lead', 'storefront_save_property_listing'],
-  'and they are exactly the two hundred and forty-two the design gives a reason for');
+        'storefront_submit_lead', 'storefront_save_property_listing',
+        'procurement_create_supplier', 'procurement_update_supplier',
+        'procurement_set_approval_threshold', 'procurement_create_requisition',
+        'procurement_submit_requisition', 'procurement_decide_requisition',
+        'procurement_convert_requisition', 'procurement_create_purchase_order',
+        'procurement_submit_purchase_order', 'procurement_approve_purchase_order',
+        'procurement_cancel_purchase_order', 'procurement_close_purchase_order',
+        'procurement_post_goods_receipt', 'procurement_post_supplier_return',
+        'procurement_record_supplier_invoice', 'procurement_approve_supplier_invoice',
+        'procurement_dispute_supplier_invoice', 'procurement_void_supplier_invoice',
+        'procurement_book_invoice_to_ap'],
+  'and they are exactly the two hundred and sixty-one the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
