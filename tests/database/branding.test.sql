@@ -978,8 +978,9 @@ select set_eq(
   $$select column_name::text from information_schema.column_privileges
      where grantee = 'ranza_app' and privilege_type = 'SELECT'
        and table_schema = 'public' and table_name = 'organization_brands'$$,
-  array['organization_id', 'primary_color'],
-  'BR-S1-39: the application role reads the colour of a brand and which Organization it is, and nothing else');
+  array['organization_id', 'primary_color', 'brand_name', 'typography_preset',
+        'terminology_json'],
+  'BR-S1-39: the application role reads what the Portal draws of a brand (its colour, name, typography and terminology) and which Organization it is, and nothing else, so never the sender identity (WL-S1-06)');
 
 select set_eq(
   $$select column_name::text from information_schema.column_privileges

@@ -61,6 +61,10 @@ model User {
   timeEntriesApproved     HrTimeEntry[]            @relation("TimeEntryApprover")
   brandsSet               OrganizationBrand[]
   brandLogosSet           OrganizationBrandLogo[]
+  brandDomainsAdded       BrandCustomDomain[]
+  propertyBrandsSet       PropertyBrandOverride[]
+  featureConfigurationsSet FeatureConfiguration[]
+  savedViews              WorkspaceSavedView[]
   guestNotesWritten       GuestNote[]
   bookingGroupsCreated    BookingGroup[]
   portalInvitationsSent   GuestPortalInvitation[]  @relation("GuestPortalInvitationAuthor")
@@ -117,6 +121,8 @@ model Organization {
   hrPayrollPayouts     HrPayrollPayout[]
   hrTimeEntries        HrTimeEntry[]
   brand                OrganizationBrand?
+  brandDomains         BrandCustomDomain[]
+  featureConfigurations FeatureConfiguration[]
 
   @@map("organizations")
 }
@@ -157,6 +163,10 @@ model Property {
   receiptCounters      PropertyReceiptCounter[]
   cashierShifts        CashierShift[]
   onboardingItems      OnboardingChecklistItem[]
+  brandDomains         BrandCustomDomain[]
+  brandOverrides       PropertyBrandOverride[]
+  featureConfigurations FeatureConfiguration[]
+  savedViews           WorkspaceSavedView[]
   housekeepingSettings HousekeepingSetting[]
   stayoverSettings     HousekeepingStayoverSetting[]
   closes               BusinessDayClose[]
@@ -2435,6 +2445,15 @@ model OrganizationBrand {
   organizationId String   @id @map("organization_id") @db.Uuid
   /// Lower-case `#rrggbb`. The foreground is derived when it is read.
   primaryColor   String?  @map("primary_color")
+  /// The name shown in the Workspace header, the Portal, receipts and mail.
+  brandName      String?  @map("brand_name")
+  /// A preset NAME mapped to a bundled font; never a URL or CSS (ADR 0081).
+  typographyPreset String @default("geist") @map("typography_preset")
+  emailSenderName String? @map("email_sender_name")
+  /// Used as `From` only while it sits on a verified domain of the Organization.
+  emailSenderAddress String? @map("email_sender_address")
+  /// Allowlisted label overrides per language (`app.terminology_overrides_are_valid`).
+  terminologyJson Json    @default("{}") @map("terminology_json")
   updatedBy      String   @map("updated_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -2465,6 +2484,131 @@ model OrganizationBrandLogo {
   updater User              @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@map("organization_brand_logos")
+}
+
+/// A hostname an Organization serves its Portal at, proved by a token in DNS
+/// (ADR 0081). Only `verified` resolves. Status, verified_at and the token move
+/// through `app.verify_brand_domain` and `app.disable_brand_domain` alone.
+model BrandCustomDomain {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  /// Null is an Organization-wide Portal address.
+  propertyId        String?   @map("property_id") @db.Uuid
+  hostname          String
+  /// Minted by the database; published as `ranza-verify=<token>` at `_ranza.<hostname>`.
+  verificationToken String    @default(dbgenerated("replace((gen_random_uuid())::text, '-'::text, ''::text)")) @map("verification_token")
+  status            String    @default("pending_dns")
+  verifiedAt        DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdBy         String    @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property     Property?    @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "brand_custom_domains_property_fkey")
+  author       User         @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, hostname], map: "brand_custom_domains_org_hostname_key")
+  /// A hostname serves one Organization, and only once that Organization has
+  /// proved it: unique among verified rows, so a pending claim blocks nobody.
+  @@unique([hostname], map: "brand_custom_domains_verified_hostname_key", where: raw("status = 'verified'"))
+  @@index([propertyId], map: "brand_custom_domains_property_idx", where: raw("property_id IS NOT NULL"))
+  @@map("brand_custom_domains")
+}
+
+/// A Property's own brand name, accent and typography over its Organization's.
+/// Null inherits; emptied, never deleted.
+model PropertyBrandOverride {
+  propertyId       String   @id @map("property_id") @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  brandName        String?  @map("brand_name")
+  accentColor      String?  @map("accent_color")
+  typographyPreset String?  @map("typography_preset")
+  updatedBy        String   @map("updated_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_brand_overrides_property_fkey")
+  updater      User         @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@map("property_brand_overrides")
+}
+
+/// Which module each capability belongs to. A Property capability may only be
+/// switched from the Workspace for a pair listed here whose module the
+/// Organization holds (`app.set_property_capability_enabled`).
+model CapabilityCatalogue {
+  moduleKey        String  @map("module_key")
+  capabilityKey    String  @map("capability_key")
+  /// False for the capabilities whose absence would lock an Organization out of
+  /// the screen that switches them back on.
+  canBeSwitchedOff Boolean @default(true) @map("can_be_switched_off")
+
+  @@id([moduleKey, capabilityKey])
+  @@map("capability_catalogue")
+}
+
+/// What may be configured at a scope: its type, range, the scopes that may hold
+/// it, and the system default the resolution chain ends in.
+model FeatureConfigurationKey {
+  configKey     String   @id @map("config_key")
+  valueType     String   @map("value_type")
+  minValue      Int?     @map("min_value")
+  maxValue      Int?     @map("max_value")
+  maxLength     Int?     @map("max_length")
+  allowedScopes String[] @map("allowed_scopes")
+  defaultJson   Json     @map("default_json")
+
+  configurations FeatureConfiguration[]
+
+  @@map("feature_configuration_keys")
+}
+
+/// A value of a registered key at one scope, written only by
+/// `app.set_feature_configuration`. Null `value_json` inherits; never deleted.
+model FeatureConfiguration {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String?  @map("property_id") @db.Uuid
+  scopeType      String   @map("scope_type")
+  scopeKey       String?  @map("scope_key")
+  configKey      String   @map("config_key")
+  valueJson      Json?    @map("value_json")
+  updatedBy      String   @map("updated_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property     Property?               @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "feature_configurations_property_fkey")
+  key          FeatureConfigurationKey @relation(fields: [configKey], references: [configKey], onDelete: Restrict, onUpdate: NoAction)
+  updater      User                    @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, configKey], map: "feature_configurations_organization_key", where: raw("scope_type = 'organization'"))
+  @@unique([propertyId, configKey], map: "feature_configurations_property_key", where: raw("scope_type = 'property'"))
+  @@unique([propertyId, scopeType, scopeKey, configKey], map: "feature_configurations_sub_scope_key", where: raw("scope_type = ANY (ARRAY['department'::text, 'outlet'::text])"))
+  @@map("feature_configurations")
+}
+
+/// A named filter on a list screen: private to its author or shared with whoever
+/// reaches the Property. Filters, never rows; archived, never deleted.
+model WorkspaceSavedView {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  screenSegment  String    @map("screen_segment")
+  name           String
+  filtersJson    Json      @default("{}") @map("filters_json")
+  isShared       Boolean   @default(false) @map("is_shared")
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "workspace_saved_views_property_fkey")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([userId, propertyId, screenSegment, name], map: "workspace_saved_views_name_key", where: raw("archived_at IS NULL"))
+  @@index([propertyId, screenSegment], map: "workspace_saved_views_shared_idx", where: raw("(is_shared AND (archived_at IS NULL))"))
+  @@map("workspace_saved_views")
 }
 
 /// An uploaded file and what became of it (IMP-S1-*, ADR 0065). It writes no
