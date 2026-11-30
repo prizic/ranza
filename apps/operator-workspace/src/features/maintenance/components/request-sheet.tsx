@@ -262,11 +262,13 @@ export function RequestSheet({
                   t("reportedOn", {
                     when: formatInstant(request.reportedAt, locale, timeZone),
                   }),
-                  t("reportedBy", {
-                    who: isolate(
-                      staffName(request.reporter.email, t("formerStaff")),
-                    ),
-                  }),
+                  request.reporter === null
+                    ? t("reportedByPlan")
+                    : t("reportedBy", {
+                        who: isolate(
+                          staffName(request.reporter.email, t("formerStaff")),
+                        ),
+                      }),
                 ],
                 ...(request.cancelReason
                   ? ([[t("cancelReason"), request.cancelReason]] as const)

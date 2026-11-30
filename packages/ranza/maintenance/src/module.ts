@@ -36,6 +36,7 @@ import {
   type ReportOptions,
   type RequestCharge,
   type RequestKind,
+  type RequestSource,
   type RequestStatus,
   type ReturnAs,
   type RoomsMaintenance,
@@ -45,6 +46,7 @@ import {
   type UnitHold,
 } from "./contracts";
 import { createEquipmentCommands, recordServiceWithin } from "./equipment";
+import { createEscalationCommands } from "./escalation";
 import { boundedDate } from "./input";
 import { createMoneyCommands } from "./money";
 import type { MaintenanceDeps, WriteClient } from "./ports";
@@ -129,11 +131,13 @@ interface CardRow {
   costMinor: bigint | null;
   currency: string;
   vendor: string | null;
+  vendorId: string | null;
+  sourceType: RequestSource;
   charges: RequestCharge[] | null;
   assigneeId: string | null;
   assigneeEmail: string | null;
   assigneeReaches: boolean;
-  reportedBy: string;
+  reportedBy: string | null;
   reporterEmail: string | null;
   reportedAt: Date;
   statusChangedAt: Date;
@@ -167,6 +171,8 @@ function cardOf(row: CardRow): MaintenanceRequestCard {
     costMinor: row.costMinor === null ? null : Number(row.costMinor),
     currency: row.currency,
     vendor: row.vendor,
+    vendorId: row.vendorId,
+    source: row.sourceType,
     charges: row.charges ?? [],
     assignee:
       row.assigneeId === null
@@ -176,7 +182,10 @@ function cardOf(row: CardRow): MaintenanceRequestCard {
             email: row.assigneeEmail,
             reachesProperty: row.assigneeReaches,
           },
-    reporter: { userId: row.reportedBy, email: row.reporterEmail },
+    reporter:
+      row.reportedBy === null
+        ? null
+        : { userId: row.reportedBy, email: row.reporterEmail },
     reportedAt: row.reportedAt.toISOString(),
     statusChangedAt: row.statusChangedAt.toISOString(),
     cancelReason: row.cancelReason,
@@ -256,6 +265,8 @@ export function createMaintenanceModule(deps: MaintenanceDeps) {
                request.cost_minor         as "costMinor",
                scope.currency,
                request.vendor,
+               request.vendor_id          as "vendorId",
+               request.source_type        as "sourceType",
                (select json_agg(json_build_object(
                          'lineId', line.id,
                          'amountMinor', line.amount_minor,
@@ -1629,6 +1640,7 @@ export function createMaintenanceModule(deps: MaintenanceDeps) {
     setPropertySettings,
     setOrganizationSettings,
     ...createEquipmentCommands(deps),
+    ...createEscalationCommands(deps),
     ...createMoneyCommands(deps),
   };
 }

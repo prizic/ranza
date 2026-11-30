@@ -20,7 +20,7 @@
 -- transaction, the altered object printed first, and the named assertions seen
 -- red; see the commit message of the slice for the output.
 begin;
-select plan(144);
+select plan(198);
 
 insert into public.users (id, email) values
   ('d9000001-0000-4000-8000-000000000001', 'ps-manager@example.test'),
@@ -1369,6 +1369,473 @@ select throws_ok(
   $$ select app.record_guardian_contact('d9e00001-0000-4000-8000-000000000001', 'x@example.test') $$,
   '42501', null,
   'PS-S4-22: nor the Resident, who could otherwise point their own guardian''s alerts anywhere');
+
+-- ---------------------------------------------------------------------------
+-- Maintenance: a service request or a room raised to a work order, vendors,
+-- parts fitted, and the plan raising its own work (MT-DEF-12)
+-- ---------------------------------------------------------------------------
+
+set local role none;
+-- Housekeeping runs at the yurt and at the hotel; only the yurt keeps maintenance,
+-- so the hotel's refusal below is for that and nothing else.
+insert into public.entitlements (organization_id, module_key) values
+  ('d9a00001-0000-4000-8000-000000000001', 'housekeeping');
+insert into public.property_capabilities
+  (property_id, organization_id, capability_key, enabled) values
+  ('d9b00001-0000-4000-8000-000000000001',
+   'd9a00001-0000-4000-8000-000000000001', 'housekeeping', true),
+  ('d9b00002-0000-4000-8000-000000000001',
+   'd9a00001-0000-4000-8000-000000000001', 'housekeeping', true);
+select set_config('ps.towels_request',
+  (select id::text from public.service_requests
+    where title = 'More towels, please'), true);
+
+-- The desk asks the maintenance board for a work order from a Resident's request.
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+
+select ok(
+  has_function_privilege('ranza_app', 'app.escalate_service_request_to_maintenance(uuid, text, uuid)', 'execute')
+    and has_function_privilege('ranza_app', 'app.report_room_issue_to_maintenance(uuid, text, text, text)', 'execute')
+    and not has_function_privilege('ranza_worker', 'app.escalate_service_request_to_maintenance(uuid, text, uuid)', 'execute')
+    and not has_function_privilege('ranza_auth', 'app.report_room_issue_to_maintenance(uuid, text, text, text)', 'execute'),
+  'MT-S6-01: the desk may raise a request to a work order, the worker and the credential role may not');
+
+select lives_ok(
+  $$ select set_config('ps.work_order',
+       app.escalate_service_request_to_maintenance(
+         current_setting('ps.towels_request')::uuid, 'urgent')::text, true) $$,
+  'MT-S6-02: the desk raises a Resident''s service request to a work order');
+
+set local role none;
+select results_eq(
+  $$ select source_type, source_service_request_id::text, stay_id::text,
+            accommodation_unit_id::text, priority, status, reported_by::text,
+            kind, title
+       from public.maintenance_requests
+      where id = current_setting('ps.work_order')::uuid $$,
+  $$ values ('guest_service'::text, current_setting('ps.towels_request'),
+             'd9d00001-0000-4000-8000-000000000001'::text,
+             'd9c00001-0000-4000-8000-000000000001'::text, 'urgent'::text,
+             'new'::text, 'd9000002-0000-4000-8000-000000000001'::text,
+             'fault'::text, 'More towels, please'::text) $$,
+  'MT-S6-03: it names where it came from, the Stay, the room and who raised it');
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  'RZM01', null,
+  'MT-S6-04: the same request is raised once');
+
+select app.set_request_context('d9000003-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  '42501', null,
+  'MT-S6-05: a housekeeper, who does not manage guest requests, cannot raise one');
+
+select app.set_request_context('d9000004-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  '42501', null,
+  'MT-S6-05: nor another Organization''s manager');
+
+select app.set_request_context('d9100001-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  '42501', null,
+  'MT-S6-05: nor the Resident whose request it is');
+
+-- A closed request, and one that names no room.
+set local role none;
+update public.maintenance_requests set status = 'cancelled', cancel_reason = 'Raised in error'
+ where id = current_setting('ps.work_order')::uuid;
+update public.service_requests set status = 'resolved', resolved_at = now()
+ where id = current_setting('ps.towels_request')::uuid;
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  'RZM01', null,
+  'MT-S6-06: a request that has been resolved is not raised');
+
+set local role none;
+update public.service_requests set status = 'in_progress', resolved_at = null
+ where id = current_setting('ps.towels_request')::uuid;
+update public.service_requests set accommodation_unit_id = null
+ where id = current_setting('ps.towels_request')::uuid;
+set local role ranza_app;
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid) $$,
+  'RZM02', null,
+  'MT-S6-07: a request with no room is raised only once the desk names one');
+
+select lives_ok(
+  $$ select app.escalate_service_request_to_maintenance(
+       current_setting('ps.towels_request')::uuid, 'can_wait',
+       'd9c00001-0000-4000-8000-000000000001') $$,
+  'MT-S6-07: and a request whose first work order was cancelled can be raised again');
+
+-- A room issue, raised by whoever turns the room.
+select app.set_request_context('d9000003-0000-4000-8000-000000000001');
+select lives_ok(
+  $$ select set_config('ps.room_issue',
+       app.report_room_issue_to_maintenance(
+         'd9c00005-0000-4000-8000-000000000001', '  Wardrobe door off its hinge ',
+         null, 'can_wait')::text, true) $$,
+  'MT-S6-08: a housekeeper raises what they found in a room');
+
+set local role none;
+select results_eq(
+  $$ select source_type, accommodation_unit_id::text, title, reported_by::text,
+            source_service_request_id is null
+       from public.maintenance_requests
+      where id = current_setting('ps.room_issue')::uuid $$,
+  $$ values ('housekeeping'::text, 'd9c00005-0000-4000-8000-000000000001'::text,
+             'Wardrobe door off its hinge'::text,
+             'd9000003-0000-4000-8000-000000000001'::text, true) $$,
+  'MT-S6-09: the work order says it came from housekeeping, trimmed, and who reported it');
+set local role ranza_app;
+
+select app.set_request_context('d9000003-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.report_room_issue_to_maintenance(
+       'd9c00004-0000-4000-8000-000000000001', 'Tap drips') $$,
+  '42501', null,
+  'MT-S6-10: a Property that does not keep maintenance takes no room issue');
+
+select app.set_request_context('d9000004-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ select app.report_room_issue_to_maintenance(
+       'd9c00005-0000-4000-8000-000000000001', 'Tap drips') $$,
+  '42501', null,
+  'MT-S6-10: nor from another Organization');
+
+-- Who is told apart on the request role's grants.
+select is(
+  (select array_agg(column_name::text order by column_name)
+     from information_schema.column_privileges
+    where grantee = 'ranza_app' and table_name = 'maintenance_requests'
+      and privilege_type = 'INSERT'
+      and column_name in ('source_type', 'source_service_request_id',
+                          'scheduled_due_date', 'vendor_id', 'reported_by')),
+  null::text[],
+  'MT-S6-11: no request role can write where a work order came from, its plan, its reporter or its vendor on the way in');
+
+-- Vendors.
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+select lives_ok(
+  $$ insert into public.maintenance_vendors
+       (organization_id, property_id, name, trade, phone, email)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001',
+             '  Atlas Plumbing ', 'Plumbing', '+905550001122', ' Atlas@Example.Test ') $$,
+  'MT-S6-12: a manager adds a vendor');
+
+select results_eq(
+  $$ select name, email, trade from public.maintenance_vendors $$,
+  $$ values ('Atlas Plumbing'::text, 'atlas@example.test'::text, 'Plumbing'::text) $$,
+  'MT-S6-12: kept trimmed, with the address in the form it will be written to');
+
+select throws_ok(
+  $$ insert into public.maintenance_vendors (organization_id, property_id, name)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001', 'Atlas Plumbing') $$,
+  '23505', null,
+  'MT-S6-13: a Property has one vendor of a name');
+
+select throws_ok(
+  $$ insert into public.maintenance_vendors (organization_id, property_id, name, email)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001', 'No Address', 'nope') $$,
+  '23514', null,
+  'MT-S6-13: and an email that is not an address is refused');
+
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ insert into public.maintenance_vendors (organization_id, property_id, name)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001', 'Desk Vendor') $$,
+  '42501', null,
+  'MT-S6-14: the desk, which does not manage maintenance, cannot add a vendor');
+
+select is(
+  (select count(*)::int from public.maintenance_vendors), 0,
+  'MT-S6-14: nor read the list');
+
+select app.set_request_context('d9000003-0000-4000-8000-000000000001');
+select is(
+  (select count(*)::int from public.maintenance_vendors), 0,
+  'MT-S6-14: nor can a housekeeper');
+
+select app.set_request_context('d9000004-0000-4000-8000-000000000001');
+select lives_ok(
+  $$ insert into public.maintenance_vendors (organization_id, property_id, name)
+     values ('d9a00002-0000-4000-8000-000000000001',
+             'd9b00003-0000-4000-8000-000000000001', 'Elsewhere Electrics') $$,
+  'MT-S6-15: another Organization''s manager keeps their own vendors');
+select is(
+  (select count(*)::int from public.maintenance_vendors), 1,
+  'MT-S6-15: and reads only theirs');
+
+-- Picking a vendor on a work order.
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+select lives_ok(
+  $$ update public.maintenance_requests
+        set vendor_id = (select id from public.maintenance_vendors where name = 'Atlas Plumbing')
+      where id = current_setting('ps.room_issue')::uuid $$,
+  'MT-S6-16: the manager sends a work order to a vendor');
+select results_eq(
+  $$ select vendor, vendor_id is not null from public.maintenance_requests
+      where id = current_setting('ps.room_issue')::uuid $$,
+  $$ values ('Atlas Plumbing'::text, true) $$,
+  'MT-S6-16: and the name the board shows follows the pick');
+
+select lives_ok(
+  $$ update public.maintenance_requests set vendor = 'Cousin Ali'
+      where id = current_setting('ps.room_issue')::uuid $$,
+  'MT-S6-17: a name typed instead is allowed');
+select results_eq(
+  $$ select vendor, vendor_id is null from public.maintenance_requests
+      where id = current_setting('ps.room_issue')::uuid $$,
+  $$ values ('Cousin Ali'::text, true) $$,
+  'MT-S6-17: and lets go of the vendor that was picked');
+
+set local role none;
+select set_config('ps.foreign_vendor',
+  (select id::text from public.maintenance_vendors where name = 'Elsewhere Electrics'), true);
+set local role ranza_app;
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ update public.maintenance_requests
+        set vendor_id = current_setting('ps.foreign_vendor')::uuid
+      where id = current_setting('ps.room_issue')::uuid $$,
+  '23503', null,
+  'MT-S6-18: a vendor of another Property or Organization cannot be picked');
+
+update public.maintenance_vendors set retired_at = clock_timestamp() - interval '9 years'
+ where name = 'Atlas Plumbing';
+select ok(
+  (select retired_at > now() - interval '1 minute' from public.maintenance_vendors
+    where name = 'Atlas Plumbing'),
+  'MT-S6-19: a vendor is retired at the moment of retiring, whatever clock the caller sent');
+
+-- Parts.
+select lives_ok(
+  $$ insert into public.maintenance_parts_used
+       (organization_id, property_id, request_id, name, quantity, note)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001',
+             current_setting('ps.room_issue')::uuid, ' Door hinge ', 2, 'brass') $$,
+  'MT-S6-20: a manager records a part fitted');
+select results_eq(
+  $$ select name, quantity, recorded_by::text from public.maintenance_parts_used $$,
+  $$ values ('Door hinge'::text, 2, 'd9000001-0000-4000-8000-000000000001'::text) $$,
+  'MT-S6-20: with the name trimmed and who recorded it stamped');
+
+select throws_ok(
+  $$ insert into public.maintenance_parts_used
+       (organization_id, property_id, request_id, name, quantity)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001',
+             current_setting('ps.room_issue')::uuid, 'Screw', 0) $$,
+  '23514', null,
+  'MT-S6-21: a part is a quantity of at least one');
+
+select app.set_request_context('d9000002-0000-4000-8000-000000000001');
+select throws_ok(
+  $$ insert into public.maintenance_parts_used
+       (organization_id, property_id, request_id, name, quantity)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001',
+             current_setting('ps.room_issue')::uuid, 'Screw', 1) $$,
+  '42501', null,
+  'MT-S6-22: the desk cannot record a part');
+select is(
+  (select count(*)::int from public.maintenance_parts_used), 1,
+  'MT-S6-22: but reads what was fitted');
+
+select app.set_request_context('d9000004-0000-4000-8000-000000000001');
+select is(
+  (select count(*)::int from public.maintenance_parts_used), 0,
+  'MT-S6-22: and another Organization reads none');
+
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+update public.maintenance_requests set status = 'cancelled', cancel_reason = 'Fixed by the guest'
+ where id = current_setting('ps.room_issue')::uuid;
+select throws_ok(
+  $$ insert into public.maintenance_parts_used
+       (organization_id, property_id, request_id, name, quantity)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001',
+             current_setting('ps.room_issue')::uuid, 'Screw', 1) $$,
+  'RZM03', null,
+  'MT-S6-23: no part is recorded on a cancelled work order');
+
+select throws_ok(
+  $$ update public.maintenance_parts_used set quantity = 9 $$,
+  '42501', null,
+  'MT-S6-24: a part line is never edited');
+select throws_ok(
+  $$ delete from public.maintenance_parts_used $$,
+  '42501', null,
+  'MT-S6-24: nor deleted');
+
+-- The owner holds every grant, so only the trigger refuses here.
+set local role none;
+select throws_ok(
+  $$ update public.maintenance_parts_used set quantity = 9 $$,
+  '42501', null,
+  'MT-S6-24: a part line is never edited, by the owner either');
+select throws_ok(
+  $$ delete from public.maintenance_parts_used $$,
+  '42501', null,
+  'MT-S6-24: nor deleted, by the owner either');
+select throws_ok(
+  $$ delete from public.maintenance_vendors $$,
+  '42501', null,
+  'MT-S6-19: a vendor is never deleted, by the owner either');
+set local role ranza_app;
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+
+-- The plan raises its own work orders.
+set local role none;
+insert into public.maintenance_equipment
+  (organization_id, property_id, name, category, accommodation_unit_id,
+   service_interval_months, last_serviced_on)
+values
+  ('d9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+   'Boiler', 'heating', 'd9c00001-0000-4000-8000-000000000001', 6,
+   app.property_today('d9b00001-0000-4000-8000-000000000001') - 190),
+  ('d9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+   'Fire panel', 'safety', 'd9c00001-0000-4000-8000-000000000001', 12,
+   app.property_today('d9b00001-0000-4000-8000-000000000001') - 20),
+  ('d9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+   'Old kettle', 'kitchen', 'd9c00001-0000-4000-8000-000000000001', 1,
+   app.property_today('d9b00001-0000-4000-8000-000000000001') - 100),
+  ('d9a00001-0000-4000-8000-000000000001', 'd9b00001-0000-4000-8000-000000000001',
+   'Unplanned lift', 'lift', 'd9c00001-0000-4000-8000-000000000001', null, null);
+update public.maintenance_equipment set retired_at = now() where name = 'Old kettle';
+
+select ok(
+  has_function_privilege('ranza_worker', 'app.worker_generate_preventive_maintenance()', 'execute')
+    and has_function_privilege('ranza_worker', 'app.organizations_with_preventive_maintenance_due()', 'execute')
+    and not has_function_privilege('ranza_app', 'app.worker_generate_preventive_maintenance()', 'execute')
+    and not has_function_privilege('ranza_app', 'app.organizations_with_preventive_maintenance_due()', 'execute')
+    and not has_function_privilege('ranza_auth', 'app.worker_generate_preventive_maintenance()', 'execute')
+    and not has_function_privilege('ranza_app', 'app.preventive_maintenance_candidates(uuid)', 'execute')
+    and not has_function_privilege('ranza_worker', 'app.preventive_maintenance_candidates(uuid)', 'execute'),
+  'MT-S6-30: only the worker plans maintenance, and only through its two functions');
+
+-- The worker acts as nobody, and has no Organization until it is scoped to one:
+-- the earlier assertions set both for the whole transaction, so clear them.
+select set_config('app.user_id', '', true), set_config('app.worker_organization_id', '', true);
+set local role ranza_worker;
+select throws_ok(
+  $$ select app.worker_generate_preventive_maintenance() $$,
+  '42501', null,
+  'MT-S6-31: with no Organization context the worker plans nothing');
+
+select ok(
+  (select count(*) from app.organizations_with_preventive_maintenance_due()) >= 1
+    and exists (select 1 from app.organizations_with_preventive_maintenance_due()
+                 where organization_id = 'd9a00001-0000-4000-8000-000000000001'),
+  'MT-S6-32: the worker learns which Organization has a service to plan');
+
+select app.set_worker_context('d9a00002-0000-4000-8000-000000000001', 'preventive-test');
+select is(
+  app.worker_generate_preventive_maintenance(), 0,
+  'MT-S6-33: scoped to another Organization, it raises nothing of the first''s');
+
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'preventive-test');
+select is(
+  app.worker_generate_preventive_maintenance(), 1,
+  'MT-S6-34: it raises one work order, for the boiler alone: not the panel not yet due, not the retired kettle, not the item with no plan');
+
+select is(
+  app.worker_generate_preventive_maintenance(), 0,
+  'MT-S6-35: and a second pass raises none');
+
+set local role none;
+select results_eq(
+  $$ select request.source_type, request.kind, request.priority, request.status,
+            request.reported_by is null, equipment.name,
+            request.scheduled_due_date - app.property_today(request.property_id)
+       from public.maintenance_requests as request
+       join public.maintenance_equipment as equipment on equipment.id = request.equipment_id
+      where request.source_type = 'preventive'
+        and request.organization_id = 'd9a00001-0000-4000-8000-000000000001' $$,
+  $$ select 'preventive'::text, 'service'::text, 'this_week'::text, 'new'::text,
+            true, 'Boiler'::text,
+            ((app.property_today('d9b00001-0000-4000-8000-000000000001') - 190
+              + interval '6 months')::date
+             - app.property_today('d9b00001-0000-4000-8000-000000000001')) $$,
+  'MT-S6-36: it is a service work order with no reporter, whose due date is when the plan said');
+
+-- A work order cancelled for the day the plan named is not raised again for it.
+set local role ranza_app;
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+update public.maintenance_requests set status = 'cancelled', cancel_reason = 'Contractor on holiday'
+ where source_type = 'preventive' and organization_id = 'd9a00001-0000-4000-8000-000000000001';
+select set_config('app.user_id', '', true);
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'preventive-test');
+select is(
+  app.worker_generate_preventive_maintenance(), 0,
+  'MT-S6-36: a plan''s work order that was cancelled is not raised again for the same due date');
+set local role ranza_app;
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+update public.maintenance_requests set status = 'new', cancel_reason = null
+ where source_type = 'preventive' and organization_id = 'd9a00001-0000-4000-8000-000000000001';
+
+-- Finish the service: the plan moves on and nothing more is raised for now.
+set local role ranza_app;
+select app.set_request_context('d9000001-0000-4000-8000-000000000001');
+update public.maintenance_requests
+   set assignee_id = 'd9000001-0000-4000-8000-000000000001'
+ where source_type = 'preventive' and organization_id = 'd9a00001-0000-4000-8000-000000000001';
+update public.maintenance_requests set status = 'done'
+ where source_type = 'preventive' and organization_id = 'd9a00001-0000-4000-8000-000000000001';
+select set_config('app.user_id', '', true);
+set local role ranza_worker;
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'preventive-test');
+select is(
+  app.worker_generate_preventive_maintenance(), 0,
+  'MT-S6-37: once the service is done the next one is half a year away and is not raised');
+
+-- Nothing is due now, which is where the worker's own check and the work
+-- order's reporter trigger part company: the trigger only speaks when there is
+-- something to insert.
+select set_config('app.worker_organization_id', '', true);
+select throws_ok(
+  $$ select app.worker_generate_preventive_maintenance() $$,
+  '42501', null,
+  'MT-S6-40: with nothing due, a worker that is scoped to no Organization is still refused and not told zero');
+
+-- A reporter is only ever missing on work the plan raised.
+set local role none;
+select throws_ok(
+  $$ update public.maintenance_requests set reported_by = null
+      where source_type = 'guest_service' $$,
+  '23514', null,
+  'MT-S6-38: a work order a person raised always names who');
+
+select app.set_worker_context('d9a00001-0000-4000-8000-000000000001', 'preventive-test');
+select throws_ok(
+  $$ insert into public.maintenance_requests
+       (organization_id, property_id, title, accommodation_unit_id)
+     values ('d9a00001-0000-4000-8000-000000000001',
+             'd9b00001-0000-4000-8000-000000000001', 'Posing as the plan',
+             'd9c00001-0000-4000-8000-000000000001') $$,
+  '42501', null,
+  'MT-S6-39: and nothing but the plan''s own work order is raised without a person, even inside the worker''s context');
 
 -- The history is the table's own and not only a missing grant: the owner has
 -- every grant, so only the trigger refuses.

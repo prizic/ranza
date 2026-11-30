@@ -128,9 +128,14 @@ export interface MaintenanceRequestCard {
   costMinor: number | null;
   currency: string;
   vendor: string | null;
+  /** The vendor picked from the Property's list, when one was (MT-DEF-12). */
+  vendorId: string | null;
+  /** Where it came from (MT-DEF-12). */
+  source: RequestSource;
   charges: readonly RequestCharge[];
   assignee: (StaffName & { reachesProperty: boolean }) | null;
-  reporter: StaffName;
+  /** Null for a work order the service plan raised. */
+  reporter: StaffName | null;
   reportedAt: string;
   statusChangedAt: string;
   cancelReason: string | null;
@@ -386,6 +391,81 @@ export class MaintenanceRefusedError extends Error {
   constructor(options?: ErrorOptions) {
     super("that maintenance change was refused", options);
     this.name = "MaintenanceRefusedError";
+  }
+}
+
+/** `maintenance_vendors_*_check` (MT-DEF-12). */
+export const VENDOR_NAME = { min: 1, max: 120 } as const;
+export const VENDOR_TRADE = { max: 80 } as const;
+export const VENDOR_PHONE = { max: 40 } as const;
+export const VENDOR_EMAIL = { max: 254 } as const;
+export const VENDOR_NOTE = { max: 500 } as const;
+
+/** `maintenance_parts_used_*_check` (MT-DEF-12). */
+export const PART_NAME = { min: 1, max: 120 } as const;
+export const PART_QUANTITY = { min: 1, max: 10_000 } as const;
+export const PART_NOTE = { max: 300 } as const;
+
+/** Where a work order came from, stamped by the database (MT-DEF-12). */
+export type RequestSource =
+  "manual" | "portal" | "guest_service" | "housekeeping" | "preventive";
+
+/** A vendor of a Property, as the board lists them. */
+export interface Vendor {
+  vendorId: string;
+  name: string;
+  trade: string | null;
+  phone: string | null;
+  email: string | null;
+  note: string | null;
+  retired: boolean;
+}
+
+export interface VendorInput {
+  name: string;
+  trade: string | null;
+  phone: string | null;
+  email: string | null;
+  note: string | null;
+}
+
+/** A spare part fitted on a work order, newest last. */
+export interface PartUsed {
+  partId: string;
+  name: string;
+  quantity: number;
+  note: string | null;
+  recordedAt: string;
+  recordedBy: string;
+}
+
+export interface PartInput {
+  name: string;
+  quantity: number;
+  note: string | null;
+}
+
+/**
+ * A service request or a room issue that could not be raised to a work order,
+ * and why: it is closed or already raised (`unavailable`), or the desk has to
+ * name the room first (`needs_room`).
+ */
+export class EscalationRefusedError extends Error {
+  constructor(readonly reason: "unavailable" | "needs_room") {
+    super(
+      reason === "needs_room"
+        ? "name the room the work is in"
+        : "that service request cannot be raised to a work order",
+    );
+    this.name = "EscalationRefusedError";
+  }
+}
+
+/** A part cannot be recorded on a cancelled work order. */
+export class PartRefusedError extends Error {
+  constructor() {
+    super("a part is not recorded on a cancelled work order");
+    this.name = "PartRefusedError";
   }
 }
 

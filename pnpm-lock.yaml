@@ -323,6 +323,9 @@ importers:
       '@ranza/integrations':
         specifier: workspace:*
         version: link:../../packages/ranza/integrations
+      '@ranza/maintenance':
+        specifier: workspace:*
+        version: link:../../packages/ranza/maintenance
       '@ranza/observability':
         specifier: workspace:*
         version: link:../../packages/observability

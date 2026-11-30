@@ -19,6 +19,10 @@ import {
   createOutboxDispatcher,
   type OutboxDispatcher,
 } from "@ranza/platform-outbox";
+import {
+  createPreventiveMaintenance,
+  type PreventiveMaintenance,
+} from "@ranza/maintenance";
 import { createExportRunner, type ExportRunner } from "@ranza/data-export";
 import { createImportSweeper, type ImportSweeper } from "@ranza/imports";
 import {
@@ -152,6 +156,7 @@ export interface Composition {
   closer: DayCloser;
   instalments: InstalmentPoster;
   guardianAlerts: GuardianAlerts;
+  preventiveMaintenance: PreventiveMaintenance;
   dataExport: ExportRunner;
   webhooks: WebhookDelivery;
   imports: ImportSweeper;
@@ -202,6 +207,7 @@ export async function createComposition(): Promise<Composition> {
     closer: createDayCloser({ db }),
     instalments: createInstalmentPoster({ db }),
     guardianAlerts: createGuardianAlerts({ db }),
+    preventiveMaintenance: createPreventiveMaintenance({ db }),
     dataExport: createExportRunner({ db }),
     webhooks: createWebhookDelivery({ db, allowLoopbackHttp }),
     imports: createImportSweeper({ db }),

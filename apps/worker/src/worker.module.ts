@@ -5,6 +5,7 @@ import { DataExportModule } from "./export/data-export.module";
 import { GuardianAlertsModule } from "./guardian-alerts/guardian-alerts.module";
 import { HeartbeatModule } from "./heartbeat/heartbeat.module";
 import { ImportsModule } from "./imports/imports.module";
+import { MaintenanceModule } from "./maintenance/maintenance.module";
 import { NotificationsModule } from "./notifications/notifications.module";
 import { OutboxModule } from "./outbox/outbox.module";
 import { PaymentPlansModule } from "./payment-plans/payment-plans.module";
@@ -18,6 +19,7 @@ import { WebhookDeliveryModule } from "./webhooks/webhook-delivery.module";
     BusinessDayModule,
     PaymentPlansModule,
     GuardianAlertsModule,
+    MaintenanceModule,
     DataExportModule,
     WebhookDeliveryModule,
     ImportsModule,

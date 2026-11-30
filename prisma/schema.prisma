@@ -150,6 +150,7 @@ model Property {
   maintenanceRequests  MaintenanceRequest[]
   maintenanceSettings  MaintenanceSetting[]
   maintenanceEquipment MaintenanceEquipment[]
+  maintenanceVendors   MaintenanceVendor[]
   rates                PropertyRate[]
   bookingChanges       ReservationChange[]
   paymentPlans         PaymentPlan[]
@@ -365,19 +366,31 @@ model MaintenanceRequest {
   /// none; a trigger proves the assignee reaches the Property when it is set.
   assigneeId          String?  @map("assignee_id") @db.Uuid
   /// The Staff Member who reported it, stamped by the database. History, not a
-  /// live reference, like `audit.records.actor_id`.
-  reportedBy          String   @map("reported_by") @db.Uuid
+  /// live reference, like `audit.records.actor_id`. Null exactly when the
+  /// worker raised it from a service plan (`source_type = 'preventive'`).
+  reportedBy          String?  @map("reported_by") @db.Uuid
   reportedAt          DateTime @default(now()) @map("reported_at") @db.Timestamptz(6)
   /// When `status` last changed, stamped by the database.
   statusChangedAt     DateTime @default(now()) @map("status_changed_at") @db.Timestamptz(6)
   /// What the repair cost, in whole minor units of the Property's currency.
   costMinor           BigInt?  @map("cost_minor")
-  /// Who did the work, in the words of whoever recorded it.
+  /// Who did the work: the name of the vendor picked, or the words of whoever
+  /// recorded it. A trigger keeps the two from disagreeing.
   vendor              String?
+  /// The vendor picked from the Property's own list (MT-DEF-12).
+  vendorId            String?  @map("vendor_id") @db.Uuid
+  /// The service request this was escalated from.
+  sourceServiceRequestId String? @map("source_service_request_id") @db.Uuid
+  /// The day the plan said the service was due, for a work order the worker
+  /// raised: the idempotency key of the preventive job.
+  scheduledDueDate    DateTime? @map("scheduled_due_date") @db.Date
   createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   property  Property                   @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  vendorRecord MaintenanceVendor?      @relation(fields: [vendorId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_vendor_fkey")
+  sourceServiceRequest ServiceRequest? @relation(fields: [sourceServiceRequestId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_service_request_fkey")
+  parts     MaintenancePartUsed[]
   unit      AccommodationUnit?         @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   equipment MaintenanceEquipment?      @relation(fields: [equipmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   stay      Stay?                      @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_stay_fkey")
@@ -392,6 +405,11 @@ model MaintenanceRequest {
   @@index([accommodationUnitId])
   @@index([equipmentId])
   @@index([stayId], map: "maintenance_requests_stay_idx")
+  @@index([vendorId], map: "maintenance_requests_vendor_idx")
+  /// One work order per due date of an item's plan, however often the job runs.
+  @@unique([equipmentId, scheduledDueDate], map: "maintenance_requests_one_per_due_date")
+  /// A service request is escalated once, unless the work order was cancelled.
+  @@unique([sourceServiceRequestId], map: "maintenance_requests_one_open_escalation", where: raw("((source_service_request_id IS NOT NULL) AND (status <> 'cancelled'::text))"))
   @@map("maintenance_requests")
 }
 
@@ -423,6 +441,51 @@ model MaintenanceEquipment {
   @@unique([id, propertyId, organizationId])
   @@index([propertyId])
   @@map("maintenance_equipment")
+}
+
+/// A firm or person the Property calls out for repairs (MT-DEF-12). Kept and
+/// retired, never deleted: a work order that names one keeps meaning something.
+model MaintenanceVendor {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  name           String
+  /// What they do: "Plumbing", "Lifts".
+  trade          String?
+  phone          String?
+  email          String?
+  note           String?
+  /// When it was retired, stamped by the database; null while in use.
+  retiredAt      DateTime? @map("retired_at") @db.Timestamptz(6)
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property Property             @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  requests MaintenanceRequest[]
+
+  @@unique([id, propertyId, organizationId])
+  @@unique([propertyId, name])
+  @@map("maintenance_vendors")
+}
+
+/// A spare part fitted on a work order. Written once: a wrong line is answered
+/// by another, never by an edit, because what was fitted is history.
+model MaintenancePartUsed {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  requestId      String   @map("request_id") @db.Uuid
+  name           String
+  quantity       Int
+  note           String?
+  recordedBy     String   @map("recorded_by") @db.Uuid
+  recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  request MaintenanceRequest @relation(fields: [requestId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_parts_used_request_fkey")
+
+  @@index([requestId], map: "maintenance_parts_used_request_idx")
+  @@map("maintenance_parts_used")
 }
 
 /// A charge a request put on a Guest's Folio for damage (RANZ-33 slice 5).
@@ -1590,6 +1653,8 @@ model ServiceRequest {
   guest             Guest?             @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   assignedTo        User?              @relation("ServiceRequestAssignee", fields: [assignedToUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reportedBy        User?              @relation("ServiceRequestReporter", fields: [reportedByUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  escalations MaintenanceRequest[]
 
   @@unique([propertyId, number])
   @@unique([id, propertyId, organizationId])

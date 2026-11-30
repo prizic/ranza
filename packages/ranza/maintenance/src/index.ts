@@ -2,6 +2,15 @@ export { createMaintenanceModule } from "./module";
 export type { MaintenanceModule } from "./module";
 export type { MaintenanceDeps } from "./ports";
 export {
+  createPreventiveMaintenance,
+  PREVENTIVE_MAINTENANCE_JOB,
+} from "./preventive";
+export type {
+  PreventiveMaintenance,
+  PreventiveMaintenanceDeps,
+  PreventiveMaintenanceReport,
+} from "./preventive";
+export {
   AssigneeOutOfReachError,
   AssigneeRequiredError,
   BOARD_STATES,
@@ -9,12 +18,17 @@ export {
   DETAILS,
   DUE_WITHIN_DAYS,
   EQUIPMENT_CATEGORY,
+  EscalationRefusedError,
   EQUIPMENT_LOCATION,
   EQUIPMENT_NAME,
   MAINTENANCE_CAPABILITY,
   MaintenanceInputError,
   MaintenanceRefusedError,
   OutOfOrderImpactError,
+  PART_NAME,
+  PART_NOTE,
+  PART_QUANTITY,
+  PartRefusedError,
   PRIORITIES,
   PRODUCT_DEFAULTS,
   RECENT_DAYS,
@@ -25,6 +39,11 @@ export {
   SERVICE_INTERVAL,
   TITLE,
   VENDOR,
+  VENDOR_EMAIL,
+  VENDOR_NAME,
+  VENDOR_NOTE,
+  VENDOR_PHONE,
+  VENDOR_TRADE,
   UnitBlockedError,
 } from "./contracts";
 export type {
@@ -41,6 +60,8 @@ export type {
   DefaultReach,
   MaintenanceSettings,
   Moved,
+  PartInput,
+  PartUsed,
   OutOfOrderImpact,
   Priority,
   Reported,
@@ -49,6 +70,7 @@ export type {
   RequestCharge,
   RequestHold,
   RequestKind,
+  RequestSource,
   RequestStatus,
   RequestUnit,
   ReturnAs,
@@ -58,4 +80,6 @@ export type {
   StaffName,
   TodayMaintenance,
   UnitHold,
+  Vendor,
+  VendorInput,
 } from "./contracts";

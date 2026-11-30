@@ -2632,6 +2632,8 @@ export interface Messages {
     cardActions: string;
     openRequest: string;
     reportedBy: string;
+    /** A work order the service plan raised has no reporter. */
+    reportedByPlan: string;
     reportedOn: string;
     where: string;
     details: string;
@@ -6686,6 +6688,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cardActions: "MT-{number} işlemleri",
       openRequest: "MT-{number} aç",
       reportedBy: "Bildiren: {who}",
+      reportedByPlan: "Servis planı tarafından açıldı",
       reportedOn: "Bildirim: {when}",
       where: "Nerede",
       details: "Ayrıntılar",
@@ -10971,6 +10974,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cardActions: "Actions for MT-{number}",
       openRequest: "Open MT-{number}",
       reportedBy: "Reported by {who}",
+      reportedByPlan: "Raised by the service plan",
       reportedOn: "Reported {when}",
       where: "Where",
       details: "Details",
@@ -15166,6 +15170,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cardActions: "إجراءات MT-{number}",
       openRequest: "فتح MT-{number}",
       reportedBy: "أبلغ عنه {who}",
+      reportedByPlan: "أنشأته خطة الصيانة الدورية",
       reportedOn: "تاريخ الإبلاغ: {when}",
       where: "المكان",
       details: "التفاصيل",
