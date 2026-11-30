@@ -6,15 +6,15 @@ That runbook is the operational side — the host, the first-time setup, how to
 sign in, what to check when something is wrong. This directory is the
 mechanism.
 
-|                      |                                                                                                                                                |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`         | One build stage, then six targets: `migrate`, `workspace`, `portal`, `storefront`, `control-plane`, `worker`. Build context is the repository root          |
-| `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, the applications and the worker, with Traefik labels for the host's reverse proxy        |
-| `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed |
-| `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                   |
-| `apply.sh`           | On the host: build, migrate, set the runtime role passwords, start, verify                                                                     |
-| `backup.sh`          | On the host: a custom-format `pg_dump`, its checksum and a row-count manifest, pruned to the newest `BACKUP_KEEP`                              |
-| `restore-verify.sh`  | On the host: restores a backup into a temporary database and asserts what a restore must preserve, then drops it                               |
+|                      |                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile`         | One build stage, then six targets: `migrate`, `workspace`, `portal`, `storefront`, `control-plane`, `worker`. Build context is the repository root |
+| `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, the applications and the worker, with Traefik labels for the host's reverse proxy             |
+| `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed     |
+| `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                       |
+| `apply.sh`           | On the host: build, migrate, set the runtime role passwords, start, verify                                                                         |
+| `backup.sh`          | On the host: a custom-format `pg_dump`, its checksum and a row-count manifest, pruned to the newest `BACKUP_KEEP`                                  |
+| `restore-verify.sh`  | On the host: restores a backup into a temporary database and asserts what a restore must preserve, then drops it                                   |
 
 ## Deploying
 
