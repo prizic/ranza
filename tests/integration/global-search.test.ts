@@ -181,7 +181,7 @@ afterAll(async () => {
 });
 
 describe("what the manager finds (WL-S3-09)", () => {
-  it("finds a Guest, their Reservation, their Folio and the Unit by one word each", async () => {
+  it("WL-S3-09: finds a Guest, their Reservation, their Folio and the Unit by one word each", async () => {
     const found = await search(fixture.managerId, "Selin");
     expect(found.guests.map((hit) => hit.title)).toEqual([
       "Selin Aydoğan Search",
@@ -192,7 +192,7 @@ describe("what the manager finds (WL-S3-09)", () => {
     expect(found.folios[0]?.href).toContain(`folio=${folioId}`);
   });
 
-  it("finds the work order by its words and by its number", async () => {
+  it("WL-S3-09: finds the work order by its words and by its number", async () => {
     const byWord = await search(fixture.managerId, "leaking");
     expect(byWord.maintenance.map((hit) => hit.id)).toEqual([requestId]);
     const [row] = await owner.$queryRawUnsafe<{ number: number }[]>(
@@ -203,7 +203,7 @@ describe("what the manager finds (WL-S3-09)", () => {
     expect(byNumber.maintenance.map((hit) => hit.id)).toEqual([requestId]);
   });
 
-  it("finds a Unit by its name", async () => {
+  it("WL-S3-09: finds a Unit by its name", async () => {
     const found = await search(fixture.managerId, "SEAR-10");
     expect(found.units.length).toBeGreaterThan(0);
     expect(found.units[0]?.href).toContain("/rooms?property=");
@@ -211,14 +211,14 @@ describe("what the manager finds (WL-S3-09)", () => {
 });
 
 describe("a Folio is only ever read with finance.manage_folio (WL-S3-10)", () => {
-  it("is not returned to a front desk clerk who may book", async () => {
+  it("WL-S3-10: is not returned to a front desk clerk who may book", async () => {
     const found = await search(CLERK, "Selin");
     expect(found.guests).toHaveLength(1);
     expect(found.reservations).toHaveLength(1);
     expect(found.folios).toEqual([]);
   });
 
-  it("is not returned to a technician or to a role with neither work", async () => {
+  it("WL-S3-10: is not returned to a technician or to a role with neither work", async () => {
     for (const user of [TECHNICIAN, NOBODY]) {
       const found = await search(user, "Selin");
       expect(found.folios).toEqual([]);
@@ -227,14 +227,14 @@ describe("a Folio is only ever read with finance.manage_folio (WL-S3-10)", () =>
     }
   });
 
-  it("is returned to a role that holds it, who still sees no Guest", async () => {
+  it("WL-S3-10: is returned to a role that holds it, who still sees no Guest", async () => {
     const found = await search(ACCOUNTANT, "Selin");
     expect(found.folios.map((hit) => hit.id)).toEqual([folioId]);
     expect(found.guests).toEqual([]);
     expect(found.reservations).toEqual([]);
   });
 
-  it("is searched under the reference and the label as well as the name", async () => {
+  it("WL-S3-10: is searched under the reference and the label as well as the name", async () => {
     const [row] = await owner.$queryRawUnsafe<{ reference: string }[]>(
       `select reference from public.reservations where id = $1::uuid`,
       reservationId,
@@ -247,7 +247,7 @@ describe("a Folio is only ever read with finance.manage_folio (WL-S3-10)", () =>
 });
 
 describe("the gates beside the permission (WL-S3-11)", () => {
-  it("returns no Folios when the Property does not have Billing switched on", async () => {
+  it("WL-S3-11: returns no Folios when the Property does not have Billing switched on", async () => {
     await owner.$executeRawUnsafe(
       `update public.property_capabilities set enabled = false
         where property_id = $1::uuid and capability_key = 'finance'`,
@@ -266,7 +266,7 @@ describe("the gates beside the permission (WL-S3-11)", () => {
     }
   });
 
-  it("returns no Folios once the Entitlement is revoked", async () => {
+  it("WL-S3-11: returns no Folios once the Entitlement is revoked", async () => {
     await owner.$executeRawUnsafe(
       `update public.entitlements set status = 'revoked'
         where organization_id = $1::uuid and module_key = 'billing_folios'`,
@@ -284,7 +284,7 @@ describe("the gates beside the permission (WL-S3-11)", () => {
     }
   });
 
-  it("returns nothing for any category when the Subscription has lapsed", async () => {
+  it("WL-S3-11: returns nothing for any category when the Subscription has lapsed", async () => {
     await owner.$executeRawUnsafe(
       `update public.subscriptions set status = 'cancelled' where organization_id = $1::uuid`,
       fixture.organizationId,
@@ -302,7 +302,7 @@ describe("the gates beside the permission (WL-S3-11)", () => {
 });
 
 describe("maintenance is read with a maintenance permission (WL-S3-14)", () => {
-  it("is returned to the technician and to nobody without one", async () => {
+  it("WL-S3-14: is returned to the technician and to nobody without one", async () => {
     expect(
       (await search(TECHNICIAN, "leaking")).maintenance.map((hit) => hit.id),
     ).toEqual([requestId]);
@@ -313,12 +313,12 @@ describe("maintenance is read with a maintenance permission (WL-S3-14)", () => {
 });
 
 describe("no Organization sees another's (WL-S3-15)", () => {
-  it("never returns the other Organization's Guest to this Organization's manager", async () => {
+  it("WL-S3-15: never returns the other Organization's Guest to this Organization's manager", async () => {
     const found = await search(fixture.managerId, "Elsewhere");
     expect(Object.values(found).flat()).toEqual([]);
   });
 
-  it("answers a Property out of reach with nothing in every category", async () => {
+  it("WL-S3-15: answers a Property out of reach with nothing in every category", async () => {
     const found = await search(fixture.managerId, "Selin", OUTSIDER_PROPERTY);
     expect(Object.values(found).flat()).toEqual([]);
     const reverse = await search(
@@ -329,7 +329,7 @@ describe("no Organization sees another's (WL-S3-15)", () => {
     expect(Object.values(reverse).flat()).toEqual([]);
   });
 
-  it("answers the other Organization's manager from their own side only", async () => {
+  it("WL-S3-15: answers the other Organization's manager from their own side only", async () => {
     const found = await search(
       fixture.outsiderId,
       "Elsewhere",
@@ -343,7 +343,7 @@ describe("no Organization sees another's (WL-S3-15)", () => {
 });
 
 describe("the cap and the pattern (WL-S3-16, WL-S3-17)", () => {
-  it("returns at most five of a category, however many match", async () => {
+  it("WL-S3-16: returns at most five of a category, however many match", async () => {
     await owner.$executeRawUnsafe(
       `insert into public.guests (organization_id, full_name)
        select $1::uuid, 'Capped Person ' || n from generate_series(1, 8) as n`,
@@ -353,7 +353,7 @@ describe("the cap and the pattern (WL-S3-16, WL-S3-17)", () => {
     expect(found.guests).toHaveLength(SEARCH_PER_CATEGORY);
   });
 
-  it("treats % and _ as text, not as wildcards", async () => {
+  it("WL-S3-17: treats % and _ as text, not as wildcards", async () => {
     await owner.$executeRawUnsafe(
       `insert into public.guests (organization_id, full_name)
        values ($1::uuid, 'Hundred 100% Guest'), ($1::uuid, 'Hundred 1000 Guest')`,
@@ -369,7 +369,7 @@ describe("the cap and the pattern (WL-S3-16, WL-S3-17)", () => {
     expect(backslash.guests).toEqual([]);
   });
 
-  it("does not read a search as SQL", async () => {
+  it("WL-S3-17: does not read a search as SQL", async () => {
     const found = await search(
       fixture.managerId,
       "'; drop table public.guests; --",

@@ -44,6 +44,27 @@ test("WL-S1-02: the Branding screen previews the typeface it names and saves a b
     fullPage: true,
     path: path.join(EVIDENCE, "branding-en.png"),
   });
+
+  const organization = theOrganization();
+  try {
+    await page
+      .locator("#identity")
+      .getByRole("button", { name: "Save changes" })
+      .click();
+    await expect(page.locator("#identity").getByText("Saved.")).toBeVisible();
+    expect(
+      psql(
+        `select brand_name || '|' || typography_preset from public.organization_brands
+          where organization_id = '${organization}'`,
+      ),
+    ).toBe("Kadıköy Yurt|editorial_serif");
+  } finally {
+    psql(
+      `update public.organization_brands
+          set brand_name = null, typography_preset = 'geist'
+        where organization_id = '${organization}'`,
+    );
+  }
 });
 
 test("WL-S3-18: Ctrl+K opens the palette, finds a Guest, and Enter opens them", async ({
@@ -68,17 +89,31 @@ test("WL-S3-18: Ctrl+K opens the palette, finds a Guest, and Enter opens them", 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/en\/guests\/[0-9a-f-]{36}/);
 
-  // Recent records are offered next time, from memory.
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("dialog", { name: "Search and commands" }),
+  ).toBeHidden();
+});
+
+test("WL-S3-13: a record opened from the palette is offered next time, from memory", async ({
+  page,
+}) => {
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(`/en/today?property=${testProperty()}`);
+  await hydrated(page, "main");
+  await page.keyboard.press("Control+K");
+  const dialog = page.getByRole("dialog", { name: "Search and commands" });
+  await dialog.getByRole("combobox").fill("Ada");
+  await dialog.getByRole("option", { name: /Ada Lovelace/ }).click();
+  await expect(page).toHaveURL(/\/en\/guests\/[0-9a-f-]{36}/);
+  await hydrated(page, "main");
+
   await page.keyboard.press("Control+K");
   await expect(
     page
       .getByRole("dialog", { name: "Search and commands" })
       .getByRole("option", { name: /Ada Lovelace/ }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(
-    page.getByRole("dialog", { name: "Search and commands" }),
-  ).toBeHidden();
 });
 
 test("WL-S3-19: the palette is Arabic and right to left in Arabic", async ({
@@ -167,22 +202,6 @@ test("WL-S2-01: Configuration lists only entitled capabilities and records a lan
   await page.goto(`/en/configuration?property=${property}`);
   const card = page.locator("#features");
   await expect(card).toBeVisible();
-
-  // Entitled modules only: as many capability rows as the Organization's active
-  // Entitlements carry, and none for a module it does not hold.
-  const entitled = Number(
-    psql(
-      `select count(*) from public.capability_catalogue as catalogue
-         join public.properties as property on property.id = '${property}'
-         join public.entitlements as entitlement
-           on entitlement.module_key = catalogue.module_key
-          and entitlement.organization_id = property.organization_id
-          and entitlement.status = 'active'`,
-    ),
-  );
-  await expect(card.locator("#feature-capabilities ~ div li")).toHaveCount(
-    entitled,
-  );
 
   // The reason is asked once and kept for the next change.
   await card
@@ -340,6 +359,206 @@ test("WL-S1-08: a domain is added, shows the record the database chose, stays pe
   } finally {
     psql(
       `delete from public.brand_custom_domains where hostname = '${hostname}'`,
+    );
+  }
+});
+
+test("WL-S2-14: revoking an Entitlement removes the module's capabilities from the panel", async ({
+  page,
+}) => {
+  const organization = theOrganization();
+  const property = testProperty();
+  const rows = card(page);
+  try {
+    await signIn(page, OWNER_EMAIL);
+    await page.goto(`/en/configuration?property=${property}`);
+    await expect(rows).toHaveCount(15);
+    await expect(
+      page.getByRole("button", { name: "Switch off Analytics" }),
+    ).toBeVisible();
+
+    psql(
+      `update public.entitlements set status = 'revoked'
+        where organization_id = '${organization}' and module_key = 'analytics'`,
+    );
+    await page.goto(`/en/configuration?property=${property}`);
+    await expect(rows).toHaveCount(14);
+    await expect(page.locator("#feature-capabilities")).not.toContainText(
+      "Analytics",
+    );
+  } finally {
+    psql(
+      `update public.entitlements set status = 'active'
+        where organization_id = '${organization}' and module_key = 'analytics'`,
+    );
+  }
+});
+
+test("WL-S2-03: a capability is switched off and on with a reason, and the database records both", async ({
+  page,
+}) => {
+  const property = testProperty();
+  const organization = theOrganization();
+  const startedAt = psql("select now()");
+  try {
+    await signIn(page, OWNER_EMAIL);
+    await page.goto(`/en/configuration?property=${property}`);
+    const features = page.locator("#features");
+    await features
+      .getByLabel("Reason for the change")
+      .fill("Not used at this Property");
+
+    await features
+      .getByRole("button", { name: "Switch off Analytics" })
+      .click();
+    await expect(features.getByText("Saved.")).toBeVisible();
+    expect(capabilityState(property, "analytics")).toBe("false");
+
+    await features.getByRole("button", { name: "Switch on Analytics" }).click();
+    await expect
+      .poll(() => capabilityState(property, "analytics"))
+      .toBe("true");
+
+    // The first destination cannot be switched off: it says why and offers no switch.
+    await expect(
+      features.getByRole("button", { name: "Switch off Configuration" }),
+    ).toHaveCount(0);
+    await expect(features.getByText(/lock you out/).first()).toBeVisible();
+    expect(
+      Number(
+        psql(
+          `select count(*) from audit.records
+            where organization_id = '${organization}'
+              and action = 'configuration.capability_changed'
+              and occurred_at >= '${startedAt}'`,
+        ),
+      ),
+    ).toBe(2);
+  } finally {
+    psql(
+      `update public.property_capabilities set enabled = true
+        where property_id = '${property}' and capability_key = 'analytics'`,
+    );
+  }
+});
+
+test("WL-S1-13: a Property is given its own name in the Overrides card and the Organization's stays", async ({
+  page,
+}) => {
+  const property = testProperty();
+  try {
+    await signIn(page, OWNER_EMAIL);
+    await page.goto(`/en/branding?property=${property}`);
+    const form = page.locator("#overrides").getByRole("form", {
+      name: "E2E Test Property",
+      exact: true,
+    });
+    await form.getByLabel("Name").fill("Kadıköy Annex");
+    await form.getByLabel("Accent colour").fill("#116b4f");
+    await form.getByRole("button", { name: /^Save/ }).click();
+    await expect(form.getByText("Saved.")).toBeVisible();
+    expect(
+      psql(
+        `select brand_name || '|' || accent_color from public.property_brand_overrides
+          where property_id = '${property}'`,
+      ),
+    ).toBe("Kadıköy Annex|#116b4f");
+  } finally {
+    psql(
+      `update public.property_brand_overrides
+          set brand_name = null, accent_color = null, typography_preset = null
+        where property_id = '${property}'`,
+    );
+  }
+});
+
+async function featureConfigurationReadsIn(
+  page: import("@playwright/test").Page,
+  locale: "tr" | "ar",
+): Promise<void> {
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(`/${locale}/configuration?property=${testProperty()}`);
+  const features = page.locator("#features");
+  await expect(features).toBeVisible();
+  await expect(
+    features.getByRole("heading", {
+      name: messages[locale].featureConfig.language.title,
+    }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute(
+    "dir",
+    locale === "ar" ? "rtl" : "ltr",
+  );
+  await expect(features).not.toContainText("featureConfig.");
+}
+
+test("WL-S2-15: Feature Configuration reads in Turkish", async ({ page }) => {
+  await featureConfigurationReadsIn(page, "tr");
+});
+
+test("WL-S2-15: Feature Configuration reads in Arabic, right to left", async ({
+  page,
+}) => {
+  await featureConfigurationReadsIn(page, "ar");
+});
+
+function card(page: import("@playwright/test").Page) {
+  return page.locator("#feature-capabilities ~ div li");
+}
+
+function capabilityState(property: string, capability: string): string {
+  return psql(
+    `select enabled::text from public.property_capabilities
+      where property_id = '${property}' and capability_key = '${capability}'`,
+  );
+}
+
+/**
+ * Waits until React has taken over a server-rendered element. A shortcut
+ * pressed before that opens a dialog that sets attributes on `<body>` while the
+ * rest of the tree is still hydrating, which Next reports as a mismatch.
+ */
+async function hydrated(
+  page: import("@playwright/test").Page,
+  selector: string,
+): Promise<void> {
+  await page.waitForFunction((css) => {
+    const node = document.querySelector(css);
+    return (
+      node !== null &&
+      Object.keys(node).some((key) => key.startsWith("__reactFiber"))
+    );
+  }, selector);
+}
+
+test("WL-S3-12: a page the Subscription does not include is not offered by the palette", async ({
+  page,
+}) => {
+  const organization = theOrganization();
+  const property = testProperty();
+  const search = async () => {
+    await page.goto(`/en/today?property=${property}`);
+    await hydrated(page, "main");
+    await page.keyboard.press("Control+K");
+    const dialog = page.getByRole("dialog", { name: "Search and commands" });
+    await dialog.getByRole("combobox").fill("Analytics");
+    return dialog;
+  };
+  try {
+    await signIn(page, OWNER_EMAIL);
+    await expect(
+      (await search()).getByRole("option", { name: /Analytics/ }),
+    ).toBeVisible();
+
+    psql(
+      `update public.entitlements set status = 'revoked'
+        where organization_id = '${organization}' and module_key = 'analytics'`,
+    );
+    await expect((await search()).getByText("Nothing matches")).toBeVisible();
+  } finally {
+    psql(
+      `update public.entitlements set status = 'active'
+        where organization_id = '${organization}' and module_key = 'analytics'`,
     );
   }
 });

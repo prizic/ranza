@@ -82,7 +82,9 @@ describe("the white-label edge-case table and its tests", () => {
       if (entries.length === 0) missing.push(`${id} names no test`);
       for (const { file, title } of entries) {
         const located = locate(file);
-        if (!located) {
+        if (/^WL-S\d-\d+: /.test(title) && !title.startsWith(`${id}: `)) {
+          missing.push(`${id}: "${title}" is filed under another row`);
+        } else if (!located) {
           missing.push(`${id}: no file ${file}`);
         } else if (!declares(file, readFileSync(located, "utf8"), title)) {
           missing.push(`${id}: ${file} has no test called "${title}"`);
