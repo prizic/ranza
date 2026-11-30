@@ -29,6 +29,37 @@ export type WordsOverlay<T> = {
  */
 export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
   tr: {
+    portalDesk: {
+      notices: {
+        heading: "Öğrencilere duyurular",
+        lead: "Her öğrencinin, bitene kadar Portal'da gördüğü duyurular. Bir duyuru değiştirilmez: düzeltmek için sonlandırın ve yenisini yayımlayın.",
+        emptyManage:
+          "Portal'da her öğrenciye bir şey söylemek için yayımlayın: su kesintisi, değişen yemek saati.",
+        dialogHeading: "Öğrencilerin neyi bilmesi gerekiyor?",
+        askAnswer: "Her öğrenciden okuduğunu onaylamasını iste",
+        endConsequence:
+          "Öğrenciler duyuruyu hemen görmeyi bırakır. Yeniden başlatılamaz: gerekirse yeni bir duyuru yayımlayın.",
+        answeredEnded:
+          "{n, plural, one {# öğrenci yanıtladı} other {# öğrenci yanıtladı}}",
+      },
+      portalInfo: {
+        heading: "Öğrencilere söylenenler",
+        lead: "Portal'ın bilgi sayfasında her öğrenciye gösterilir. Boş bırakılan alan gösterilmez.",
+        readOnly:
+          "Bunu yalnızca bu tesisin yapılandırmasını yönetebilen biri değiştirebilir. Öğrencilerin gördüğünü okuyorsunuz.",
+        empty: "Öğrenciler için henüz bir şey ayarlanmamış.",
+        passwordNote:
+          "Her öğrenci bu parolayı görür. Denetim kaydına asla yazılmaz.",
+        saved: "Kaydedildi. Öğrenciler artık görüyor.",
+      },
+      leave: {
+        lead: "Öğrenciler Portal'dan geceler için izin ister. Bir talebi onaylamak izni de hemen kaydeder.",
+        residentUnknown: "Bir öğrenci",
+        declineNote: "Öğrenciye not (isteğe bağlı)",
+        withdrawn: "Öğrenci geri çekti",
+      },
+      source: { portal: "Portal'dan bir öğrenciden" },
+    },
     attendance: { leaveResidentUnknown: "Bir öğrenci" },
     openInHousekeeping: "Temizlikte aç",
     moveResident: "Öğrenciyi taşı",
@@ -164,6 +195,37 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
     },
   },
   en: {
+    portalDesk: {
+      notices: {
+        heading: "Notices to students",
+        lead: "What every student sees on the Portal until it ends. A notice is never rewritten: to correct one, end it and publish another.",
+        emptyManage:
+          "Publish one to tell every student something on the Portal: a water cut, a changed meal time.",
+        dialogHeading: "What do students need to know?",
+        askAnswer: "Ask each student to confirm they have read it",
+        endConsequence:
+          "Students stop seeing it at once. It cannot be started again: publish a new notice if you need to.",
+        answeredEnded:
+          "{n, plural, one {# student answered} other {# students answered}}",
+      },
+      portalInfo: {
+        heading: "What students are told",
+        lead: "Shown to every student on the Portal's information page. A field left empty is not shown.",
+        readOnly:
+          "Only somebody who manages this Property's configuration can change this. You are reading what students see.",
+        empty: "Nothing has been set up for students yet.",
+        passwordNote:
+          "Every student sees this password. It is never written to the audit log.",
+        saved: "Saved. Students see it now.",
+      },
+      leave: {
+        lead: "Students ask for nights away on the Portal. Approving a request also records the leave, at once.",
+        residentUnknown: "A student",
+        declineNote: "Note for the student (optional)",
+        withdrawn: "Withdrawn by the student",
+      },
+      source: { portal: "From a student, on the Portal" },
+    },
     attendance: { leaveResidentUnknown: "A student" },
     openInHousekeeping: "Open in Cleaning",
     moveResident: "Move student",
@@ -296,6 +358,37 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
     },
   },
   ar: {
+    portalDesk: {
+      notices: {
+        heading: "إعلانات للطلاب",
+        lead: "ما يراه كل طالب على البوابة إلى أن ينتهي. لا يُعدَّل الإعلان: لتصحيحه أنهِه وانشر إعلانًا جديدًا.",
+        emptyManage:
+          "انشر إعلانًا ليعرف كل طالب أمرًا على البوابة: انقطاع المياه أو تغيّر موعد الوجبات.",
+        dialogHeading: "ماذا يحتاج الطلاب إلى معرفته؟",
+        askAnswer: "اطلب من كل طالب تأكيد أنه قرأه",
+        endConsequence:
+          "يتوقف الطلاب عن رؤيته فورًا. لا يمكن إعادة تشغيله: انشر إعلانًا جديدًا عند الحاجة.",
+        answeredEnded:
+          "{n, plural, zero {لم يُجب أي طالب} one {أجاب طالب واحد} two {أجاب طالبان} few {أجاب # طلاب} many {أجاب # طالبًا} other {أجاب # طالب}}",
+      },
+      portalInfo: {
+        heading: "ما يُقال للطلاب",
+        lead: "يظهر لكل طالب في صفحة المعلومات على البوابة. لا يظهر الحقل الفارغ.",
+        readOnly:
+          "لا يغيّر هذا إلا من يدير إعدادات هذا العقار. أنت تقرأ ما يراه الطلاب.",
+        empty: "لم يُعدّ شيء للطلاب بعد.",
+        passwordNote:
+          "يرى كل طالب كلمة المرور هذه. لا تُكتب أبدًا في سجل التدقيق.",
+        saved: "تم الحفظ. يراه الطلاب الآن.",
+      },
+      leave: {
+        lead: "يطلب الطلاب ليالي خارج السكن من البوابة. الموافقة على الطلب تسجّل الإجازة أيضًا فورًا.",
+        residentUnknown: "طالب",
+        declineNote: "ملاحظة للطالب (اختيارية)",
+        withdrawn: "سحبه الطالب",
+      },
+      source: { portal: "من طالب، عبر البوابة" },
+    },
     attendance: { leaveResidentUnknown: "أحد الطلاب" },
     openInHousekeeping: "فتح في التنظيف",
     moveResident: "نقل الطالب",

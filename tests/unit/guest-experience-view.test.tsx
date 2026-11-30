@@ -31,6 +31,15 @@ vi.mock(
   "../../apps/operator-workspace/src/server/guest-services",
   () => server,
 );
+// The Portal tabs' commands; none is reached by these tests.
+vi.mock("../../apps/operator-workspace/src/server/notices", () => ({
+  publishNotice: vi.fn(),
+  endNotice: vi.fn(),
+  savePortalInformation: vi.fn(),
+}));
+vi.mock("../../apps/operator-workspace/src/server/work-order-raising", () => ({
+  escalateServiceRequest: vi.fn(),
+}));
 
 const { GuestExperienceView } =
   await import("../../apps/operator-workspace/src/features/guest-experience/components/guest-experience-view");
@@ -41,6 +50,15 @@ afterEach(() => {
 });
 
 const text = messages.en.guestExperience;
+
+const NO_PORTAL_INFO = {
+  wifiSsid: null,
+  wifiPassword: null,
+  frontDeskPhone: null,
+  emergencyPhone: null,
+  checkInInstructions: null,
+  houseRules: null,
+};
 
 const request = (
   overrides: Partial<ServiceRequestItem>,
@@ -75,9 +93,12 @@ function show(requests: ServiceRequestItem[]) {
   render(
     <NextIntlClientProvider locale="en" messages={messages.en}>
       <GuestExperienceView
+        announcements={[]}
+        escalation={null}
         locale="en"
         mayCreate
         mayManage
+        portalInfo={{ fields: NO_PORTAL_INFO, mayEdit: false }}
         propertyId="d9000003-0000-4000-8000-000000000001"
         requests={requests}
         staff={[]}

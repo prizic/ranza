@@ -34,6 +34,7 @@ import {
 import { ageSince } from "../../../lib/age";
 import type { ServiceRequestOutcome } from "../../../server/guest-services";
 import { CategoryBadge } from "./category-badge";
+import type { EscalationAccess } from "./escalate-action";
 import { PriorityBadge } from "./priority-badge";
 import { RequestActions } from "./request-actions";
 import { RequestAssignee } from "./request-assignee";
@@ -41,6 +42,8 @@ import { RequestOutcome } from "./request-outcome";
 import { RequestStatusBadge } from "./status-badge";
 
 export interface RequestsTableProps {
+  /** Present where the viewer may raise a request to maintenance. */
+  escalation?: EscalationAccess | null;
   requests: readonly ServiceRequestItem[];
   locale: SupportedLocale;
   propertyId: string;
@@ -92,6 +95,7 @@ function inOrder(a: ServiceRequestItem, b: ServiceRequestItem): number {
 }
 
 export function RequestsTable({
+  escalation = null,
   requests,
   locale,
   propertyId,
@@ -365,6 +369,7 @@ export function RequestsTable({
                     <TableCell className="text-end">
                       {mayManage ? (
                         <RequestActions
+                          escalation={escalation}
                           locale={locale}
                           onOutcome={setRefusal}
                           propertyId={propertyId}
@@ -419,6 +424,7 @@ export function RequestsTable({
                   />
                   {mayManage ? (
                     <RequestActions
+                      escalation={escalation}
                       locale={locale}
                       onOutcome={setRefusal}
                       propertyId={propertyId}

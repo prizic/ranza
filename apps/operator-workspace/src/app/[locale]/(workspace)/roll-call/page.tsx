@@ -13,6 +13,7 @@ import {
 import { ScreenDenied } from "../screen-denied";
 import { gateOf } from "../../../../lib/screens";
 import { frontDeskProperty } from "../../../../server/front-desk";
+import { propertyLeaveRequests } from "../../../../server/portal-desk";
 
 export async function generateMetadata({
   params,
@@ -64,11 +65,16 @@ export default async function RollCallPage({
     );
   }
 
+  const leaveRequests = night.mayGrant
+    ? await propertyLeaveRequests(property.propertyId)
+    : [];
+
   return (
     <>
       <p className="text-sm text-muted-foreground">{property.propertyName}</p>
       <RollCallView
         initialFilter={rollFilterFrom(search.show)}
+        leaveRequests={leaveRequests}
         locale={locale}
         rollCall={night}
       />

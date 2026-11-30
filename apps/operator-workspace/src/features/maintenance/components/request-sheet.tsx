@@ -10,6 +10,7 @@ import type {
   OutOfOrderImpact,
   ReportOptions,
   ReturnAs,
+  Vendor,
 } from "@ranza/maintenance";
 import { isolate, type SupportedLocale } from "@ranza/i18n";
 import {
@@ -48,6 +49,7 @@ import { ImpactNotice } from "./impact-notice";
 import { formatDay, formatInstant, STATE_ICON } from "./look";
 import { OutcomeMessage } from "./outcome-message";
 import { RequestMoney } from "./request-money";
+import { RequestParts, RequestVendor } from "./request-vendor-and-parts";
 import { useCommand } from "./use-command";
 
 const BOARD: readonly BoardState[] = [
@@ -81,6 +83,7 @@ export function RequestSheet({
   mayManage,
   mayTakeOutOfOrder,
   mayCharge,
+  vendors,
   limits,
   onOpenChange,
   reservationsHref,
@@ -96,6 +99,7 @@ export function RequestSheet({
   mayManage: boolean;
   mayTakeOutOfOrder: boolean;
   mayCharge: boolean;
+  vendors: readonly Vendor[];
   limits: { cancelReason: number; note: number; vendor: number };
   /** Reservations at this Property, `?property=` on it; null if closed to the viewer. */
   reservationsHref: string | null;
@@ -107,6 +111,7 @@ export function RequestSheet({
   whenDone: { returnOnDone: boolean; returnAs: ReturnAs } | null;
 }) {
   const t = useTranslations("maintenance");
+  const desk = useTranslations("portalDesk");
   const states = useTranslations("maintenance.states");
   const priorities = useTranslations("maintenance.priorities");
   const returnAs = useTranslations("maintenance.returnAs");
@@ -270,6 +275,7 @@ export function RequestSheet({
                         ),
                       }),
                 ],
+                [desk("source.label"), desk(`source.${request.source}`)],
                 ...(request.cancelReason
                   ? ([[t("cancelReason"), request.cancelReason]] as const)
                   : []),
@@ -527,12 +533,26 @@ export function RequestSheet({
             </DialogSection>
           ) : null}
 
+          <RequestVendor
+            locale={locale}
+            mayManage={mayManage}
+            request={request}
+            vendors={vendors}
+          />
+
           <RequestMoney
             locale={locale}
             mayCharge={mayCharge}
             mayManage={mayManage}
             request={request}
             vendorMax={limits.vendor}
+          />
+
+          <RequestParts
+            locale={locale}
+            mayManage={mayManage}
+            request={request}
+            timeZone={timeZone}
           />
 
           {mayManage && open ? (

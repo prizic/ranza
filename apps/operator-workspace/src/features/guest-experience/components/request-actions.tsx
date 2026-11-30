@@ -28,12 +28,15 @@ import {
   updateServiceRequestStatus,
   type ServiceRequestOutcome,
 } from "../../../server/guest-services";
+import { EscalateAction, type EscalationAccess } from "./escalate-action";
 import { RequestOutcome } from "./request-outcome";
 
 /** The database requires a cancellation reason of at least this many characters. */
 const REASON_MIN = 3;
 
 export interface RequestActionsProps {
+  /** Present where the viewer may raise a request to maintenance. */
+  escalation?: EscalationAccess | null;
   locale: string;
   /** Told what every command came to, so a refusal outlives a row that leaves. */
   onOutcome: (status: ServiceRequestOutcome["status"]) => void;
@@ -48,6 +51,7 @@ export interface RequestActionsProps {
  * New, a resolved one back to In progress (GX-02).
  */
 export function RequestActions({
+  escalation = null,
   locale,
   onOutcome,
   propertyId,
@@ -114,6 +118,13 @@ export function RequestActions({
 
         {(request.status === "new" || request.status === "in_progress") && (
           <>
+            {escalation ? (
+              <EscalateAction
+                access={escalation}
+                locale={locale}
+                request={request}
+              />
+            ) : null}
             <Button
               disabled={isPending}
               onClick={() => setResolveOpen(true)}

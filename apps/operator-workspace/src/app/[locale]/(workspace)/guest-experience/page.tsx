@@ -12,9 +12,15 @@ import { ScreenDenied } from "../screen-denied";
 import { GuestExperienceView } from "../../../../features/guest-experience/components/guest-experience-view";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import {
+  propertyAnnouncements,
+  propertyPortalInfo,
+} from "../../../../server/portal-desk";
+import { screenLinks } from "../../../../server/screen-links";
+import {
   propertyServiceRequests,
   requireViewer,
   rooms,
+  roomsMaintenance,
   screenProperties,
   serviceRequestAccess,
   serviceRequestAssignees,
@@ -58,11 +64,26 @@ export default async function GuestExperiencePage({
     );
   }
 
-  const [requests, unitMap, access, staff] = await Promise.all([
+  const [
+    requests,
+    unitMap,
+    access,
+    staff,
+    announcements,
+    portalInfo,
+    maintenance,
+    links,
+  ] = await Promise.all([
     propertyServiceRequests(property.propertyId),
     rooms(property.propertyId),
     serviceRequestAccess(property.propertyId),
     serviceRequestAssignees(property.propertyId),
+    propertyAnnouncements(property.propertyId),
+    propertyPortalInfo(property.propertyId),
+    roomsMaintenance(property.propertyId),
+    screenLinks(locale as SupportedLocale, property.propertyId, [
+      "maintenance",
+    ]),
   ]);
 
   // A room let by the bed is reported about by its beds, each with whoever is
@@ -79,9 +100,16 @@ export default async function GuestExperiencePage({
 
   return (
     <GuestExperienceView
+      announcements={announcements}
+      escalation={
+        access.mayManage && maintenance.mayReport
+          ? { units, boardHref: links.maintenance }
+          : null
+      }
       locale={locale as SupportedLocale}
       mayCreate={access.mayCreate}
       mayManage={access.mayManage}
+      portalInfo={portalInfo}
       propertyId={property.propertyId}
       requests={requests}
       staff={staff}

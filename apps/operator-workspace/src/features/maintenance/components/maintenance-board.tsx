@@ -19,6 +19,7 @@ import type {
   Priority,
   ReportOptions,
   RequestStatus,
+  Vendor,
 } from "@ranza/maintenance";
 import type { SupportedLocale } from "@ranza/i18n";
 import {
@@ -51,6 +52,7 @@ import { OutcomeMessage } from "./outcome-message";
 import { ReportDialog } from "./report-dialog";
 import { RequestCard } from "./request-card";
 import { RequestSheet } from "./request-sheet";
+import { VendorsPanel } from "./vendors-panel";
 import { ServicePlan } from "./service-plan";
 
 const COLUMNS: readonly RequestStatus[] = [
@@ -126,6 +128,7 @@ export function MaintenanceBoard({
   options,
   register,
   settings,
+  vendors,
   locale,
   propertyId,
   propertyName,
@@ -141,6 +144,8 @@ export function MaintenanceBoard({
   options: ReportOptions;
   register: EquipmentRegister;
   settings: Settings | null;
+  /** The Property's vendors, retired ones last; empty for anybody who may not manage. */
+  vendors: readonly Vendor[];
   locale: SupportedLocale;
   propertyId: string;
   propertyName: string;
@@ -161,6 +166,7 @@ export function MaintenanceBoard({
   viewerId: string;
 }) {
   const t = useTranslations("maintenance");
+  const desk = useTranslations("portalDesk");
   const states = useTranslations("maintenance.states");
   const priorities = useTranslations("maintenance.priorities");
 
@@ -518,6 +524,9 @@ export function MaintenanceBoard({
           <TabsTrigger value="requests">{t("requestsTab")}</TabsTrigger>
           <TabsTrigger value="equipment">{t("equipmentTab")}</TabsTrigger>
           <TabsTrigger value="plan">{t("planTab")}</TabsTrigger>
+          {board.mayManage ? (
+            <TabsTrigger value="vendors">{desk("vendors.open")}</TabsTrigger>
+          ) : null}
           {settings ? (
             <TabsTrigger value="settings">{t("settingsTab")}</TabsTrigger>
           ) : null}
@@ -543,6 +552,15 @@ export function MaintenanceBoard({
             register={register}
           />
         </TabsContent>
+        {board.mayManage ? (
+          <TabsContent className="pt-4" value="vendors">
+            <VendorsPanel
+              locale={locale}
+              propertyId={propertyId}
+              vendors={vendors}
+            />
+          </TabsContent>
+        ) : null}
         {settings ? (
           <TabsContent className="pt-4" value="settings">
             <MaintenanceSettingsCard
@@ -593,6 +611,7 @@ export function MaintenanceBoard({
           roomsHref={roomsHref}
           timeZone={timeZone}
           today={board.today}
+          vendors={vendors}
           viewerId={viewerId}
           whenDone={
             settings

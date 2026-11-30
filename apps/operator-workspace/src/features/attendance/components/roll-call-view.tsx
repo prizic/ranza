@@ -12,7 +12,12 @@ import { useTranslations } from "next-intl";
 import { Plane, Search } from "lucide-react";
 import { Button, EmptyState, FormError, Input } from "@ranza/ui";
 import { formatDate, type SupportedLocale } from "@ranza/i18n";
-import type { Mark, RollCall, RollCallRow } from "@ranza/attendance";
+import type {
+  Mark,
+  RollCall,
+  RollCallRow,
+  StaffLeaveRequest,
+} from "@ranza/attendance";
 import {
   closeLeave,
   markAttendance,
@@ -29,6 +34,7 @@ import {
 import { CurfewControl } from "./curfew-control";
 import { FiguresStrip } from "./figures-strip";
 import { GiveLeaveDialog } from "./give-leave-dialog";
+import { LeaveRequestsPanel } from "./leave-requests-panel";
 import { nightLabel, placeOf, RollCallRowView } from "./roll-call-row";
 
 interface Change {
@@ -61,11 +67,14 @@ function applyChange(
  */
 export function RollCallView({
   initialFilter = "all",
+  leaveRequests = [],
   locale,
   rollCall,
 }: {
   /** The figure a link opened the list narrowed to, until the desk presses another. */
   initialFilter?: RollFilter;
+  /** What Residents asked for on the Portal; empty for somebody who may not give leave. */
+  leaveRequests?: readonly StaffLeaveRequest[];
   locale: SupportedLocale;
   rollCall: RollCall;
 }) {
@@ -211,6 +220,8 @@ export function RollCallView({
         filter={filter}
         onFilter={setFilter}
       />
+
+      <LeaveRequestsPanel locale={locale} requests={leaveRequests} />
 
       {problemText ? <FormError>{problemText}</FormError> : null}
       <p

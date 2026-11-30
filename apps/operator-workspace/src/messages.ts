@@ -9,6 +9,10 @@ import {
   type ImportsMessages,
 } from "./features/imports/messages";
 import {
+  portalDeskMessages,
+  type PortalDeskMessages,
+} from "./features/portal-desk/messages";
+import {
   todayLayoutsMessages,
   type TodayLayoutsMessages,
 } from "./features/today/layouts/messages";
@@ -2238,6 +2242,7 @@ export interface Messages {
   /** The desk layouts of Today (docs/features/today-layouts). */
   todayLayouts: TodayLayoutsMessages;
   imports: ImportsMessages;
+  portalDesk: PortalDeskMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -5334,6 +5339,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.tr,
     imports: importsMessages.tr,
+    portalDesk: portalDeskMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -9632,6 +9638,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.en,
     imports: importsMessages.en,
+    portalDesk: portalDeskMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -13883,6 +13890,7 @@ export const messages: Record<SupportedLocale, Messages> = {
 
     todayLayouts: todayLayoutsMessages.ar,
     imports: importsMessages.ar,
+    portalDesk: portalDeskMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",

@@ -41,6 +41,13 @@ const server = vi.hoisted(() => ({
 }));
 
 vi.mock("../../apps/operator-workspace/src/server/maintenance", () => server);
+vi.mock("../../apps/operator-workspace/src/server/maintenance-vendors", () => ({
+  addPart: vi.fn(),
+  assignVendorToRequest: vi.fn(),
+  loadParts: vi.fn().mockResolvedValue([]),
+  saveVendor: vi.fn(),
+  setVendorRetired: vi.fn(),
+}));
 vi.mock("../../apps/operator-workspace/node_modules/next/link", () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
     <a href={href}>{children}</a>
@@ -100,6 +107,7 @@ function sheet(
         mayCharge={false}
         mayManage={overrides.mayManage ?? false}
         mayTakeOutOfOrder={overrides.mayTakeOutOfOrder ?? false}
+        vendors={[]}
         onOpenChange={vi.fn()}
         request={overrides.request ?? REQUEST}
         reservationsHref={null}

@@ -33,6 +33,9 @@ const actions = vi.hoisted(() => ({
   changeCurfew: vi.fn(),
 }));
 vi.mock("../../apps/operator-workspace/src/server/attendance", () => actions);
+vi.mock("../../apps/operator-workspace/src/server/leave-requests", () => ({
+  decideLeaveRequest: vi.fn(),
+}));
 vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),

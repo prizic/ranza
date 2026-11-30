@@ -30,6 +30,13 @@ vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
   useRouter: () => ({ replace, refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(address.search),
 }));
+vi.mock("../../apps/operator-workspace/src/server/maintenance-vendors", () => ({
+  addPart: vi.fn(),
+  assignVendorToRequest: vi.fn(),
+  loadParts: vi.fn().mockResolvedValue([]),
+  saveVendor: vi.fn(),
+  setVendorRetired: vi.fn(),
+}));
 // Every action the board's children can call; none is reached by these tests.
 vi.mock("../../apps/operator-workspace/src/server/maintenance", () => ({
   assignRequest: vi.fn(),
@@ -110,6 +117,7 @@ function show(
     <NextIntlClientProvider locale="en" messages={messages.en}>
       <MaintenanceBoard
         board={BOARD}
+        vendors={[]}
         limits={{
           title: 80,
           details: 500,

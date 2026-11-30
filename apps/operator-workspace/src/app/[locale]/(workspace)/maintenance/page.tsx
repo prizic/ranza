@@ -24,6 +24,7 @@ import {
 } from "../../../../server/viewer";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { screenLinks } from "../../../../server/screen-links";
+import { propertyVendors } from "../../../../server/portal-desk";
 
 /**
  * Maintenance (RANZ-33, blueprint 5.13 and 6.5): the problems reported at
@@ -71,13 +72,15 @@ export default async function MaintenancePage({
     );
   }
 
-  const [board, options, settings, register, links] = await Promise.all([
-    maintenanceBoard(property.propertyId),
-    maintenanceReportOptions(property.propertyId),
-    maintenanceSettings(property.propertyId),
-    equipmentRegister(property.propertyId),
-    screenLinks(locale, property.propertyId, ["reservations", "rooms"]),
-  ]);
+  const [board, options, settings, register, links, vendors] =
+    await Promise.all([
+      maintenanceBoard(property.propertyId),
+      maintenanceReportOptions(property.propertyId),
+      maintenanceSettings(property.propertyId),
+      equipmentRegister(property.propertyId),
+      screenLinks(locale, property.propertyId, ["reservations", "rooms"]),
+      propertyVendors(property.propertyId),
+    ]);
   // Only a Unit the form can offer: a stale link, or one to another
   // Property, opens nothing rather than a form that cannot be sent.
   const reportUnitId = options.units.some(
@@ -119,6 +122,7 @@ export default async function MaintenancePage({
       roomsHref={links.rooms}
       settings={settings}
       timeZone={property.timezone}
+      vendors={vendors}
       viewerId={viewer.userId}
     />
   );

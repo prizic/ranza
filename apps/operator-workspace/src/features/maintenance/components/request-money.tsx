@@ -60,6 +60,11 @@ export function RequestMoney({
       : toTypedAmount(request.costMinor, request.currency),
   );
   const [vendor, setVendor] = useState(request.vendor ?? "");
+  // The vendor name follows a pick made above (MT-DEF-12). Saving the cost
+  // sends this field, so a stale value would silently let go of the pick.
+  useEffect(() => {
+    setVendor(request.vendor ?? "");
+  }, [request.vendor]);
   const [stays, setStays] = useState<
     ChargeableStay[] | "closed" | "loading" | "failed"
   >("closed");
