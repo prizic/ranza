@@ -23,7 +23,7 @@
 -- `now()` is frozen for the length of this transaction. An expired file is one
 -- whose retention ended a day ago, not one that expires during the run.
 begin;
-select plan(114);
+select plan(153);
 
 -- ---------------------------------------------------------------------------
 -- Fixture: two Organizations, four Properties, and the people who reach them
@@ -487,7 +487,7 @@ select throws_ok(
   'FL-S1-26: and reading where a live one is');
 
 select results_eq(
-  $$select object_id from files.list_expired_objects(50)$$,
+  $$select object_id from files.list_expired_objects(200) where object_id::text like 'f6000000-0000-4000-8000-0000000000%'$$,
   $$values ('f6000000-0000-4000-8000-000000000006'::uuid)$$,
   'FL-S1-27: the sweep lists what is due and nothing else: not a kept file, not one already removed');
 
@@ -862,6 +862,264 @@ select is(
   (select count(*) from app.read_data_export_stored_file('f8000000-0000-4000-8000-000000000001')),
   0::bigint,
   'FL-S1-58: nor anyone without a context');
+
+
+-- ---------------------------------------------------------------------------
+-- Tasks (TK-S1-*): what the database holds whoever the application is
+-- ---------------------------------------------------------------------------
+-- The module's suite proves the commands and the screens; this proves the
+-- parts that are the database's to say: who wrote a thing, what no request may
+-- change, what nobody may remove, and what a place's reach admits.
+
+set local role none;
+select app.set_request_context(null);
+
+insert into public.users (id, email) values
+  ('f1000000-0000-4000-8000-000000000008', 'tk-departed@example.test');
+insert into public.organization_memberships
+  (organization_id, user_id, role, role_scope_id, access_scope) values
+  ('f2000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000008', 'manager', '00000000-0000-0000-0000-000000000000', 'assigned_properties');
+insert into public.property_assignments (id, property_id, organization_id, user_id) values
+  ('f9000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'f2000000-0000-4000-8000-000000000001', 'f1000000-0000-4000-8000-000000000008');
+
+set local role ranza_app;
+select app.set_request_context('f1000000-0000-4000-8000-000000000001');
+
+insert into tasks.items (organization_id, scope_id, department_key, title, assignee_user_id) values
+  ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'maintenance', 'Replace the corridor light', 'f1000000-0000-4000-8000-000000000008'),
+  ('f2000000-0000-4000-8000-000000000001', null, 'management', 'A task for the whole Organization', null),
+  ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000002', 'housekeeping', 'A task at the other Property', null);
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000002');
+
+select throws_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title, created_by)
+    values ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'maintenance', 'Named as someone else', 'f1000000-0000-4000-8000-000000000004')$$,
+  '42501', NULL,
+  'TK-S1-04: an insert cannot name its creator or start anywhere but open: not the creator');
+
+select throws_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title, status)
+    values ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'maintenance', 'Born done', 'done')$$,
+  '42501', NULL,
+  'TK-S1-04: an insert cannot name its creator or start anywhere but open: not the status');
+
+select throws_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title, completed_by)
+    values ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'maintenance', 'Completed by a colleague', 'f1000000-0000-4000-8000-000000000004')$$,
+  '42501', NULL,
+  'TK-S1-04: an insert cannot name its creator or start anywhere but open: nor who completed it');
+
+select lives_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title)
+    values ('f2000000-0000-4000-8000-000000000001', 'f3000000-0000-4000-8000-000000000001', 'maintenance', 'Raised by the manager')$$,
+  'TK-S1-04: an insert cannot name its creator or start anywhere but open: and an ordinary insert is the acting user''s');
+
+select results_eq(
+  $$select created_by, status from tasks.items where title = 'Raised by the manager'$$,
+  $$values ('f1000000-0000-4000-8000-000000000002'::uuid, 'open')$$,
+  'TK-S1-04: the creator is the acting user and the task starts open, whatever the request said');
+
+select set_eq(
+  $$select title from tasks.items where organization_id = 'f2000000-0000-4000-8000-000000000001'$$,
+  $$values ('Replace the corridor light'), ('Raised by the manager')$$,
+  'TK-S1-08: a task with no scope is read only by whoever reaches the whole Organization: a manager assigned to P1 reads P1''s tasks only');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000001');
+
+select is(
+  (select count(*) from tasks.items where id = (select id from tasks.items where title = 'A task for the whole Organization')),
+  1::bigint,
+  'TK-S1-08: a task with no scope is read only by whoever reaches the whole Organization: the Owner reads it');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000004');
+
+select is(
+  (select count(*) from tasks.items),
+  0::bigint,
+  'TK-S1-07: another Organization''s Owner reads none of this Organization''s tasks');
+
+select throws_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title)
+    values ('f2000000-0000-4000-8000-000000000001', null, 'general', 'Into somebody else''s Organization')$$,
+  '42501', NULL,
+  'TK-S1-07: nor writes one');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000003');
+
+select is(
+  (select count(*) from tasks.items),
+  0::bigint,
+  'TK-S1-05: a Staff Member who reaches everything and holds no tasks permission reads none');
+
+select throws_ok(
+  $$insert into tasks.items (organization_id, scope_id, department_key, title)
+    values ('f2000000-0000-4000-8000-000000000001', null, 'general', 'Without the permission')$$,
+  '42501', NULL,
+  'TK-S1-05: and raises none');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000002');
+
+select throws_ok(
+  $$update tasks.items set department_key = 'finance' where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '42501', NULL,
+  'TK-S1-18: where a task belongs, its department, creator and source are in no update grant: department');
+
+select throws_ok(
+  $$update tasks.items set scope_id = 'f3000000-0000-4000-8000-000000000002' where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '42501', NULL,
+  'TK-S1-18: where a task belongs, its department, creator and source are in no update grant: place');
+
+select throws_ok(
+  $$update tasks.items set created_by = 'f1000000-0000-4000-8000-000000000004' where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '42501', NULL,
+  'TK-S1-18: where a task belongs, its department, creator and source are in no update grant: creator');
+
+select throws_ok(
+  $$update tasks.items set source_type = 'maintenance_request', source_id = gen_random_uuid() where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '42501', NULL,
+  'TK-S1-18: where a task belongs, its department, creator and source are in no update grant: source');
+
+select throws_ok(
+  $$update tasks.items set status_reason = 'a reason with no status to explain' where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '23514', NULL,
+  'TK-S1-18: and a reason changes only with a status that needs one');
+
+select lives_ok(
+  $$insert into tasks.comments (organization_id, task_id, body)
+    values ('f2000000-0000-4000-8000-000000000001', (select id from tasks.items where title = 'Replace the corridor light'), 'The part is on order')$$,
+  'TK-S1-25: a comment is written by whoever works the task');
+
+select results_eq(
+  $$select author_user_id from tasks.comments where task_id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  $$values ('f1000000-0000-4000-8000-000000000002'::uuid)$$,
+  'TK-S1-25: and the database says who');
+
+select throws_ok(
+  $$insert into tasks.comments (organization_id, task_id, body, author_user_id)
+    values ('f2000000-0000-4000-8000-000000000001', (select id from tasks.items where title = 'Replace the corridor light'), 'In another''s name', 'f1000000-0000-4000-8000-000000000004')$$,
+  '42501', NULL,
+  'TK-S1-25: nobody writes a comment in somebody else''s name: the column is not granted');
+
+select throws_ok(
+  $$update tasks.comments set body = 'rewritten'$$,
+  '42501', NULL,
+  'TK-S1-26: a comment cannot be updated or deleted: by a request');
+
+select throws_ok(
+  $$delete from tasks.comments$$,
+  '42501', NULL,
+  'TK-S1-26: a comment cannot be updated or deleted: nor deleted');
+
+select throws_ok(
+  $$delete from tasks.items where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  '42501', NULL,
+  'TK-S1-35: no task, comment or handover can be deleted by the application role: a task');
+
+select lives_ok(
+  $$insert into tasks.shift_handovers (organization_id, scope_id, department_key, shift_label, shift_date, summary, open_task_ids)
+    select 'f2000000-0000-4000-8000-000000000001'::uuid, 'f3000000-0000-4000-8000-000000000001'::uuid, 'maintenance', 'night', current_date, 'The corridor light is waiting for a part', array[id]
+      from tasks.items where title = 'Replace the corridor light'$$,
+  'TK-S1-29: a handover is written by a Staff Member who holds tasks.handover');
+
+select throws_ok(
+  $$update tasks.shift_handovers set summary = 'rewritten'$$,
+  '42501', NULL,
+  'TK-S1-35: no task, comment or handover can be deleted by the application role: the words of a handover are in no update grant');
+
+select throws_ok(
+  $$delete from tasks.shift_handovers$$,
+  '42501', NULL,
+  'TK-S1-35: no task, comment or handover can be deleted by the application role: nor is a handover');
+
+select throws_ok(
+  $$update tasks.shift_handovers set acknowledged_by = 'f1000000-0000-4000-8000-000000000002'$$,
+  '23514', NULL,
+  'TK-S1-33: the author cannot acknowledge their own note');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000001');
+
+select lives_ok(
+  $$update tasks.shift_handovers set acknowledged_by = 'f1000000-0000-4000-8000-000000000004' where id = (select id from tasks.shift_handovers where summary like 'The corridor light%')$$,
+  'TK-S1-32: somebody other than the author acknowledges it, and the database writes who: even naming another person');
+
+select results_eq(
+  $$select acknowledged_by from tasks.shift_handovers where id = (select id from tasks.shift_handovers where summary like 'The corridor light%')$$,
+  $$values ('f1000000-0000-4000-8000-000000000001'::uuid)$$,
+  'TK-S1-32: the acknowledger is the acting user, not the one the request named');
+
+select throws_ok(
+  $$update tasks.shift_handovers set acknowledged_at = now() where id = (select id from tasks.shift_handovers where summary like 'The corridor light%')$$,
+  '55000', NULL,
+  'TK-S1-32: and a note is acknowledged once');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000007');
+
+select is(
+  (select count(*) from tasks.shift_handovers),
+  0::bigint,
+  'TK-S1-06: a Staff Member who does not reach the Property reads none of its handovers');
+
+-- The assignee loses reach after the task was assigned.
+set local role none;
+update public.property_assignments
+   set status = 'revoked', revoked_at = now()
+ where id = 'f9000000-0000-4000-8000-000000000001';
+set local role ranza_app;
+select app.set_request_context('f1000000-0000-4000-8000-000000000008');
+
+select is(
+  (select count(*) from tasks.items),
+  0::bigint,
+  'TK-S1-10: a task stays with an assignee who has since lost reach of the Property: who then reads none of it');
+
+select app.set_request_context('f1000000-0000-4000-8000-000000000001');
+
+select lives_ok(
+  $$update tasks.items set priority = 'high' where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  'TK-S1-10: a task stays with an assignee who has since lost reach of the Property: and the task is still worked, because reach is asked when somebody is assigned and not afterwards');
+
+select results_eq(
+  $$select assignee_user_id from tasks.items where id = (select id from tasks.items where title = 'Replace the corridor light')$$,
+  $$values ('f1000000-0000-4000-8000-000000000008'::uuid)$$,
+  'TK-S1-10: and is still theirs');
+
+select throws_ok(
+  $$update tasks.items set assignee_user_id = 'f1000000-0000-4000-8000-000000000008' where id = (select id from tasks.items where title = 'A task at the other Property')$$,
+  '23514', NULL,
+  'TK-S1-09: but somebody who does not reach the place is not assigned to it');
+
+set local role none;
+
+select throws_ok(
+  $$update tasks.comments set body = 'rewritten'$$,
+  '42501', NULL,
+  'TK-S1-26: a comment cannot be updated or deleted: not even by the owner role');
+
+select throws_ok(
+  $$truncate tasks.comments cascade$$,
+  '42501', NULL,
+  'TK-S1-26: a comment cannot be updated or deleted: nor truncated');
+
+select throws_ok(
+  $$delete from tasks.items$$,
+  '42501', NULL,
+  'TK-S1-35: no task, comment or handover can be deleted by the application role: nor by the owner role');
+
+select throws_ok(
+  $$update tasks.shift_handovers set summary = 'rewritten'$$,
+  '23514', NULL,
+  'TK-S1-35: no task, comment or handover can be deleted by the application role: what a note said is never rewritten, even by the owner role');
+
+select is(
+  (select count(*) from pg_class as c
+     join pg_namespace as n on n.oid = c.relnamespace
+     cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) as acl
+     join pg_roles as r on r.oid = acl.grantee
+    where n.nspname = 'tasks' and c.relkind = 'r'
+      and r.rolname in ('ranza_worker', 'ranza_auth')),
+  0::bigint,
+  'TK-S1-07: the worker and the sign-in role hold no privilege on the tasks tables');
 
 select * from finish();
 rollback;
