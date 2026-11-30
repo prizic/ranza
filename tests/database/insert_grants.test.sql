@@ -508,6 +508,13 @@ select is_empty(
 -- either. Then app.front_desk_closes_only_a_settled_folio(), which reads a
 -- Folio's lines the front desk cannot see, to refuse closing one with money on
 -- it; nothing written.
+-- Suspension (20260916015000) brought two, neither of which writes.
+-- app.organization_is_operating() answers whether an Organization has been
+-- stopped, from a row the caller's policies would hide from a person who is
+-- locked out. app.set_request_context() became a definer because it must read
+-- public.users before any context exists, and users_read_self_and_colleagues
+-- is written in terms of the context it is about to set: invoker, it would see
+-- nothing and publish nobody for everyone.
 -- Maintenance and the front desk arrived on separate branches; the counts
 -- below are the union of both.
 --
@@ -527,8 +534,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  112,
-  'the definer sweep looked at 112 functions; change this number deliberately');
+  114,
+  'the definer sweep looked at 114 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -769,8 +776,9 @@ select set_eq(
         'create_payment_plan', 'revise_payment_plan', 'instalments_ready',
         'properties_with_instalments_due', 'post_due_instalments',
         'import_counts_follow_rows', 'import_closing_leaves_rows',
-        'imports_past_retention', 'forget_import_rows'],
-  'and they are exactly the hundred and twelve the design gives a reason for');
+        'imports_past_retention', 'forget_import_rows',
+        'organization_is_operating', 'set_request_context'],
+  'and they are exactly the hundred and fourteen the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
