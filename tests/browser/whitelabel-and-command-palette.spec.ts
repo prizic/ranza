@@ -5,6 +5,7 @@ import { test } from "./hydration";
 
 import { OWNER_EMAIL, signIn, testProperty } from "./front-desk";
 import { psql } from "./local-database";
+import { PORTAL_URL, theOrganization } from "./portal";
 import { messages } from "../../apps/operator-workspace/src/messages";
 
 /**
@@ -211,4 +212,78 @@ test("WL-S2-01: Configuration lists only entitled capabilities and records a lan
 
   await hold.getByRole("button", { name: "Clear value" }).click();
   await expect(hold.getByText(/Nothing is set at these scopes/)).toBeVisible();
+});
+
+test("WL-S1-10: a verified hostname opens the Portal in the Organization's name, typeface and language, and a pending one does not", async ({
+  playwright,
+}) => {
+  const organization = theOrganization();
+  const stamp = Date.now();
+  const verified = `stay-${stamp}.wltest.example`;
+  const pending = `wait-${stamp}.wltest.example`;
+  const owner = `(select id from public.users where lower(email) = lower('${OWNER_EMAIL}'))`;
+  const before = psql(
+    `select default_locale from public.organizations where id = '${organization}'`,
+  );
+  psql(
+    `insert into public.organization_brands
+       (organization_id, brand_name, typography_preset, updated_by)
+     values ('${organization}', 'Kadıköy Yurt', 'inter', ${owner})
+     on conflict (organization_id) do update
+       set brand_name = excluded.brand_name,
+           typography_preset = excluded.typography_preset`,
+  );
+  psql(
+    `update public.organizations set default_locale = 'ar' where id = '${organization}'`,
+  );
+  psql(
+    `insert into public.brand_custom_domains
+       (organization_id, hostname, status, verified_at, created_by)
+     values ('${organization}', '${verified}', 'verified', now(), ${owner}),
+            ('${organization}', '${pending}', 'pending_dns', null, ${owner})`,
+  );
+
+  const portal = await playwright.request.newContext({
+    baseURL: PORTAL_URL,
+    maxRedirects: 0,
+  });
+  try {
+    // A bare link with no language chosen goes to the Organization's own.
+    const bare = await portal.get("/", { headers: { host: verified } });
+    expect(bare.status()).toBe(307);
+    expect(bare.headers()["location"]).toContain("/ar/stay");
+
+    // The visitor's own language still wins over the Organization's.
+    const chosen = await portal.get("/", {
+      headers: { host: verified, "accept-language": "en" },
+    });
+    expect(chosen.headers()["location"]).toContain("/en/stay");
+
+    const page = await portal.get("/en/sign-in", {
+      headers: { host: verified },
+    });
+    const html = await page.text();
+    expect(html).toContain("Kadıköy Yurt");
+    expect(html).toMatch(/--font-stack:\s*var\(--font-inter\)/);
+
+    // Pending DNS, the product's own address: neither draws the brand.
+    for (const headers of [{ host: pending }, {}]) {
+      const other = await (await portal.get("/en/sign-in", { headers })).text();
+      expect(other).not.toContain("Kadıköy Yurt");
+      expect(other).not.toMatch(/--font-stack:\s*var\(--font-inter\)/);
+    }
+  } finally {
+    await portal.dispose();
+    psql(
+      `delete from public.brand_custom_domains where hostname in ('${verified}', '${pending}')`,
+    );
+    psql(
+      `update public.organization_brands
+          set brand_name = null, typography_preset = 'geist'
+        where organization_id = '${organization}'`,
+    );
+    psql(
+      `update public.organizations set default_locale = '${before}' where id = '${organization}'`,
+    );
+  }
 });
