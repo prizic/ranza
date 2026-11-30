@@ -423,21 +423,30 @@ test("saving a role shows what it gains and loses, and a held role names its hol
   await expect(page.getByTestId("staff-role-filter")).toContainText(roleName);
 });
 
-/** PEOPLE-10: all four HR tabs fit a phone, in every language. */
-test("HR-S1-84: the four HR tabs fit a 375 px screen in English, Turkish and Arabic", async ({
+/**
+ * PEOPLE-10: every HR tab can be opened on a phone, in every language. There
+ * are six since ADR 0079, which do not fit one row at 375 px: the bar scrolls
+ * inside itself, the page does not, and a tab off the edge is brought in by
+ * pressing it.
+ */
+test("HR-S1-84: the six HR tabs are all reachable on a 375 px screen in English, Turkish and Arabic", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
   await page.setViewportSize({ width: 375, height: 800 });
   for (const locale of ["en", "tr", "ar"]) {
     await page.goto(`/${locale}/hr?property=${testProperty()}`);
-    const tabs = page.getByRole("tablist");
-    await expect(tabs.getByRole("tab")).toHaveCount(4);
-    const fits = await tabs.evaluate((list) => {
-      const scroller = list.parentElement!;
-      return scroller.scrollWidth <= scroller.clientWidth;
-    });
-    expect(fits, `${locale}: the tab bar needs a scrollbar`).toBe(true);
+    const tabs = page.getByRole("tablist").getByRole("tab");
+    await expect(tabs).toHaveCount(6);
+    for (let index = 0; index < 6; index += 1) {
+      await tabs.nth(index).click();
+      await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
+      await expect(tabs.nth(index)).toBeInViewport();
+    }
+    const pageOverflows = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(pageOverflows, `${locale}: the page scrolls sideways`).toBe(false);
     await page.screenshot({
       path: path.join(EVIDENCE, `hr-tabs-375-${locale}.png`),
     });

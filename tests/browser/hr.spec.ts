@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 import { formatDate } from "../../packages/i18n/src";
 import { messages } from "../../apps/operator-workspace/src/messages";
 import { OWNER_EMAIL, signIn, testProperty } from "./front-desk";
+import { ensureRulesBefore2026 } from "./hr-rules";
 import { psql } from "./local-database";
 
 /**
@@ -75,6 +76,7 @@ test("HR-S1-44: an Owner registers an employee, ends another's employment, and a
   const stays = `Stays${tag}`;
   const leaves = `Leaves${tag}`;
   const period = anUnusedPeriod();
+  ensureRulesBefore2026(organizationOf(propertyId));
 
   await signIn(page, OWNER_EMAIL);
   await page.goto(`/en/hr?property=${propertyId}`);
@@ -152,7 +154,7 @@ test("HR-S1-44: an Owner registers an employee, ends another's employment, and a
   );
 
   // Payroll: one button for the whole Organization, with the deductions marked
-  // as the placeholders they are. Both people are in a month long gone: the one
+  // as unverified. Both people are in a month long gone: the one
   // who left, after it, was employed during it.
   await page.goto(`/en/hr?property=${propertyId}&period=${period}`);
   await page.getByRole("tab", { name: new RegExp(hr.tabs.payroll) }).click();
@@ -172,7 +174,7 @@ test("HR-S1-44: an Owner registers an employee, ends another's employment, and a
     name: `Approve payroll for ${monthName(period)}?`,
   });
   await expect(confirm).toContainText("will be recorded as the payroll for");
-  await expect(confirm).toContainText("placeholders that nobody has approved");
+  await expect(confirm).toContainText("have not been verified");
   await expect(confirm).toContainText(/locks the run/);
   await confirm.getByRole("button", { name: hr.payroll.cancel }).click();
   await expect(confirm).toBeHidden();
@@ -184,12 +186,12 @@ test("HR-S1-44: an Owner registers an employee, ends another's employment, and a
   const locking = page.getByRole("dialog", {
     name: `Approve payroll for ${monthName(period)}?`,
   });
-  // Locking waits for the acknowledgement that the deductions are placeholders.
+  // Locking waits for the acknowledgement that the rules have been checked.
   await expect(
     locking.getByRole("button", { name: hr.payroll.confirm }),
   ).toBeDisabled();
   await locking
-    .getByRole("checkbox", { name: /unapproved placeholders/ })
+    .getByRole("checkbox", { name: /checked the deduction rules/ })
     .check();
   await locking.getByRole("button", { name: hr.payroll.confirm }).click();
   await expect(

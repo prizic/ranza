@@ -16,10 +16,10 @@
  * a time entry are history that is never deleted.
  *
  * Breaks that were run, and what went red:
- *   the prior months' tax base passed as zero                         HP-S1-75 (month nine taxed at 318,750, not 325,000)
- *   unpaid leave days forced to zero in payPeriodDays                 HP-S1-74
- *   the formula guard removed from csvCell                            HP-S1-78
- *   the whole IBAN replaced by a masked one in the bank file          HP-S1-77
+ *   the prior months' tax base passed as zero                         HP-S1-73 (month nine taxed at 318,750, not 325,000)
+ *   unpaid leave days forced to zero in payPeriodDays                 HP-S1-72
+ *   the formula guard removed from csvCell                            HP-S1-76
+ *   the whole IBAN replaced by a masked one in the bank file          HP-S1-75
  *   reversePayroll's approve_payroll check weakened to hr.manage      none: app.reverse_payroll_run refuses the same reason (pgTAP HP-S1-12); each layer is enough alone
  */
 import { randomUUID } from "node:crypto";
@@ -233,7 +233,7 @@ describe("a period in two currencies", () => {
 });
 
 describe("what a month earns", () => {
-  it("HP-S1-74: a part month and unpaid leave come off separately, and the lines add up", async () => {
+  it("HP-S1-72: a part month and unpaid leave come off separately, and the lines add up", async () => {
     const f = await seed("proration");
     const person = await employee(f, {
       hiredOn: new Date("2026-03-16"),
@@ -279,7 +279,7 @@ describe("what a month earns", () => {
     expect(run.totalEmployerCostMinor).toBe(slip!.employerCostMinor);
   });
 
-  it("HP-S1-75: income tax is cumulative over the year, so the month that crosses a bracket pays at both rates", async () => {
+  it("HP-S1-73: income tax is cumulative over the year, so the month that crosses a bracket pays at both rates", async () => {
     const f = await seed("cumulative");
     await employee(f, { grossPayMinor: 2_500_000 });
     const taxes: number[] = [];
@@ -294,7 +294,7 @@ describe("what a month earns", () => {
     expect(taxes.reduce((a, b) => a + b, 0)).toBe(2_875_000);
   });
 
-  it("HP-S1-80: a rule revised from a date applies to the months from it, and the old rate is kept beside the new", async () => {
+  it("HP-S1-78: a rule revised from a date applies to the months from it, and the old rate is kept beside the new", async () => {
     const f = await seed("revision");
     await employee(f, { grossPayMinor: 1_000_000 });
 
@@ -351,7 +351,7 @@ describe("what a month earns", () => {
 });
 
 describe("reversing a run and paying it again", () => {
-  it("HP-S1-76: only hr.approve_payroll reverses, the original is untouched, and an adjustment pays the month again", async () => {
+  it("HP-S1-74: only hr.approve_payroll reverses, the original is untouched, and an adjustment pays the month again", async () => {
     const f = await seed("reversal");
     await employee(f, { grossPayMinor: 3_100_000 });
     const run = await approved(f, "2026-03");
@@ -519,7 +519,7 @@ describe("paying the payslips", () => {
     });
   });
 
-  it("HP-S1-77: the bank file carries the whole IBAN to hr.manage_payroll, leaves out a paid payslip and is audited without the number", async () => {
+  it("HP-S1-75: the bank file carries the whole IBAN to hr.manage_payroll, leaves out a paid payslip and is audited without the number", async () => {
     const f = await seed("bank");
     const paidPerson = await employee(f, { iban: IBAN });
     await employee(f, { iban: null, firstName: "Cash" });
@@ -573,7 +573,7 @@ describe("paying the payslips", () => {
 });
 
 describe("the statutory summary", () => {
-  it("HP-S1-78: lists each person's withholding, writes a name that is a formula as text, and is audited without the names", async () => {
+  it("HP-S1-76: lists each person's withholding, writes a name that is a formula as text, and is audited without the names", async () => {
     const f = await seed("statutory");
     await employee(f, { firstName: "=HYPERLINK(1)", lastName: "Evil" });
     const run = await approved(f, "2026-03");
@@ -619,7 +619,7 @@ describe("the statutory summary", () => {
 });
 
 describe("the time clock", () => {
-  it("HP-S1-79: an employee with no HR permission clocks in and out, and nobody approves their own hours", async () => {
+  it("HP-S1-77: an employee with no HR permission clocks in and out, and nobody approves their own hours", async () => {
     const f = await seed("clock");
     await employee(f, { userId: f.worker, firstName: "Mert" });
 
@@ -656,7 +656,7 @@ describe("the time clock", () => {
     expect(record?.subjectId).toBe(first);
   });
 
-  it("HP-S1-81: a login with no employee record cannot clock in", async () => {
+  it("HP-S1-79: a login with no employee record cannot clock in", async () => {
     const f = await seed("noemployee");
     await expect(hr.clockIn(f.worker, f.organization)).rejects.toMatchObject({
       reason: "clock_no_employee",

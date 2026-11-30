@@ -1,7 +1,7 @@
 /**
  * The six Turkish deduction rules the seed (migration 20260916021500) puts in an
  * Organization, as the engine receives them. The figures are unverified
- * (HP-S1-31); tests use them because they are what a new Organization has.
+ * (HP-DEF-01); tests use them because they are what a new Organization has.
  */
 import type { DeductionRule } from "../../packages/ranza/hr/src/deductions";
 

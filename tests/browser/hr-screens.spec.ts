@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { formatDate } from "../../packages/i18n/src";
 import { messages } from "../../apps/operator-workspace/src/messages";
 import { OWNER_EMAIL, signIn, testProperty } from "./front-desk";
+import { ensureRulesBefore2026 } from "./hr-rules";
 import { psql } from "./local-database";
 
 const hr = messages.en.hr;
@@ -111,6 +112,7 @@ test("HR-S1-57: an employee's details are edited, and a raise starts in its mont
 }) => {
   const propertyId = testProperty();
   const name = aPersonAt(propertyId);
+  ensureRulesBefore2026(organizationOf(propertyId));
 
   await signIn(page, OWNER_EMAIL);
   await page.goto(`/en/hr?property=${propertyId}`);
@@ -190,7 +192,7 @@ test("HR-S1-59: a wage cannot start in a month whose payroll is approved, and th
        insert into public.hr_payroll_runs
          (organization_id, period, currency, total_gross_minor, total_net_minor)
        values ('${organization}', '${period}', 'TRY', 1000000, 1000000)
-       on conflict (organization_id, period) do nothing
+       on conflict do nothing
        returning id
      ) select count(*) from run`,
   );
@@ -545,10 +547,19 @@ test("HR-S1-80: People and HR point at each other, and an employee with a login 
   page,
 }) => {
   const propertyId = testProperty();
-  const login = psql(
-    `select user_id from public.organization_memberships
-      where organization_id = '${organizationOf(propertyId)}' and status = 'active'
-      order by created_at limit 1`,
+  // A login of its own: an employee record is kept for good, and a login is
+  // linked to one record in an Organization, so the first one found would be
+  // taken by the second run.
+  const login = randomUUID();
+  psql(
+    `with person as (
+       insert into public.users (id, email)
+       values ('${login}', 'hr-80-${login.slice(0, 8)}@example.test')
+     )
+     insert into public.organization_memberships
+       (organization_id, user_id, role, role_scope_id, access_scope)
+     values ('${organizationOf(propertyId)}', '${login}', 'front_desk',
+             '00000000-0000-0000-0000-000000000000', 'assigned_properties')`,
   );
   const name = aPersonAt(propertyId, { userId: login });
 

@@ -38,7 +38,7 @@
 --   n  hr_time_entries_read_own made to read every row
 --        HP-S1-29: a person reads their own hours and nobody else's
 begin;
-select plan(101);
+select plan(103);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -1066,6 +1066,24 @@ select throws_matching(
      where user_id = 'a6666666-6666-4666-8666-666666666666' and approved_at is not null$$,
   'approved time entry cannot be changed',
   'HP-S1-34: an approved entry never changes, even for the table owner'
+);
+
+-- HP-S1-84: the six rules a new Organization is seeded with are configuration,
+-- not history. They go with the Organization, so one with nothing else to keep
+-- it can be removed; a run, a payslip or a payout still stops it (restrict).
+insert into public.organizations (id, name, status)
+values ('f0000000-0000-4000-8000-000000000084', 'HP-S1-84 throwaway', 'active');
+
+select is(
+  (select count(*)::int from public.hr_deduction_rules
+    where organization_id = 'f0000000-0000-4000-8000-000000000084'),
+  6,
+  'HP-S1-84: a new Organization is seeded with its six rules'
+);
+
+select lives_ok(
+  $$delete from public.organizations where id = 'f0000000-0000-4000-8000-000000000084'$$,
+  'HP-S1-84: an Organization with nothing but its seeded rules can be removed, and the rules go with it'
 );
 
 select finish();
