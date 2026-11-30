@@ -10,7 +10,7 @@
 -- pair triggers made initially immediate, the checked_out arm widened to
 -- true, the reference trigger dropped — and confirming it went red.
 begin;
-select plan(12);
+select plan(11);
 
 insert into public.organizations (id, name, status) values
   ('c0a11111-1111-4111-8111-111111111111', 'Lifecycle Organization', 'active');
@@ -138,11 +138,10 @@ select lives_ok(
   'a Stay with no Reservation is not held to a pair');
 set constraints all deferred;
 
-select throws_ok(
-  $$update public.reservations set status = 'checked_in'
-     where id = 'c0e11111-1111-4111-8111-111111111111'$$,
-  '23514', null,
-  'a checked-out Reservation does not come back: undoing a check-out is not built');
+-- A checked-out Reservation coming back is app.reverse_check_out()'s arrow
+-- (ADR 0068), drawn for that function's owner and so for this session, which is
+-- the table owner. That a request cannot draw it by updating is asserted as
+-- ranza_app in reverse_check_out.test.sql, which is where it can be.
 
 -- ---------------------------------------------------------------------------
 -- The reference

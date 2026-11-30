@@ -330,11 +330,16 @@ select is_empty(
      where not exists (select 1 from public.staff_permissions as known where known.key = named.p)$$,
   'EXP-S1-35: every permission the mapping names is in the catalogue');
 
+-- Taking a check-out back and reopening a closed day are corrections made on a
+-- screen. Neither reads a dataset out of the product, and each is held by a role
+-- that holds a permission listed above (ADR 0068), so neither opens the guest
+-- datasets: that is the decision, made here where the next one will be.
 select is_empty(
   $$select key from public.staff_permissions
      where key like 'front\_desk.%'
-       and key <> all (app.data_export_resource_permissions('residents_guests'))$$,
-  'EXP-S1-35: and every front-desk permission the catalogue has opens the guest datasets, so a new one is decided here');
+       and key <> all (app.data_export_resource_permissions('residents_guests'))
+       and key <> all (array['front_desk.reverse_check_out', 'front_desk.reopen_day'])$$,
+  'EXP-S1-35: and every front-desk permission the catalogue has opens the guest datasets, bar the two corrections that read nothing out, so a new one is decided here');
 
 select is(
   app.data_export_resource_permissions('not_a_dataset'),

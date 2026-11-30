@@ -546,8 +546,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  40,
-  'forty of them write, which is what makes the assertion above a test');
+  42,
+  'forty-two of them write, which is what makes the assertion above a test');
 
 -- Part B: the inventory itself, so a hundred-and-eighth definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -716,6 +716,12 @@ select is(
 -- after seven days: the fortieth. imports_past_retention() writes nothing and
 -- lists which imports are due across Organizations, for the reason
 -- properties_due_for_close() does.
+-- Two are reversing a check-out (20260916015600, ADR 0068). reverse_check_out()
+-- is the command: it asks the five gates and front_desk.reverse_check_out
+-- itself, and is the forty-first writer. stay_status_is_recorded() is the
+-- trigger that keeps a Stay's history, a definer because a request has no
+-- insert grant on it, and writes the actor from app.current_user_id(): the
+-- forty-second.
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app' and p.prosecdef$$,
@@ -777,8 +783,9 @@ select set_eq(
         'properties_with_instalments_due', 'post_due_instalments',
         'import_counts_follow_rows', 'import_closing_leaves_rows',
         'imports_past_retention', 'forget_import_rows',
-        'organization_is_operating', 'set_request_context'],
-  'and they are exactly the hundred and fourteen the design gives a reason for');
+        'organization_is_operating', 'set_request_context',
+        'reverse_check_out', 'stay_status_is_recorded'],
+  'and they are exactly the hundred and sixteen the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

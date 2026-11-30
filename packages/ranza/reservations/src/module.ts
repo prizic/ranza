@@ -87,6 +87,7 @@ import {
   type RoomCalendarWindow,
   type RefusalReason,
 } from "./contracts";
+import { createCheckOutReversal } from "./check-out-reversal";
 import type { ReservationsDeps } from "./ports";
 import {
   FOLD_FROM,
@@ -3729,6 +3730,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
     checkInWithin,
     checkOut,
     reverseCheckIn,
+    ...createCheckOutReversal(deps),
     cancelReservation,
     markNoShow,
   };

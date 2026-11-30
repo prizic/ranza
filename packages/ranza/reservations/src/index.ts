@@ -1,6 +1,14 @@
 export { createReservationsModule } from "./module";
 export type { ReservationsModule } from "./module";
 export type { ReservationsDeps } from "./ports";
+export {
+  CHECK_OUT_REVERSAL_REASON,
+  CheckOutReversalError,
+} from "./check-out-reversal";
+export type {
+  CheckOutReversalRefusal,
+  CheckOutReversed,
+} from "./check-out-reversal";
 export type { RefusalReason } from "./contracts";
 export {
   BALANCE_REASON,

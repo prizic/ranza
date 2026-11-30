@@ -263,11 +263,17 @@ select throws_ok(
   '23514', null,
   'a cancelled Reservation stays cancelled, whoever asks');
 
+-- Undoing a check-out is app.reverse_check_out(), tested in
+-- reverse_check_out.test.sql. What belongs here is that the arrow is drawn for
+-- that command and not for an update by a role that can check out.
+set local role ranza_app;
+select app.set_request_context('f2222222-2222-4222-8222-222222222222');
+
 select throws_ok(
   $$update public.stays set status = 'in_house'
      where id = 'f0f11114-1111-4111-8111-111111111111'$$,
   '23514', null,
-  'a departed Stay does not come back in house: undoing a check-out is not built');
+  'a departed Stay does not come back in house by a direct update, whoever may check out');
 
 select * from finish();
 rollback;

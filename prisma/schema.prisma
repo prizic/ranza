@@ -34,6 +34,7 @@ model User {
   invitesSent             StaffInvitation[]        @relation("StaffInvitationAuthor")
   wageChangesMade         HrWageChange[]           @relation("WageChangeAuthor")
   closedDays              BusinessDayClose[]
+  stayStatusChanges       StayStatusHistory[]
   attendanceSettingsMade  AttendanceSetting[]      @relation("AttendanceSettingAuthor")
   leavesGranted           AttendanceLeave[]        @relation("LeaveGrantor")
   importsUploaded         Import[]                 @relation("ImportUploader")
@@ -878,6 +879,7 @@ model Stay {
   user            User?               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reservation     Reservation?        @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   folio           Folio?
+  statusHistory   StayStatusHistory[]
   changes         ReservationChange[]
   leaves          AttendanceLeave[]
   attendanceMarks AttendanceMark[]
@@ -1211,6 +1213,32 @@ model AuthVerification {
 
   @@index([identifier], map: "auth_verification_identifier_idx")
   @@map("auth_verification")
+}
+
+/// What a Stay was before each change of its status (CO-DIFF-06, PRE-07).
+/// Append-only for every role, written only by the trigger on `stays`. A
+/// check-out overwrites the planned departure with the day the Guest left; this
+/// is where the planned one is read from to undo it.
+model StayStatusHistory {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  stayId         String    @map("stay_id") @db.Uuid
+  fromStatus     String    @map("from_status")
+  toStatus       String    @map("to_status")
+  /// The planned departure before the change, and the one after it.
+  endsOnBefore   DateTime? @map("ends_on_before") @db.Date
+  endsOnAfter    DateTime? @map("ends_on_after") @db.Date
+  /// Null when the worker changed it.
+  changedBy      String?   @map("changed_by") @db.Uuid
+  reason         String?
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  stay    Stay  @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  changer User? @relation(fields: [changedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([stayId, createdAt(sort: Desc), id(sort: Desc)], map: "stay_status_history_stay_idx")
+  @@map("stay_status_history")
 }
 
 /// A business day a Property has closed (ADR 0034). One per Property and
