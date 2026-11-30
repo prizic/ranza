@@ -170,8 +170,10 @@ test("a role with few pages has chips in the bar and no sidebar, and a role with
   expect(sidebars.housekeeping).toBe(0);
   // Guest Experience is the role's too, but this Property has not switched it
   // on, so the Property's capability withholds it as it always did.
+  // Inventory is the shipped Housekeeping role's to read (inventory.view,
+  // INV-S1-14), and the test Property has the capability on.
   expect(pages.housekeeping.sort()).toEqual(
-    ["housekeeping", "maintenance", "tasks", "today"].sort(),
+    ["housekeeping", "inventory", "maintenance", "tasks", "today"].sort(),
   );
   for (const closed of [
     "finance",
