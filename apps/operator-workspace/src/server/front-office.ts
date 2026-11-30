@@ -9,7 +9,7 @@ import {
   BALANCE_REASON,
   BOOKING_SOURCES,
   type BookingDetailField,
-  type BookingSource,
+  type DeskBookingSource,
   type ExistingGuestMatch,
   CANCELLATION_REASON,
   CHECK_OUT_REVERSAL_REASON,
@@ -650,11 +650,11 @@ function partyFields(
 }
 
 /** The booking source a form names; `direct` when it names none, null for one that is not a source. */
-function sourceField(form: FormData): BookingSource | null {
+function sourceField(form: FormData): DeskBookingSource | null {
   const value = optional(form, "bookingSource");
   if (value === null) return "direct";
   return (BOOKING_SOURCES as readonly string[]).includes(value)
-    ? (value as BookingSource)
+    ? (value as DeskBookingSource)
     : null;
 }
 

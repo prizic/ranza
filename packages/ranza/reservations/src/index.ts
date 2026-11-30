@@ -64,6 +64,7 @@ export type {
   BookableUnit,
   BookingDetailField,
   BookingSource,
+  DeskBookingSource,
   CreatedBookingGroup,
   ExistingGuestMatch,
   NewBookingGroup,

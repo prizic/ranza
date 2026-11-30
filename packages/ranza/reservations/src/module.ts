@@ -68,6 +68,7 @@ import {
   BookingDetailError,
   BookingGroupRoomError,
   type BookingSource,
+  type DeskBookingSource,
   ExistingGuestMatchError,
   type ExistingGuestMatch,
   type CreatedBookingGroup,
@@ -282,7 +283,7 @@ interface BookingPlan {
   adults: number;
   children: number;
   notes: string | null;
-  source: BookingSource;
+  source: DeskBookingSource;
   /** The last day a quote is good; null for a booking taken outright. */
   holdExpiresOn: string | null;
 }

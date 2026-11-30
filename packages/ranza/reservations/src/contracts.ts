@@ -831,7 +831,7 @@ export interface NewReservation {
   /** What the Guest asked for, at most 2000 characters; blank is none. */
   notes?: string | null;
   /** How the booking reached the desk; `direct` when omitted. */
-  bookingSource?: BookingSource;
+  bookingSource?: DeskBookingSource;
   /**
    * Makes this a quote rather than a booking: the last day, `YYYY-MM-DD`, it
    * is good, between today and the day the Guest arrives. A quote is
@@ -841,7 +841,10 @@ export interface NewReservation {
   holdExpiresOn?: string | null;
 }
 
-/** How a booking reached the desk (`reservations_booking_source_check`). */
+/**
+ * How a booking reached the desk, as a person at the desk may name it
+ * (`reservations_booking_source_check`).
+ */
 export const BOOKING_SOURCES = [
   "direct",
   "walk_in",
@@ -850,7 +853,15 @@ export const BOOKING_SOURCES = [
   "corporate",
   "agency",
 ] as const;
-export type BookingSource = (typeof BOOKING_SOURCES)[number];
+export type DeskBookingSource = (typeof BOOKING_SOURCES)[number];
+
+/**
+ * Every source a booking may carry: the desk's, and `direct_web`, which only
+ * the public storefront's definer sets (ADR 0082). It is read and shown like
+ * the rest, and kept out of `BOOKING_SOURCES` so that no input — the desk's
+ * form, a group, a command — can claim it.
+ */
+export type BookingSource = DeskBookingSource | "direct_web";
 
 /** The table's own bounds on a party and a note, published for the form. */
 export const BOOKING_PARTY = {
@@ -926,7 +937,7 @@ export interface NewBookingGroup {
   };
   startsOn: string;
   endsOn: string;
-  bookingSource?: BookingSource;
+  bookingSource?: DeskBookingSource;
   rooms: NewGroupRoom[];
 }
 
