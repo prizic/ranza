@@ -564,11 +564,22 @@ select is_empty(
 -- reads inside the worker's Organization and writes nothing; and
 -- worker_generate_preventive_maintenance() writes the work orders the plan
 -- raises, naming worker_organization_id() first. Nine and ten.
+-- Inventory (20260916019500, 20260916019600, ADR 0075 Proposed) brought eleven,
+-- every one a Staff Member's command, and every one begins with the acting user
+-- and asks blueprint 3.5's gates through inventory.gate() before it touches a
+-- row. Eight of them name insert or update in their own body and are counted as
+-- writers below: create and update of a location and of an item, starting,
+-- recording a line of, posting and cancelling a stock count. The other three,
+-- inventory_post_movement(), inventory_transfer() and inventory_reverse_movement(),
+-- write the ledger through inventory.write_movement() and so carry no such word
+-- in their own text: the sweep counts them as definers and not as writers,
+-- which is why the writers number rises by eight and not eleven. They are
+-- asserted in platform_inventory.test.sql instead (INV-S1, INV-S5, INV-S8).
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  191,
-  'the definer sweep looked at 191 functions; change this number deliberately');
+  202,
+  'the definer sweep looked at 202 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,8 +590,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  93,
-  'ninety-three of them write, which is what makes the assertion above a test');
+  101,
+  'one hundred and one of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -928,8 +939,14 @@ select set_eq(
         'verify_brand_domain', 'disable_brand_domain', 'resolve_brand_by_host',
         'brand_logo_by_host', 'verified_email_sender',
         'brand_email_sender_settings', 'set_organization_default_locale',
-        'set_property_capability_enabled', 'set_feature_configuration'],
-  'and they are exactly the hundred and ninety-one the design gives a reason for');
+        'set_property_capability_enabled', 'set_feature_configuration',
+        'inventory_create_location', 'inventory_update_location',
+        'inventory_create_item', 'inventory_update_item',
+        'inventory_post_movement', 'inventory_transfer',
+        'inventory_reverse_movement', 'inventory_start_stock_count',
+        'inventory_record_count_line', 'inventory_post_stock_count',
+        'inventory_cancel_stock_count'],
+  'and they are exactly the two hundred and two the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
