@@ -7,7 +7,7 @@
 -- assertions that went red, are recorded in
 -- docs/features/whitelabel-and-command-palette/sabotage.md.
 begin;
-select plan(205);
+select plan(208);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -81,6 +81,20 @@ insert into public.property_assignments (property_id, organization_id, user_id) 
 
 insert into public.accommodation_units (id, property_id, organization_id, name, unit_type, capacity) values
   ('e4000000-0000-4000-8000-000000000001', 'e3000000-0000-4000-8000-0000000000a1', 'e2000000-0000-4000-8000-00000000000a', 'WL-101', 'room', 2);
+
+insert into public.accommodation_units (id, property_id, organization_id, name, unit_type, capacity) values
+  ('e4000000-0000-4000-8000-000000000002', 'e3000000-0000-4000-8000-0000000000a1', 'e2000000-0000-4000-8000-00000000000a', 'WL-102', 'room', 2);
+
+-- Staff who are also staying at the Property they manage: the one place a
+-- Resident's read policy and a Staff write policy come apart. An update must
+-- read the row it changes, and the Staff read policy asks for the same
+-- permission as the write does, so for anybody who only passes by being staff a
+-- clause deleted from the write policy changes nothing; this manager can read
+-- the override as a Resident and must still write none.
+insert into public.stays
+  (id, organization_id, property_id, accommodation_unit_id, user_id,
+   stay_type, status, starts_on, ends_on) values
+  ('e5000000-0000-4000-8000-000000000002', 'e2000000-0000-4000-8000-00000000000a', 'e3000000-0000-4000-8000-0000000000a1', 'e4000000-0000-4000-8000-000000000002', 'e1000000-0000-4000-8000-000000000002', 'guest', 'in_house', date '2026-09-01', null);
 
 insert into public.stays
   (id, organization_id, property_id, accommodation_unit_id, user_id,
@@ -654,15 +668,24 @@ select is(
 select app.set_request_context('e1000000-0000-4000-8000-000000000002');
 select is(
   (select count(*)::int from public.property_brand_overrides),
-  0,
-  'WL-S1-15: a manager, without branding.manage, reads no override');
+  1,
+  'WL-S1-15: a manager who is also staying at the Property reads its override as a Resident does');
 
 select is(
   pg_temp.rows_changed($$update public.property_brand_overrides set brand_name = 'Manager Edit',
        updated_by = 'e1000000-0000-4000-8000-000000000002'
      where property_id = 'e3000000-0000-4000-8000-0000000000a1'$$),
   0,
-  'WL-S1-15: and changes none');
+  'WL-S1-15: but changes none, branding.manage being the writer''s and not the reader''s');
+
+select throws_ok(
+  $$insert into public.property_brand_overrides
+      (property_id, organization_id, brand_name, updated_by)
+    values ('e3000000-0000-4000-8000-0000000000a1',
+            'e2000000-0000-4000-8000-00000000000a', 'Manager Insert',
+            'e1000000-0000-4000-8000-000000000002')$$,
+  '42501', null,
+  'WL-S1-15: nor inserts one');
 
 select app.set_request_context('e1000000-0000-4000-8000-000000000008');
 select is(
@@ -776,9 +799,31 @@ select is(
   0,
   'WL-S1-18: an address on a domain the Organization has not proved is never used as From');
 
+insert into public.brand_custom_domains (organization_id, hostname, created_by)
+values ('e2000000-0000-4000-8000-00000000000a', 'pending.example.com',
+        'e1000000-0000-4000-8000-000000000001');
+update public.organization_brands
+   set email_sender_address = 'desk@pending.example.com',
+       updated_by = 'e1000000-0000-4000-8000-000000000001'
+ where organization_id = 'e2000000-0000-4000-8000-00000000000a';
+select is(
+  (select count(*)::int from app.verified_email_sender('e2000000-0000-4000-8000-00000000000a')),
+  0,
+  'WL-S1-18: an address on a domain that is claimed but not yet proved is never used as From');
+
+update public.organization_brands
+   set email_sender_address = 'desk@portal.example.com',
+       updated_by = 'e1000000-0000-4000-8000-000000000001'
+ where organization_id = 'e2000000-0000-4000-8000-00000000000a';
+
 select lives_ok(
   $$select * from app.disable_brand_domain((select id from wl_ids where name = 'portal.example.com'))$$,
   'WL-S1-09: the owner disables a domain');
+
+select is(
+  (select count(*)::int from app.verified_email_sender('e2000000-0000-4000-8000-00000000000a')),
+  0,
+  'WL-S1-18: and the address on it is no longer used as From');
 
 select is(
   (select count(*)::int from app.resolve_brand_by_host('portal.example.com')),

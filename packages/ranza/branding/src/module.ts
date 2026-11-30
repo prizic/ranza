@@ -4,16 +4,34 @@ import { recordWithin } from "@ranza/platform-audit";
 import { ObjectNotFoundError } from "@ranza/platform-files";
 import { assessBrandColor, requireBrandColor, type Foreground } from "./color";
 import type {
+  BrandDomain,
   BrandLogo,
   BrandSettings,
+  EmailSender,
+  HostBrand,
   OrganizationBrand,
+  PropertyBrandOverride,
   SaveBrandInput,
+  SaveOverrideInput,
   StayBrand,
   StoredLogo,
+  VerifyDomainOutcome,
 } from "./contracts";
-import { BrandingRefusedError } from "./errors";
+import { BrandingDomainError, BrandingRefusedError } from "./errors";
 import { inspectLogo, LOGO_MAX_BYTES, type LogoContentType } from "./image";
 import type { BrandingDeps, BrandingTransaction } from "./ports";
+import {
+  DEFAULT_TYPOGRAPHY,
+  isTypographyPreset,
+  requireBrandName,
+  requireEmailSender,
+  requireHostname,
+  requireTerminology,
+  requireTypographyPreset,
+  verificationRecord,
+  type Terminology,
+  type TypographyPreset,
+} from "./presentation";
 
 /** What the storage module calls a logo, and the types it takes (ADR 0074). */
 const LOGO_FILE_PURPOSE = "brand_logo";
@@ -21,8 +39,15 @@ const LOGO_CONTENT_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 
 /** A policy or a grant said no. */
 const INSUFFICIENT_PRIVILEGE = "42501";
+/** A name is already held. */
+const UNIQUE_VIOLATION = "23505";
+/** `app.verify_brand_domain`: the DNS record does not carry the token. */
+const TOKEN_NOT_FOUND = "RZW01";
 
 interface BrandRow {
+  brandName: string | null;
+  typographyPreset: string;
+  terminologyJson: Terminology;
   primaryColor: string | null;
   contentType: LogoContentType | null;
   contentHash: string | null;
@@ -33,6 +58,9 @@ interface BrandRow {
 
 /** The logo's facts, never its bytes: a brand is read on every Portal page. */
 const BRAND_COLUMNS = `
+  brand.brand_name as "brandName",
+  brand.typography_preset as "typographyPreset",
+  brand.terminology_json as "terminologyJson",
   brand.primary_color as "primaryColor",
   logo.content_type as "contentType",
   logo.content_hash as "contentHash",
@@ -73,6 +101,11 @@ function toLogo(row: BrandRow): BrandLogo | null {
 function toBrand(row: BrandRow): OrganizationBrand {
   const drawn = drawnAs(row.primaryColor);
   return {
+    brandName: row.brandName,
+    typographyPreset: isTypographyPreset(row.typographyPreset)
+      ? row.typographyPreset
+      : DEFAULT_TYPOGRAPHY,
+    terminology: row.terminologyJson ?? {},
     primaryColor: row.primaryColor,
     primaryForeground: drawn?.foreground ?? null,
     primaryText: drawn?.text ?? null,
@@ -81,6 +114,9 @@ function toBrand(row: BrandRow): OrganizationBrand {
 }
 
 const DEFAULT_BRAND: OrganizationBrand = {
+  brandName: null,
+  typographyPreset: DEFAULT_TYPOGRAPHY,
+  terminology: {},
   primaryColor: null,
   primaryForeground: null,
   primaryText: null,
@@ -91,9 +127,39 @@ const DEFAULT_BRAND: OrganizationBrand = {
 const PORTAL_MODULE = PORTAL_STAY_CAPABILITY.moduleKey;
 const PORTAL_CAPABILITY = PORTAL_STAY_CAPABILITY.capabilityKey;
 
+/** Key order does not matter to what a label says, so neither does it here. */
+function sameTerminology(a: Terminology, b: Terminology): boolean {
+  const canonical = (value: Terminology) =>
+    JSON.stringify(
+      Object.entries(value)
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([label, words]) => [
+          label,
+          Object.entries(words ?? {}).sort(([left], [right]) =>
+            left.localeCompare(right),
+          ),
+        ]),
+    );
+  return canonical(a) === canonical(b);
+}
+
 /** What the audit record says a logo was: a hash and a size, never the bytes. */
 function logoFact(logo: BrandLogo | null) {
   return logo === null ? null : { hash: logo.hash, sizeBytes: logo.sizeBytes };
+}
+
+/**
+ * The hostname of a `Host` header: lower-case, without a port, and only if it
+ * is a name the database could hold. Anything else is not looked up at all, so
+ * an address, a bare label or a header with junk in it asks nothing.
+ */
+function hostnameOf(rawHost: string): string | null {
+  const withoutPort = rawHost.trim().toLowerCase().replace(/:\d{1,5}$/, "");
+  try {
+    return requireHostname(withoutPort);
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -220,6 +286,93 @@ export function createBrandingModule(deps: BrandingDeps) {
     `;
   }
 
+  /** The sender identity, through the one reader that may select it. */
+  async function readSender(
+    tx: BrandingTransaction,
+    organizationId: string,
+  ): Promise<EmailSender> {
+    const [settings] = await tx.$queryRaw<
+      { name: string | null; address: string | null }[]
+    >`
+      select sender_name as "name", sender_address as "address"
+        from app.brand_email_sender_settings(${organizationId}::uuid)
+    `;
+    const [proved] = await tx.$queryRaw<{ present: boolean }[]>`
+      select exists (
+        select 1 from app.verified_email_sender(${organizationId}::uuid)
+      ) as "present"
+    `;
+    return {
+      name: settings?.name ?? null,
+      address: settings?.address ?? null,
+      verified: proved?.present === true,
+    };
+  }
+
+  async function readDomains(
+    tx: BrandingTransaction,
+    organizationId: string,
+  ): Promise<BrandDomain[]> {
+    const rows = await tx.$queryRaw<
+      {
+        id: string;
+        hostname: string;
+        propertyId: string | null;
+        status: BrandDomain["status"];
+        verifiedAt: Date | null;
+        token: string;
+      }[]
+    >`
+      select id, hostname, property_id as "propertyId", status,
+             verified_at as "verifiedAt", verification_token as "token"
+        from public.brand_custom_domains
+       where organization_id = ${organizationId}::uuid
+       order by created_at, hostname
+    `;
+    return rows.map((row) => ({
+      id: row.id,
+      hostname: row.hostname,
+      propertyId: row.propertyId,
+      status: row.status,
+      verifiedAt: row.verifiedAt ? row.verifiedAt.toISOString() : null,
+      record: verificationRecord(row.hostname, row.token),
+    }));
+  }
+
+  async function readOverrides(
+    tx: BrandingTransaction,
+    organizationId: string,
+  ): Promise<PropertyBrandOverride[]> {
+    const rows = await tx.$queryRaw<
+      {
+        propertyId: string;
+        propertyName: string;
+        brandName: string | null;
+        accentColor: string | null;
+        typographyPreset: string | null;
+      }[]
+    >`
+      select property.id as "propertyId", property.name as "propertyName",
+             override.brand_name as "brandName",
+             override.accent_color as "accentColor",
+             override.typography_preset as "typographyPreset"
+        from public.properties as property
+        left join public.property_brand_overrides as override
+          on override.property_id = property.id
+       where property.organization_id = ${organizationId}::uuid
+       order by property.name
+    `;
+    return rows.map((row) => ({
+      propertyId: row.propertyId,
+      propertyName: row.propertyName,
+      brandName: row.brandName,
+      accentColor: row.accentColor,
+      typographyPreset: isTypographyPreset(row.typographyPreset)
+        ? row.typographyPreset
+        : null,
+    }));
+  }
+
   /**
    * The brand the Branding screen edits, and whether the viewer may change it.
    * A viewer who may not is told so and shown the default: the policies return
@@ -236,6 +389,11 @@ export function createBrandingModule(deps: BrandingDeps) {
         canManage: may,
         reason,
         brand: row ? toBrand(row) : DEFAULT_BRAND,
+        emailSender: may
+          ? await readSender(tx, organizationId)
+          : { name: null, address: null, verified: false },
+        domains: may ? await readDomains(tx, organizationId) : [],
+        overrides: may ? await readOverrides(tx, organizationId) : [],
       };
     });
   }
@@ -252,12 +410,25 @@ export function createBrandingModule(deps: BrandingDeps) {
   async function stayBrands(userId: string): Promise<readonly StayBrand[]> {
     return withOrganizationContext(deps.db, { userId }, async (tx) => {
       const rows = await tx.$queryRawUnsafe<(BrandRow & { stayId: string })[]>(
-        `select stay.id as "stayId", ${BRAND_COLUMNS}
+        `select stay.id as "stayId",
+                coalesce(override.brand_name, brand.brand_name) as "brandName",
+                coalesce(override.typography_preset, brand.typography_preset)
+                  as "typographyPreset",
+                brand.terminology_json as "terminologyJson",
+                coalesce(override.accent_color, brand.primary_color)
+                  as "primaryColor",
+                logo.content_type as "contentType",
+                logo.content_hash as "contentHash",
+                logo.size_bytes as "sizeBytes",
+                logo.width,
+                logo.height
            from public.stays as stay
            join public.organization_brands as brand
              on brand.organization_id = stay.organization_id
            left join public.organization_brand_logos as logo
              on logo.organization_id = brand.organization_id
+           left join public.property_brand_overrides as override
+             on override.property_id = stay.property_id
           where stay.user_id = app.current_user_id()
             and stay.status in ('reserved', 'in_house')
             and app.resident_can_use_capability(
@@ -377,26 +548,69 @@ export function createBrandingModule(deps: BrandingDeps) {
       input.logo === undefined || input.logo === null
         ? input.logo
         : { bytes: input.logo, facts: inspectLogo(input.logo) };
+    const brandName =
+      typeof input.brandName === "string"
+        ? input.brandName.trim() === ""
+          ? null
+          : requireBrandName(input.brandName)
+        : input.brandName;
+    const typography =
+      input.typographyPreset === undefined
+        ? undefined
+        : requireTypographyPreset(input.typographyPreset);
+    const terminology =
+      input.terminology === undefined
+        ? undefined
+        : requireTerminology(input.terminology);
+    const sender =
+      input.emailSender === undefined
+        ? undefined
+        : requireEmailSender(input.emailSender);
 
     return withOrganizationContext(deps.db, { userId }, async (tx) => {
       await serialise(tx, input.organizationId);
       const before = await readBrand(tx, input.organizationId);
       const previousFileId = await storedLogoId(tx, input.organizationId);
       const previous = before ? toBrand(before) : null;
+      const previousSender =
+        sender === undefined
+          ? null
+          : await readSender(tx, input.organizationId);
       const nextColor =
         color === undefined ? (previous?.primaryColor ?? null) : color;
+      const nextName =
+        brandName === undefined ? (previous?.brandName ?? null) : brandName;
+      const nextTypography: TypographyPreset =
+        typography ?? previous?.typographyPreset ?? DEFAULT_TYPOGRAPHY;
+      const nextTerminology = terminology ?? previous?.terminology ?? {};
 
       try {
         await tx.$executeRaw`
           insert into public.organization_brands
-            (organization_id, primary_color, updated_by)
-          values (${input.organizationId}::uuid, ${nextColor},
+            (organization_id, primary_color, brand_name, typography_preset,
+             terminology_json, updated_by)
+          values (${input.organizationId}::uuid, ${nextColor}, ${nextName},
+                  ${nextTypography}, ${JSON.stringify(nextTerminology)}::jsonb,
                   app.current_user_id())
           on conflict (organization_id) do update
             set primary_color = excluded.primary_color,
+                brand_name = excluded.brand_name,
+                typography_preset = excluded.typography_preset,
+                terminology_json = excluded.terminology_json,
                 updated_by = app.current_user_id(),
                 updated_at = now()
         `;
+        // Its own statement, with constants: the sender columns have no SELECT
+        // grant, so an `excluded.` reference to them is not available.
+        if (sender !== undefined) {
+          await tx.$executeRaw`
+            update public.organization_brands
+               set email_sender_name = ${sender.name},
+                   email_sender_address = ${sender.address},
+                   updated_by = app.current_user_id(), updated_at = now()
+             where organization_id = ${input.organizationId}::uuid
+          `;
+        }
         if (logo !== undefined && logo !== null) {
           const stored = deps.files
             ? await deps.files.uploadWithin(tx, {
@@ -454,7 +668,27 @@ export function createBrandingModule(deps: BrandingDeps) {
         (previous?.primaryColor ?? null) !== brand.primaryColor;
       const logoChanged =
         (previous?.logo?.hash ?? null) !== (brand.logo?.hash ?? null);
-      if (colorChanged || logoChanged) {
+      const nameChanged = (previous?.brandName ?? null) !== brand.brandName;
+      const typographyChanged =
+        (previous?.typographyPreset ?? DEFAULT_TYPOGRAPHY) !==
+        brand.typographyPreset;
+      const terminologyChanged = !sameTerminology(
+        previous?.terminology ?? {},
+        brand.terminology,
+      );
+      const senderChanged =
+        sender !== undefined &&
+        ((previousSender?.name ?? null) !== sender.name ||
+          (previousSender?.address ?? null) !== sender.address);
+      const changed = [
+        ...(colorChanged ? ["color"] : []),
+        ...(logoChanged ? ["logo"] : []),
+        ...(nameChanged ? ["brandName"] : []),
+        ...(typographyChanged ? ["typography"] : []),
+        ...(terminologyChanged ? ["terminology"] : []),
+        ...(senderChanged ? ["emailSender"] : []),
+      ];
+      if (changed.length > 0) {
         await recordWithin(tx, {
           organizationId: input.organizationId,
           actorId: userId,
@@ -462,10 +696,7 @@ export function createBrandingModule(deps: BrandingDeps) {
           subjectType: "organization_brand",
           subjectId: input.organizationId,
           context: {
-            changed: [
-              ...(colorChanged ? ["color"] : []),
-              ...(logoChanged ? ["logo"] : []),
-            ],
+            changed,
             ...(colorChanged
               ? {
                   color: {
@@ -479,6 +710,32 @@ export function createBrandingModule(deps: BrandingDeps) {
                   logo: {
                     from: logoFact(previous?.logo ?? null),
                     to: logoFact(brand.logo),
+                  },
+                }
+              : {}),
+            ...(nameChanged
+              ? {
+                  brandName: {
+                    from: previous?.brandName ?? null,
+                    to: brand.brandName,
+                  },
+                }
+              : {}),
+            ...(typographyChanged
+              ? {
+                  typography: {
+                    from: previous?.typographyPreset ?? DEFAULT_TYPOGRAPHY,
+                    to: brand.typographyPreset,
+                  },
+                }
+              : {}),
+            ...(terminologyChanged
+              ? { terminology: { labels: Object.keys(brand.terminology) } }
+              : {}),
+            ...(senderChanged && sender !== undefined
+              ? {
+                  emailSender: {
+                    domain: sender.address?.split("@")[1] ?? null,
                   },
                 }
               : {}),
@@ -510,13 +767,28 @@ export function createBrandingModule(deps: BrandingDeps) {
       const before = await readBrand(tx, organizationId);
       const previousFileId = await storedLogoId(tx, organizationId);
       const previous = before ? toBrand(before) : DEFAULT_BRAND;
-      if (previous.primaryColor === null && previous.logo === null) return;
+      const resetFields = [
+        ...(previous.primaryColor === null ? [] : ["color"]),
+        ...(previous.logo === null ? [] : ["logo"]),
+        ...(previous.brandName === null ? [] : ["brandName"]),
+        ...(previous.typographyPreset === DEFAULT_TYPOGRAPHY
+          ? []
+          : ["typography"]),
+        ...(Object.keys(previous.terminology).length === 0
+          ? []
+          : ["terminology"]),
+      ];
+      if (resetFields.length === 0) return;
 
       try {
+        // The sender identity is not part of the theme and is left alone: it
+        // is who the Organization's mail comes from, not how it looks.
         await tx.$executeRaw`
           update public.organization_brands
-             set primary_color = null, updated_by = app.current_user_id(),
-                 updated_at = now()
+             set primary_color = null, brand_name = null,
+                 typography_preset = ${DEFAULT_TYPOGRAPHY},
+                 terminology_json = '{}'::jsonb,
+                 updated_by = app.current_user_id(), updated_at = now()
            where organization_id = ${organizationId}::uuid
         `;
         await tx.$executeRaw`
@@ -538,20 +810,320 @@ export function createBrandingModule(deps: BrandingDeps) {
         subjectType: "organization_brand",
         subjectId: organizationId,
         context: {
-          changed: [
-            ...(previous.primaryColor === null ? [] : ["color"]),
-            ...(previous.logo === null ? [] : ["logo"]),
-          ],
+          changed: resetFields,
           ...(previous.primaryColor === null
             ? {}
             : { color: { from: previous.primaryColor, to: null } }),
           ...(previous.logo === null
             ? {}
             : { logo: { from: logoFact(previous.logo), to: null } }),
+          ...(previous.brandName === null
+            ? {}
+            : { brandName: { from: previous.brandName, to: null } }),
         },
       });
       await retire(tx, previousFileId, null);
     });
+  }
+
+  // -------------------------------------------------------------------------
+  // Custom domains
+  // -------------------------------------------------------------------------
+
+  /**
+   * Claims a hostname. It resolves to nothing until it is proved: the database
+   * mints the token, and nothing here can write a status.
+   */
+  async function addDomain(
+    userId: string,
+    input: { organizationId: string; hostname: string; propertyId?: string },
+  ): Promise<BrandDomain> {
+    const hostname = requireHostname(input.hostname);
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      await serialise(tx, input.organizationId);
+      try {
+        await tx.$executeRaw`
+          insert into public.brand_custom_domains
+            (organization_id, property_id, hostname, created_by)
+          values (${input.organizationId}::uuid,
+                  ${input.propertyId ?? null}::uuid, ${hostname},
+                  app.current_user_id())
+        `;
+      } catch (error: unknown) {
+        if (raised(error, UNIQUE_VIOLATION)) {
+          throw new BrandingDomainError("hostname_taken");
+        }
+        throw refusal(error);
+      }
+      const domains = await readDomains(tx, input.organizationId);
+      const added = domains.find((domain) => domain.hostname === hostname);
+      if (!added) throw new BrandingRefusedError();
+      await recordWithin(tx, {
+        organizationId: input.organizationId,
+        actorId: userId,
+        action: "branding.domain_added",
+        subjectType: "brand_custom_domain",
+        subjectId: added.id,
+        context: { hostname, propertyId: input.propertyId ?? null },
+      });
+      return added;
+    });
+  }
+
+  /**
+   * Looks the record up and lets the database compare it with the token it
+   * minted. The lookup happens outside any transaction: DNS can be slow and a
+   * connection held for it is one nobody else has.
+   */
+  async function verifyDomain(
+    userId: string,
+    domainId: string,
+  ): Promise<VerifyDomainOutcome> {
+    const lookup = deps.lookupTxt;
+    if (!lookup) throw new BrandingDomainError("dns_unavailable");
+
+    const claim = await withOrganizationContext(
+      deps.db,
+      { userId },
+      async (tx) => {
+        const [row] = await tx.$queryRaw<
+          { hostname: string; token: string }[]
+        >`
+          select hostname, verification_token as "token"
+            from public.brand_custom_domains
+           where id = ${domainId}::uuid
+        `;
+        return row ?? null;
+      },
+    );
+    if (!claim) throw new BrandingRefusedError();
+
+    const record = verificationRecord(claim.hostname, claim.token);
+    let observed: readonly string[];
+    try {
+      observed = await lookup(record.name);
+    } catch {
+      // A name that does not exist yet answers ENOTFOUND or ENODATA, which is
+      // "not there", the thing the person is told. A resolver that is down looks
+      // the same from here, and the answer is the same: try again.
+      observed = [];
+    }
+
+    try {
+      return await withOrganizationContext(deps.db, { userId }, async (tx) => {
+        await tx.$queryRaw`
+          select * from app.verify_brand_domain(
+            ${domainId}::uuid, ${[...observed]}::text[])
+        `;
+        return { status: "verified" } as const;
+      });
+    } catch (error: unknown) {
+      if (raised(error, TOKEN_NOT_FOUND)) {
+        return { status: "not_found", record };
+      }
+      if (raised(error, UNIQUE_VIOLATION)) {
+        throw new BrandingDomainError("hostname_taken");
+      }
+      throw refusal(error);
+    }
+  }
+
+  async function disableDomain(
+    userId: string,
+    domainId: string,
+  ): Promise<void> {
+    await withOrganizationContext(deps.db, { userId }, async (tx) => {
+      try {
+        await tx.$queryRaw`select * from app.disable_brand_domain(${domainId}::uuid)`;
+      } catch (error: unknown) {
+        throw refusal(error);
+      }
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // A Property's own brand
+  // -------------------------------------------------------------------------
+
+  /**
+   * Gives a Property its own name, accent and typography; null inherits the
+   * Organization's and an override with all three null is a reset. The row
+   * stays: nothing is deleted.
+   */
+  async function saveOverride(
+    userId: string,
+    input: SaveOverrideInput,
+  ): Promise<void> {
+    const name =
+      input.brandName === null || input.brandName.trim() === ""
+        ? null
+        : requireBrandName(input.brandName);
+    const accent =
+      input.accentColor === null || input.accentColor.trim() === ""
+        ? null
+        : requireBrandColor(input.accentColor).color;
+    const typography =
+      input.typographyPreset === null || input.typographyPreset === ""
+        ? null
+        : requireTypographyPreset(input.typographyPreset);
+
+    await withOrganizationContext(deps.db, { userId }, async (tx) => {
+      await serialise(tx, input.organizationId);
+      const [before] = await tx.$queryRaw<
+        {
+          brandName: string | null;
+          accentColor: string | null;
+          typographyPreset: string | null;
+        }[]
+      >`
+        select brand_name as "brandName", accent_color as "accentColor",
+               typography_preset as "typographyPreset"
+          from public.property_brand_overrides
+         where property_id = ${input.propertyId}::uuid
+      `;
+      try {
+        await tx.$executeRaw`
+          insert into public.property_brand_overrides
+            (property_id, organization_id, brand_name, accent_color,
+             typography_preset, updated_by)
+          values (${input.propertyId}::uuid, ${input.organizationId}::uuid,
+                  ${name}, ${accent}, ${typography}, app.current_user_id())
+          on conflict (property_id) do update
+            set brand_name = excluded.brand_name,
+                accent_color = excluded.accent_color,
+                typography_preset = excluded.typography_preset,
+                updated_by = app.current_user_id(),
+                updated_at = now()
+        `;
+      } catch (error: unknown) {
+        throw refusal(error);
+      }
+      const changed =
+        (before?.brandName ?? null) !== name ||
+        (before?.accentColor ?? null) !== accent ||
+        (before?.typographyPreset ?? null) !== typography;
+      if (!changed) return;
+      await recordWithin(tx, {
+        organizationId: input.organizationId,
+        actorId: userId,
+        action: "branding.property_override_changed",
+        subjectType: "property",
+        subjectId: input.propertyId,
+        context: {
+          brandName: { from: before?.brandName ?? null, to: name },
+          accentColor: { from: before?.accentColor ?? null, to: accent },
+          typography: {
+            from: before?.typographyPreset ?? null,
+            to: typography,
+          },
+        },
+      });
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // A hostname names a brand, before anybody has signed in
+  // -------------------------------------------------------------------------
+
+  /**
+   * The presentation of a VERIFIED hostname, or null: pending, disabled and
+   * unknown are one answer. Asked of the database through a definer that
+   * returns no identifier, so what leaves here is what the page draws and
+   * nothing that names an Organization.
+   */
+  async function resolveByHost(rawHost: string): Promise<HostBrand | null> {
+    const hostname = hostnameOf(rawHost);
+    if (hostname === null) return null;
+    const [row] = await deps.db.$queryRaw<
+      {
+        brandName: string | null;
+        primaryColor: string | null;
+        typographyPreset: string;
+        terminologyJson: Terminology;
+        logoHash: string | null;
+        logoContentType: LogoContentType | null;
+        defaultLocale: string;
+      }[]
+    >`
+      select brand_name as "brandName", primary_color as "primaryColor",
+             typography_preset as "typographyPreset",
+             terminology_json as "terminologyJson",
+             logo_hash as "logoHash", logo_content_type as "logoContentType",
+             default_locale as "defaultLocale"
+        from app.resolve_brand_by_host(${hostname})
+    `;
+    if (!row) return null;
+    const drawn = drawnAs(row.primaryColor);
+    return {
+      brandName: row.brandName,
+      typographyPreset: isTypographyPreset(row.typographyPreset)
+        ? row.typographyPreset
+        : DEFAULT_TYPOGRAPHY,
+      terminology: row.terminologyJson ?? {},
+      primaryColor: row.primaryColor,
+      primaryForeground: drawn?.foreground ?? null,
+      primaryText: drawn?.text ?? null,
+      // Only what the host's logo route needs to version its URL: the size and
+      // dimensions are of no use to a page that links an <img>.
+      logo:
+        row.logoHash && row.logoContentType
+          ? {
+              contentType: row.logoContentType,
+              hash: row.logoHash,
+              sizeBytes: 0,
+              width: 0,
+              height: 0,
+            }
+          : null,
+      defaultLocale:
+        row.defaultLocale === "en" || row.defaultLocale === "ar"
+          ? row.defaultLocale
+          : "tr",
+    };
+  }
+
+  async function logoByHost(rawHost: string): Promise<StoredLogo | null> {
+    const hostname = hostnameOf(rawHost);
+    if (hostname === null) return null;
+    const [row] = await deps.db.$queryRaw<
+      { content: Uint8Array; contentType: LogoContentType; hash: string }[]
+    >`
+      select content, content_type as "contentType", content_hash as "hash"
+        from app.brand_logo_by_host(${hostname})
+    `;
+    return row
+      ? { bytes: row.content, contentType: row.contentType, hash: row.hash }
+      : null;
+  }
+
+  /**
+   * The identity mail goes out as, but only while its address sits on a
+   * verified domain of the Organization; otherwise null and the platform's own
+   * sender is used. Asked by a member of the Organization, or by the worker
+   * acting for it.
+   */
+  async function senderIdentity(
+    userId: string,
+    organizationId: string,
+  ): Promise<{ name: string | null; address: string } | null> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const [row] = await tx.$queryRaw<
+        { name: string | null; address: string }[]
+      >`
+        select sender_name as "name", sender_address as "address"
+          from app.verified_email_sender(${organizationId}::uuid)
+      `;
+      return row ?? null;
+    });
+  }
+
+  async function propertyOverrides(
+    userId: string,
+    organizationId: string,
+  ): Promise<readonly PropertyBrandOverride[]> {
+    return withOrganizationContext(deps.db, { userId }, (tx) =>
+      readOverrides(tx, organizationId),
+    );
   }
 
   return {
@@ -561,6 +1133,14 @@ export function createBrandingModule(deps: BrandingDeps) {
     logoOfStay,
     saveBrand,
     resetBrand,
+    addDomain,
+    verifyDomain,
+    disableDomain,
+    saveOverride,
+    propertyOverrides,
+    resolveByHost,
+    logoByHost,
+    senderIdentity,
   };
 }
 

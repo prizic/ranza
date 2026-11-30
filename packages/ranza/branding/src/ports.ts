@@ -21,6 +21,13 @@ export interface BrandingDeps {
    * store to read it from is no logo (ADR 0074).
    */
   readonly files?: FileService;
+  /**
+   * The TXT records published at a name, or an empty list where there are none.
+   * The host supplies it (DNS is not this module's to open) and a domain cannot
+   * be verified without it. Whatever it returns is only ever compared with the
+   * token the database minted, inside `app.verify_brand_domain`.
+   */
+  readonly lookupTxt?: (name: string) => Promise<readonly string[]>;
 }
 
 /** A transaction that already carries the acting user's request context. */

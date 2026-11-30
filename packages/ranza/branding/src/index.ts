@@ -9,3 +9,4 @@ export type { BrandingModule } from "./module";
 export type { BrandingDeps } from "./ports";
 export { serveLogo } from "./serve";
 export type { LogoResponse } from "./serve";
+export * from "./presentation";
