@@ -3829,7 +3829,7 @@ export interface Messages {
     | "ar_invoice"
     | "ap_bill"
     | "brand_custom_domain"
-    | "feature_configuration",
+    | "feature_configuration"
     | "inventory_location"
     | "inventory_item"
     | "inventory_movement"
