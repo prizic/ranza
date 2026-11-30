@@ -104,6 +104,9 @@ export function ResetPasswordForm({
         <Button asChild className={SUBMIT}>
           <Link href={`/${locale}/forgot-password`}>{t("requestNewLink")}</Link>
         </Button>
+        <Button asChild className="text-muted-foreground" variant="ghost">
+          <Link href={`/${locale}/sign-in`}>{t("backToSignIn")}</Link>
+        </Button>
       </div>
     );
   }
@@ -156,6 +159,9 @@ export function ResetPasswordForm({
       </div>
       <Button className={`mt-2 ${SUBMIT}`} disabled={pending} type="submit">
         {pending ? t("resetSubmitting") : t("resetSubmit")}
+      </Button>
+      <Button asChild className="text-muted-foreground" variant="ghost">
+        <Link href={`/${locale}/sign-in`}>{t("backToSignIn")}</Link>
       </Button>
     </form>
   );

@@ -209,6 +209,11 @@ test("NT-S1-71: a link that is not one says it has ended and offers a new one, i
   await page.goto("/en/reset-password");
   await expect(page.getByText(en.resetInvalidLink)).toBeVisible();
   await expect(page.getByLabel(en.newPassword, { exact: true })).toHaveCount(0);
+
+  // A person who remembered the password is not stranded on either state.
+  await page.goto("/en/reset-password?token=anything");
+  await page.getByRole("link", { name: en.backToSignIn }).click();
+  await expect(page).toHaveURL(/\/en\/sign-in$/);
 });
 
 test("NT-S1-72: a Resident resets the Portal password, and the front desk stays on the page for a guest whose email is not on the account", async ({

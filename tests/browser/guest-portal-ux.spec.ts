@@ -22,13 +22,13 @@ const EVIDENCE = path.resolve(
   "../../docs/evidence/ux-audit/RANZ-77",
 );
 
-test("a Guest who cannot sign in is told who can help, and the reset addresses are not a 404", async ({
+test("a Guest who cannot sign in is told who can help, and the recovery addresses are real pages", async ({
   page,
 }) => {
   await page.goto(`${PORTAL_URL}/en/sign-in`);
   await expect(
     page.getByText(
-      "No account, or forgot your password? Ask the front desk at your property.",
+      "No account, or your email isn't on it? Ask the front desk at your property.",
     ),
   ).toBeVisible();
   await expect(page).toHaveTitle("Sign in · Ranza");
@@ -44,12 +44,12 @@ test("a Guest who cannot sign in is told who can help, and the reset addresses a
 
   await page.goto(`${PORTAL_URL}/en/forgot-password`);
   await expect(
-    page.getByRole("heading", { name: "Getting back in" }),
+    page.getByRole("heading", { name: "Reset your password" }),
   ).toBeVisible();
   await expect(
-    page.getByText("Ask the front desk at your property"),
+    page.getByRole("button", { name: "Send reset link" }),
   ).toBeVisible();
-  await expect(page).toHaveTitle("Getting back in · Ranza");
+  await expect(page).toHaveTitle("Reset your password · Ranza");
   await page.getByRole("link", { name: "Back to sign in" }).click();
   await expect(page).toHaveURL(/\/en\/sign-in$/);
 });
