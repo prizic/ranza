@@ -33,6 +33,7 @@ import {
 } from "../../packages/ranza/housekeeping/src";
 import { subscriptions } from "../../apps/worker/src/outbox/subscriptions";
 import { latestRecord } from "./audit-record";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "dc000002-0000-4000-8000-000000000001";
 const PROPERTY = "dc000003-0000-4000-8000-000000000001";
@@ -298,6 +299,7 @@ beforeAll(async () => {
 }, DATABASE_BUDGET_MS);
 
 afterAll(async () => {
+  await forgetStayHistory(owner, [ORG]);
   for (const statement of [
     `delete from public.housekeeping_unit_status where organization_id = '${ORG}'`,
     `delete from public.housekeeping_settings where organization_id = '${ORG}'`,

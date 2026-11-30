@@ -32,6 +32,7 @@ import type { Arrival } from "../../packages/ranza/reservations/src";
 import { GuestDetailsError } from "../../packages/ranza/guests/src";
 import { createPrismaClient } from "../../packages/db/src";
 import { FRONT_DESK_CAPABILITY } from "../../packages/ranza/reservations/src";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "d4000002-0000-4000-8000-000000000001";
 const OTHER_ORG = "d4000002-0000-4000-8000-000000000002";
@@ -384,6 +385,7 @@ afterAll(async () => {
   // operational history is never silently removed (AGENTS.md). The audit
   // records stay — that is the point of them — and dropping the memberships is
   // what puts them back out of reach.
+  await forgetStayHistory(owner, [ORG, OTHER_ORG]);
   for (const statement of [
     `delete from public.stays where organization_id in ('${ORG}','${OTHER_ORG}')`,
     `delete from public.reservations where organization_id in ('${ORG}','${OTHER_ORG}')`,

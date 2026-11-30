@@ -62,6 +62,7 @@ const BASE: ReservationRow = {
   rateCurrency: "TRY",
   mayCancel: false,
   mayMarkNoShow: false,
+  mayReinstate: false,
   mayAmend: false,
   mayCheckIn: false,
   checkInBlocker: null,

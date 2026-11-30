@@ -23,6 +23,7 @@ import {
   ServiceRequestStateError,
   ServiceRequestUnavailableError,
 } from "../../packages/ranza/guest-services/src";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "ee000002-0000-4000-8000-000000000001";
 const PROPERTY = "ee000003-0000-4000-8000-000000000001";
@@ -168,6 +169,7 @@ function log(userId: string, extra: Record<string, unknown> = {}) {
 beforeAll(seed, DATABASE_BUDGET_MS);
 
 afterAll(async () => {
+  await forgetStayHistory(owner, [ORG]);
   for (const statement of [
     `delete from public.service_requests where organization_id = '${ORG}'`,
     `delete from public.stays where organization_id = '${ORG}'`,

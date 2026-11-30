@@ -88,6 +88,7 @@ import {
   type RefusalReason,
 } from "./contracts";
 import { createCheckOutReversal } from "./check-out-reversal";
+import { createReinstatement } from "./reinstatement";
 import type { ReservationsDeps } from "./ports";
 import {
   FOLD_FROM,
@@ -1743,6 +1744,12 @@ export function createReservationsModule(deps: ReservationsDeps) {
             and app.has_organization_permission(
                   reservation.organization_id, 'front_desk.amend')
                                                         as "mayAmend",
+          reservation.status in ('cancelled', 'no_show')
+            and (reservation.ends_on is null
+                 or reservation.ends_on > today.day)
+            and app.has_organization_permission(
+                  reservation.organization_id, 'front_desk.amend')
+                                                        as "mayReinstate",
           -- checkIn's own predicate: a confirmed booking whose nights have all
           -- passed is listed (so it can be marked a no-show) but is refused.
           reservation.status = 'confirmed'
@@ -3735,6 +3742,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
     checkOut,
     reverseCheckIn,
     ...createCheckOutReversal(deps),
+    ...createReinstatement(deps),
     cancelReservation,
     markNoShow,
   };

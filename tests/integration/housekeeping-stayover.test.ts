@@ -22,6 +22,7 @@ import {
   HousekeepingInputError,
   HousekeepingRefusedError,
 } from "../../packages/ranza/housekeeping/src";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "5c000002-0000-4000-8000-000000000001";
 const PROPERTY = "5c000003-0000-4000-8000-000000000001";
@@ -168,6 +169,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await reset();
+  await forgetStayHistory(owner, [ORG]);
   for (const statement of [
     `delete from public.stays where organization_id = '${ORG}'`,
     `delete from public.property_capabilities where organization_id = '${ORG}'`,

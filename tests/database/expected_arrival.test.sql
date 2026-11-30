@@ -301,7 +301,7 @@ select throws_ok(
 select is(
   (select pg_get_constraintdef(oid) from pg_constraint
     where conrelid = 'public.reservation_changes'::regclass and conname = 'reservation_changes_stay_when_in_house'),
-  'CHECK (((kind = ANY (ARRAY[''amended''::text, ''arrival_time_changed''::text])) = (stay_id IS NULL)))',
+  'CHECK (((kind = ANY (ARRAY[''amended''::text, ''arrival_time_changed''::text, ''reinstated''::text])) = (stay_id IS NULL)))',
   'FD-S6-11: a revision of the time belongs to a booking that has not arrived, so it names no Stay');
 
 select is(

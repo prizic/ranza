@@ -1396,7 +1396,7 @@ model ReservationChange {
   reservationId           String    @map("reservation_id") @db.Uuid
   /// The Stay a departure change or a move was made to; null for a booking not yet arrived.
   stayId                  String?   @map("stay_id") @db.Uuid
-  /// `amended`, `departure_changed`, `moved` or `arrival_time_changed`.
+  /// `amended`, `departure_changed`, `moved`, `arrival_time_changed` or `reinstated`.
   kind                    String
   businessDate            DateTime  @map("business_date") @db.Date
   fromStartsOn            DateTime  @map("from_starts_on") @db.Date

@@ -74,6 +74,7 @@ const BASE: ReservationRow = {
   rateCurrency: null,
   mayCancel: false,
   mayMarkNoShow: false,
+  mayReinstate: false,
   mayAmend: false,
   mayCheckIn: false,
   checkInBlocker: null,

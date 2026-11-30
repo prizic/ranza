@@ -258,6 +258,20 @@ export interface Messages {
   cancelReasonExample: string;
   markNoShow: string;
   keepBooking: string;
+  reinstateBooking: string;
+  reinstateBookingTitle: string;
+  reinstateBookingSummary: string;
+  reinstateBookingWhy: string;
+  reinstateBookingReasonExample: string;
+  reinstatingBooking: string;
+  keepWithdrawn: string;
+  reinstateRefused: string;
+  reinstateNotWithdrawn: string;
+  reinstateNightsPassed: string;
+  reinstateUnitTaken: string;
+  reinstateUnitNotInService: string;
+  reinstateNotAdmitted: string;
+  reinstateFailed: string;
   saving: string;
   checkInBlocked: Record<
     "not_confirmed" | "unit_blocked" | "unit_out_of_service" | "unit_occupied",
@@ -3215,7 +3229,8 @@ export interface Messages {
       | "cancelled"
       | "no_show"
       | "amended"
-      | "arrival_time_changed",
+      | "arrival_time_changed"
+      | "reinstated",
       string
     >;
     guest: Record<"identity_document_revealed", string>;
@@ -3977,6 +3992,27 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "Örneğin: Misafir telefonla iptal etmek istedi",
     markNoShow: "Gelmedi olarak işaretle",
     keepBooking: "Rezervasyonu koru",
+    reinstateBooking: "Rezervasyonu yeniden etkinleştir",
+    reinstateBookingTitle: "Rezervasyonu yeniden etkinleştir",
+    reinstateBookingSummary:
+      "Rezervasyon aynı geceler, aynı oda ve aynı fiyatla yeniden onaylanır. İptalin geri çektiği ödeme planı taksitleri geri gelmez.",
+    reinstateBookingWhy: "Neden yeniden etkinleştiriliyor?",
+    reinstateBookingReasonExample: "Misafir geri aradı ve odayı hâlâ istiyor",
+    reinstatingBooking: "Yeniden etkinleştiriliyor…",
+    keepWithdrawn: "Olduğu gibi kalsın",
+    reinstateRefused: "Bu rezervasyon yeniden etkinleştirilemez.",
+    reinstateNotWithdrawn:
+      "Bu rezervasyon artık iptal durumunda değil. Sayfayı yenileyin.",
+    reinstateNightsPassed:
+      "Bu rezervasyonun tüm geceleri geçti; yeniden etkinleştirilemez. Bunun yerine yeni bir rezervasyon yapın.",
+    reinstateUnitTaken:
+      "Oda bu geceler için bu arada başkasına verildi. Başka bir odada yeni rezervasyon yapın.",
+    reinstateUnitNotInService:
+      "Oda hizmet dışı ya da kapalı. Başka bir odada yeni rezervasyon yapın.",
+    reinstateNotAdmitted:
+      "Oda artık bu misafiri kabul etmiyor; rezervasyon yeniden etkinleştirilemez.",
+    reinstateFailed:
+      "Rezervasyon yeniden etkinleştirilemedi: bir sorun oluştu ve kaydedildi. Biraz sonra tekrar deneyin.",
     saving: "Kaydediliyor…",
     checkInBlocked: {
       not_confirmed:
@@ -7345,6 +7381,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         no_show: "Gelmedi olarak işaretlendi",
         amended: "Rezervasyon değiştirildi",
         arrival_time_changed: "Beklenen varış saati değiştirildi",
+        reinstated: "Rezervasyon yeniden etkinleştirildi",
       },
       guest: {
         identity_document_revealed: "Kimlik belgesi numarası gösterildi",
@@ -8207,6 +8244,28 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "For example: Guest asked to cancel by phone",
     markNoShow: "Mark as no-show",
     keepBooking: "Keep the booking",
+    reinstateBooking: "Reinstate booking",
+    reinstateBookingTitle: "Reinstate booking",
+    reinstateBookingSummary:
+      "The booking is confirmed again on the same nights, in the same room, at the same price. Instalments of a payment plan that the cancellation withdrew do not come back.",
+    reinstateBookingWhy: "Why is it being reinstated?",
+    reinstateBookingReasonExample:
+      "The Guest rang back and still wants the room",
+    reinstatingBooking: "Reinstating…",
+    keepWithdrawn: "Leave it as it is",
+    reinstateRefused: "You cannot reinstate this booking.",
+    reinstateNotWithdrawn:
+      "That booking is no longer cancelled. Refresh the page.",
+    reinstateNightsPassed:
+      "Every night of this booking has passed, so it cannot be reinstated. Make a new booking instead.",
+    reinstateUnitTaken:
+      "The room has been given to somebody else over those nights. Make a new booking in another room.",
+    reinstateUnitNotInService:
+      "The room is out of service or blocked. Make a new booking in another room.",
+    reinstateNotAdmitted:
+      "The room no longer admits this Guest, so the booking cannot be reinstated.",
+    reinstateFailed:
+      "The booking could not be reinstated: something went wrong, and it was recorded. Try again in a moment.",
     saving: "Saving…",
     checkInBlocked: {
       not_confirmed: "Only a request. Cancel it and take the booking again.",
@@ -11588,6 +11647,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         no_show: "Marked as a no-show",
         amended: "Reservation changed",
         arrival_time_changed: "Expected arrival time changed",
+        reinstated: "Reservation reinstated",
       },
       guest: {
         identity_document_revealed: "Identity document number shown",
@@ -12444,6 +12504,26 @@ export const messages: Record<SupportedLocale, Messages> = {
     cancelReasonExample: "مثال: طلب النزيل الإلغاء هاتفيًا",
     markNoShow: "تسجيل عدم الحضور",
     keepBooking: "إبقاء الحجز",
+    reinstateBooking: "إعادة تفعيل الحجز",
+    reinstateBookingTitle: "إعادة تفعيل الحجز",
+    reinstateBookingSummary:
+      "يعود الحجز مؤكَّدًا في الليالي نفسها والغرفة نفسها وبالسعر نفسه. لا تعود أقساط خطة الدفع التي سحبها الإلغاء.",
+    reinstateBookingWhy: "لماذا يُعاد تفعيل الحجز؟",
+    reinstateBookingReasonExample: "عاود الضيف الاتصال ولا يزال يريد الغرفة",
+    reinstatingBooking: "جارٍ إعادة التفعيل…",
+    keepWithdrawn: "تركه كما هو",
+    reinstateRefused: "لا يمكن إعادة تفعيل هذا الحجز.",
+    reinstateNotWithdrawn: "لم يعد هذا الحجز ملغى. حدّث الصفحة.",
+    reinstateNightsPassed:
+      "مضت جميع ليالي هذا الحجز فلا يمكن إعادة تفعيله. أنشئ حجزًا جديدًا بدلًا منه.",
+    reinstateUnitTaken:
+      "حُجزت الغرفة لهذه الليالي لشخص آخر. أنشئ حجزًا جديدًا في غرفة أخرى.",
+    reinstateUnitNotInService:
+      "الغرفة خارج الخدمة أو محجوبة. أنشئ حجزًا جديدًا في غرفة أخرى.",
+    reinstateNotAdmitted:
+      "لم تعد الغرفة تستقبل هذا الضيف، فلا يمكن إعادة تفعيل الحجز.",
+    reinstateFailed:
+      "تعذّرت إعادة تفعيل الحجز: حدث خطأ وتم تسجيله. حاول مجددًا بعد قليل.",
     saving: "جارٍ الحفظ…",
     checkInBlocked: {
       not_confirmed: "طلب فقط. ألغِه وأنشئ الحجز من جديد.",
@@ -15740,6 +15820,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         no_show: "سُجِّل عدم الحضور",
         amended: "عُدِّل الحجز",
         arrival_time_changed: "عُدِّل وقت الوصول المتوقع",
+        reinstated: "أُعيد تفعيل الحجز",
       },
       guest: {
         identity_document_revealed: "أُظهر رقم وثيقة الهوية",

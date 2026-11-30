@@ -9,6 +9,8 @@ export type {
   CheckOutReversalRefusal,
   CheckOutReversed,
 } from "./check-out-reversal";
+export { REINSTATEMENT_REASON, ReinstatementError } from "./reinstatement";
+export type { Reinstated, ReinstatementRefusal } from "./reinstatement";
 export type { RefusalReason } from "./contracts";
 export {
   BALANCE_REASON,

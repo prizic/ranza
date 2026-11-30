@@ -22,6 +22,7 @@ export const KNOWN_ACTIONS = [
   "reservation.check_in_reversed",
   "reservation.cancelled",
   "reservation.no_show",
+  "reservation.reinstated",
   "reservation.amended",
   "reservation.arrival_time_changed",
   "guest.identity_document_revealed",
@@ -195,6 +196,7 @@ export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];
  */
 export const CORRECTIONS: readonly KnownAction[] = [
   "reservation.check_in_reversed",
+  "reservation.reinstated",
   "stay.check_out_reversed",
   "business_day.reopened",
   "folio.line_reversed",

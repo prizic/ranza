@@ -28,6 +28,7 @@ import { createAccommodationModule } from "../../packages/ranza/accommodation/sr
 import { narrowedFree } from "../../apps/operator-workspace/src/features/room-calendar/layout";
 import { freeIn } from "../../apps/operator-workspace/src/features/rooms/narrowing";
 import { freePlaces } from "../../apps/operator-workspace/src/features/today/views";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "dc000002-0000-4000-8000-000000000001";
 const OTHER_ORG = "dc000002-0000-4000-8000-000000000002";
@@ -444,6 +445,7 @@ function barsOf(found: RoomCalendar, unitId: string): RoomCalendarBar[] {
  */
 async function clean(): Promise<void> {
   const orgs = `('${ORG}','${OTHER_ORG}')`;
+  await forgetStayHistory(owner, [ORG, OTHER_ORG]);
   for (const statement of [
     `alter table public.folio_lines disable trigger folio_lines_append_only`,
     `delete from public.folio_lines where organization_id in ${orgs}`,

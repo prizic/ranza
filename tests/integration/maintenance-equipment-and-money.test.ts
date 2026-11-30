@@ -26,6 +26,7 @@ import {
   MaintenanceRefusedError,
 } from "../../packages/ranza/maintenance/src";
 import { createReservationsModule } from "../../packages/ranza/reservations/src";
+import { forgetStayHistory } from "./stay-history";
 
 // Ids of its own: today.test.ts seeds the de000000 Organization and leaves an
 // assignment and settings in it, which this suite's clean-up of that
@@ -281,6 +282,7 @@ async function cleanUp(): Promise<void> {
     "alter table public.folio_lines disable trigger folio_lines_append_only",
   );
   try {
+    await forgetStayHistory(owner, [ORG]);
     for (const statement of [
       `delete from public.maintenance_request_charges where organization_id = '${ORG}'`,
       `delete from public.maintenance_unit_holds where organization_id = '${ORG}'`,

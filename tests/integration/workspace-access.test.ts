@@ -18,6 +18,7 @@ import {
   createPrismaClient,
   withOrganizationContext,
 } from "../../packages/db/src";
+import { forgetStayHistory } from "./stay-history";
 
 // A second platform_core capability, so the Organization's one Entitlement
 // covers it; the fixture enables it on the unassigned Property only.
@@ -181,6 +182,7 @@ afterAll(async () => {
 
   // Children first: every foreign key here is ON DELETE RESTRICT, because
   // operational history is never silently removed (AGENTS.md).
+  await forgetStayHistory(owner, [ORG, OTHER_ORG]);
   for (const [statement, args] of [
     [
       "delete from public.property_assignments where user_id in ($1,$2,$3,$4)",

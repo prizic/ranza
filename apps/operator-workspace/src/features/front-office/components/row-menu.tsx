@@ -11,6 +11,7 @@ import {
   DoorClosed,
   DoorOpen,
   FileText,
+  Undo2,
   MoreHorizontal,
   Receipt,
   SprayCan,
@@ -35,6 +36,7 @@ import {
 } from "./change-departure-dialog";
 import { EndBookingDialog, type EndBookingKind } from "./end-booking-dialog";
 import { MoveGuestDialog } from "./move-guest-dialog";
+import { ReinstateBookingDialog } from "./reinstate-booking-dialog";
 import { REACHES_EVERYTHING, type FrontDeskReach } from "../reach";
 
 /**
@@ -50,6 +52,12 @@ export interface EndableBooking {
   unitLabel: string;
   mayCancel: boolean;
   mayMarkNoShow: boolean;
+  /**
+   * Offered on a cancelled or no-show booking with a night still ahead, to a
+   * viewer who may amend (ADR 0068). Such a booking has no other action, so
+   * the menu otherwise has nothing to say about it.
+   */
+  mayReinstate?: boolean | undefined;
   /** The expected arrival, for the no-show dialog to say how early it is. */
   expected?: { time: string; passed: boolean | null } | undefined;
   /** Present when the viewer may change its nights or Unit (AB-S1-27). */
@@ -114,6 +122,7 @@ export function FrontDeskRowMenu({
 }) {
   const t = useTranslations();
   const [ending, setEnding] = useState<EndBookingKind | null>(null);
+  const [reinstating, setReinstating] = useState(false);
   const [changing, setChanging] = useState(false);
   const [changingDeparture, setChangingDeparture] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -123,6 +132,7 @@ export function FrontDeskRowMenu({
     booking &&
     (booking.mayCancel ||
       booking.mayMarkNoShow ||
+      booking.mayReinstate ||
       (booking.change && !editsAsButtons));
   const offersReservation = Boolean(reservationId) && reach.reservations;
   const offersFolio = Boolean(folioId) && reach.folio;
@@ -140,7 +150,8 @@ export function FrontDeskRowMenu({
   // handling has run (RESERVATIONS-05).
   const trigger = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const dialogOpen = ending !== null || changing || changingDeparture || moving;
+  const dialogOpen =
+    ending !== null || reinstating || changing || changingDeparture || moving;
   const wasOpen = useRef(false);
   useEffect(() => {
     if (dialogOpen) {
@@ -278,6 +289,12 @@ export function FrontDeskRowMenu({
                 <span>{t("changeBooking")}</span>
               </DropdownMenuItem>
             ) : null}
+            {booking?.mayReinstate ? (
+              <DropdownMenuItem onSelect={() => setReinstating(true)}>
+                <Undo2 className="size-4" />
+                <span>{t("reinstateBooking")}</span>
+              </DropdownMenuItem>
+            ) : null}
             {booking?.mayMarkNoShow ? (
               <DropdownMenuItem onSelect={() => setEnding("no_show")}>
                 <UserX className="size-4" />
@@ -305,6 +322,17 @@ export function FrontDeskRowMenu({
           onOpenChange={(open) => {
             if (!open) setEnding(null);
           }}
+          open
+          reference={booking.reference}
+          reservationId={booking.reservationId}
+          unitLabel={booking.unitLabel}
+        />
+      ) : null}
+      {booking && reinstating ? (
+        <ReinstateBookingDialog
+          guestName={guestName}
+          locale={locale}
+          onOpenChange={setReinstating}
           open
           reference={booking.reference}
           reservationId={booking.reservationId}

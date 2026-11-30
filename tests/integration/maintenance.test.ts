@@ -42,6 +42,7 @@ import {
 } from "../../packages/ranza/reservations/src";
 import { roomReturnedSubscription } from "../../apps/worker/src/outbox/room-returned";
 import { subscriptions } from "../../apps/worker/src/outbox/subscriptions";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "dd000002-0000-4000-8000-000000000001";
 const PROPERTY = "dd000003-0000-4000-8000-000000000001";
@@ -349,6 +350,7 @@ beforeAll(async () => {
 }, DATABASE_BUDGET_MS);
 
 afterAll(async () => {
+  await forgetStayHistory(owner, [ORG]);
   for (const statement of [
     `delete from public.maintenance_unit_holds where organization_id = '${ORG}'`,
     `delete from public.maintenance_requests where organization_id = '${ORG}'`,

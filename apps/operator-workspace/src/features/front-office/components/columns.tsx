@@ -1100,6 +1100,7 @@ export function ReservationMenu({
               // all passed unarrived is only on this list, and it is
               // marked a no-show the morning after.
               mayMarkNoShow: booking.mayMarkNoShow,
+              mayReinstate: booking.mayReinstate,
               expected: booking.expectedArrival
                 ? {
                     time: expectedArrivalLabel(booking.expectedArrival, locale),

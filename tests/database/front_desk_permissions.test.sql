@@ -12,7 +12,7 @@
 -- dropped from the Folio insert, the transition triggers dropped — and
 -- confirming it went red.
 begin;
-select plan(21);
+select plan(20);
 
 insert into public.users (id, email) values
   ('f1111111-1111-4111-8111-111111111111', 'desk-in@example.test'),
@@ -257,11 +257,10 @@ select is(
   'confirmed',
   'a role holding none of the commands changed nothing, and was told nothing');
 
-select throws_ok(
-  $$update public.reservations set status = 'confirmed'
-     where id = 'f0e11115-1111-4111-8111-111111111111'$$,
-  '23514', null,
-  'a cancelled Reservation stays cancelled, whoever asks');
+-- Taking a cancellation back is app.reinstate_reservation(), tested in
+-- reinstate_reservation.test.sql. A direct update is refused there as the
+-- runtime role: an owner-role session, which is what this one is, runs as the
+-- command's owner and so passes the guard that opens the arrow (ADR 0068).
 
 -- Undoing a check-out is app.reverse_check_out(), tested in
 -- reverse_check_out.test.sql. What belongs here is that the arrow is drawn for

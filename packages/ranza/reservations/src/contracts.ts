@@ -676,6 +676,13 @@ export interface ReservationRow {
   /** Whether the viewer may mark it a no-show: confirmed, and its first night has come. */
   mayMarkNoShow: boolean;
   /**
+   * Whether the viewer may take a cancellation or a no-show back: it is one, a
+   * night of it is still ahead, and they hold `front_desk.amend` (ADR 0068).
+   * Presentation, like `mayCancel`: whether the room is still free is the
+   * command's to say when pressed.
+   */
+  mayReinstate: boolean;
+  /**
    * Whether the viewer may change its dates or Unit: it has not arrived, and
    * they hold `front_desk.amend` (AB-S1-14, AB-S1-22).
    */

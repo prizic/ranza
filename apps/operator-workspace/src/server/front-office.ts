@@ -9,6 +9,7 @@ import {
   BALANCE_REASON,
   CANCELLATION_REASON,
   CHECK_OUT_REVERSAL_REASON,
+  REINSTATEMENT_REASON,
   MOVE_REASONS,
   type MoveReason,
   REVERSAL_REASON,
@@ -401,6 +402,92 @@ export async function reverseCheckOut(
       return (refusal && CHECK_OUT_REVERSAL_OUTCOME[refusal]) || "refused";
     }
     console.error("reverseCheckOut failed unexpectedly", { stayId }, error);
+    return "failed";
+  }
+
+  revalidateFrontDesk(locale);
+  return "done";
+}
+
+/**
+ * What reinstating a cancelled or no-show booking shows afterwards (ADR 0068).
+ *
+ * Each refusal but `refused` is something the desk can act on, and `refused` is
+ * the one answer for out of reach, not permitted and no such booking, on
+ * purpose. `failed` is a fault, recorded.
+ */
+export type ReinstateBookingOutcome =
+  | "idle"
+  | "done"
+  | "notWithdrawn"
+  | "nightsPassed"
+  | "unitTaken"
+  | "unitNotInService"
+  | "notAdmitted"
+  | "reasonTooShort"
+  | "reasonTooLong"
+  | "refused"
+  | "failed";
+
+const REINSTATEMENT_OUTCOME: Record<
+  | "not_permitted"
+  | "not_withdrawn"
+  | "nights_passed"
+  | "unit_taken"
+  | "unit_not_in_service"
+  | "not_admitted"
+  | "reason",
+  ReinstateBookingOutcome
+> = {
+  not_permitted: "refused",
+  not_withdrawn: "notWithdrawn",
+  nights_passed: "nightsPassed",
+  unit_taken: "unitTaken",
+  unit_not_in_service: "unitNotInService",
+  not_admitted: "notAdmitted",
+  reason: "reasonTooShort",
+};
+
+/**
+ * Taking a cancellation or a no-show back, from the Reservations list.
+ *
+ * Same funnel and the same absence of an application check as every write
+ * here: whether this viewer may is `front_desk.amend` and the five gates, asked
+ * by the database. The reason's bounds are measured here too, so the screen can
+ * say which way it missed.
+ */
+export async function reinstateBooking(
+  _previous: ReinstateBookingOutcome,
+  form: FormData,
+): Promise<ReinstateBookingOutcome> {
+  const viewer = await currentViewer();
+  if (!viewer) return "refused";
+
+  const reservationId = String(form.get("reservation") ?? "");
+  const locale = String(form.get("locale") ?? "");
+  if (!isSupportedLocale(locale)) return "refused";
+
+  const reason = String(form.get("reason") ?? "").trim();
+  if (reason.length < REINSTATEMENT_REASON.min) return "reasonTooShort";
+  if (reason.length > REINSTATEMENT_REASON.max) return "reasonTooLong";
+
+  try {
+    await getComposition().reservations.reinstateReservation(
+      viewer.userId,
+      reservationId,
+      reason,
+    );
+  } catch (error) {
+    if (isA(error, "ReinstatementError")) {
+      const refusal = (error as { reason?: keyof typeof REINSTATEMENT_OUTCOME })
+        .reason;
+      return (refusal && REINSTATEMENT_OUTCOME[refusal]) || "refused";
+    }
+    console.error(
+      "reinstateBooking failed unexpectedly",
+      { reservationId },
+      error,
+    );
     return "failed";
   }
 

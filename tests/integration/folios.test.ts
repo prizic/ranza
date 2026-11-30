@@ -33,6 +33,7 @@ import {
   FolioChangedError,
   FRONT_DESK_CAPABILITY,
 } from "../../packages/ranza/reservations/src";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = "d5000002-0000-4000-8000-000000000001";
 const OTHER_ORG = "d5000002-0000-4000-8000-000000000002";
@@ -314,6 +315,7 @@ afterAll(async () => {
       `delete from public.business_day_closes where organization_id in ('${ORG}','${OTHER_ORG}')`,
     );
   });
+  await forgetStayHistory(owner, [ORG, OTHER_ORG]);
   for (const statement of [
     `delete from public.folio_lines where organization_id in ('${ORG}','${OTHER_ORG}')`,
     `delete from public.folios where organization_id in ('${ORG}','${OTHER_ORG}')`,

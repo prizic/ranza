@@ -27,6 +27,7 @@ import {
 import type { NewReservation } from "../../packages/ranza/reservations/src";
 import { createPrismaClient } from "../../packages/db/src";
 import { latestRecord } from "./audit-record";
+import { forgetStayHistory } from "./stay-history";
 
 const ORG = randomUUID();
 const OTHER_ORG = randomUUID();
@@ -272,6 +273,7 @@ afterAll(async () => {
       `delete from public.business_day_closes where organization_id in ${orgs}`,
     );
   });
+  await forgetStayHistory(owner, [ORG, OTHER_ORG]);
   for (const statement of [
     `delete from public.stays where organization_id in ${orgs}`,
     `delete from public.reservations where organization_id in ${orgs}`,

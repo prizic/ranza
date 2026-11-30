@@ -534,8 +534,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  115,
-  'the definer sweep looked at 115 functions; change this number deliberately');
+  116,
+  'the definer sweep looked at 116 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -546,8 +546,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  43,
-  'forty-three of them write, which is what makes the assertion above a test');
+  44,
+  'forty-four of them write, which is what makes the assertion above a test');
 
 -- Part B: the inventory itself, so a hundred-and-eighth definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -726,6 +726,11 @@ select is(
 -- reopen_business_day() (20260916015700) reopens the latest closed day. It asks
 -- the five gates and front_desk.reopen_day itself, and is the forty-third writer:
 -- the one thing that marks a close reopened and writes the record of it.
+--
+-- reinstate_reservation() (20260916015800) puts a cancelled or no-show booking
+-- back as confirmed. It asks the five gates and front_desk.amend itself, and is
+-- the forty-fourth writer: the one thing that draws the arrow out of cancelled
+-- and writes the revision that says why.
 select set_eq(
   $$select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'app' and p.prosecdef$$,
@@ -788,8 +793,9 @@ select set_eq(
         'import_counts_follow_rows', 'import_closing_leaves_rows',
         'imports_past_retention', 'forget_import_rows',
         'organization_is_operating', 'set_request_context',
-        'reverse_check_out', 'stay_status_is_recorded', 'reopen_business_day'],
-  'and they are exactly the hundred and seventeen the design gives a reason for');
+        'reverse_check_out', 'stay_status_is_recorded', 'reopen_business_day',
+        'reinstate_reservation'],
+  'and they are exactly the hundred and eighteen the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

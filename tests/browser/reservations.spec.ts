@@ -881,3 +881,135 @@ test("an_email_too_short_to_be_one_is_said_under_the_field (RG-S1-42): from the 
     ),
   ).toBeVisible();
 });
+
+/** A booking already cancelled (or never come for), on a Unit of this run's own. */
+function aWithdrawnBooking(
+  propertyId: string,
+  unitName: string,
+  guestName: string,
+  status: "cancelled" | "no_show",
+  startsIn: number,
+  endsIn: number,
+): void {
+  psql(
+    `with property as (
+       select id, organization_id from public.properties where id = '${propertyId}'
+     ), unit as (
+       select unit.id from public.accommodation_units as unit
+        where unit.property_id = '${propertyId}' and unit.name = '${unitName}'
+     ), guest as (
+       insert into public.guests (organization_id, full_name)
+       select organization_id, '${guestName}' from property
+       returning id
+     )
+     insert into public.reservations
+       (organization_id, property_id, accommodation_unit_id, guest_id,
+        stay_type, status, starts_on, ends_on)
+     select property.organization_id, property.id, (select id from unit),
+            (select id from guest), 'guest', '${status}',
+            app.property_today(property.id) + ${startsIn},
+            app.property_today(property.id) + ${endsIn}
+       from property`,
+  );
+}
+
+test("a cancelled booking and a no-show are taken back from their rows, with a reason (ADR 0068)", async ({
+  page,
+}) => {
+  const propertyId = testProperty();
+  const free = aUnitNamed(propertyId, "RI-1");
+  const taken = aUnitNamed(propertyId, "RI-2");
+  const tag = randomUUID().slice(0, 8);
+  const cancelledGuest = `Test Cancelled ${tag}`;
+  const absentGuest = `Test Absent ${tag}`;
+  const lateGuest = `Test Blocked ${tag}`;
+  aWithdrawnBooking(propertyId, free, cancelledGuest, "cancelled", 30, 33);
+  aWithdrawnBooking(propertyId, free, absentGuest, "no_show", -1, 2);
+  // Somebody else has the other room over the same nights since.
+  aWithdrawnBooking(propertyId, taken, lateGuest, "cancelled", 30, 33);
+  psql(
+    `with holder as (
+       insert into public.guests (organization_id, full_name)
+       select organization_id, 'Test Holder ${tag}'
+         from public.guests where full_name = '${lateGuest}'
+       returning id
+     )
+     insert into public.reservations
+       (organization_id, property_id, accommodation_unit_id, guest_id,
+        stay_type, status, starts_on, ends_on)
+     select reservation.organization_id, reservation.property_id,
+            reservation.accommodation_unit_id, (select id from holder),
+            'guest', 'confirmed', reservation.starts_on, reservation.ends_on
+       from public.reservations as reservation
+       join public.guests as guest on guest.id = reservation.guest_id
+      where guest.full_name = '${lateGuest}'`,
+  );
+  await signIn(page);
+  await page.goto(`/en/reservations?property=${propertyId}`);
+  // The shared Property keeps every run's bookings, and the list pages.
+  await page.getByRole("searchbox").fill(tag);
+
+  // Offered on a withdrawn booking, with the Guest's own name on the row.
+  const row = page.getByRole("row").filter({ hasText: cancelledGuest });
+  await expect(row.getByText("Cancelled", { exact: true })).toBeVisible();
+  let menu = await openRowMenu(row, page, cancelledGuest);
+  await menu.getByRole("menuitem", { name: "Reinstate booking" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reinstate booking" });
+  const confirm = dialog.getByRole("button", { name: "Reinstate booking" });
+  await expect(confirm).toBeDisabled();
+  await expect(dialog).toContainText("same nights, in the same room");
+  const why = `The Guest rang back ${randomUUID().slice(0, 8)}`;
+  await dialog.getByLabel("Why is it being reinstated?").fill(why);
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+
+  // Confirmed again on the same Unit, and no longer something to reinstate.
+  await expect(row.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(row).toContainText(free);
+  menu = await openRowMenu(row, page, cancelledGuest);
+  await expect(
+    menu.getByRole("menuitem", { name: "Reinstate booking" }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole("menuitem", { name: "Cancel booking" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A no-show comes back the same way.
+  const absent = page.getByRole("row").filter({ hasText: absentGuest });
+  menu = await openRowMenu(absent, page, absentGuest);
+  await menu.getByRole("menuitem", { name: "Reinstate booking" }).click();
+  await dialog
+    .getByLabel("Why is it being reinstated?")
+    .fill(`Arrived late ${tag}`);
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(absent.getByText("Confirmed", { exact: true })).toBeVisible();
+
+  // A booking whose room has been taken says so, and offers no second press.
+  const blocked = page.getByRole("row").filter({ hasText: lateGuest });
+  menu = await openRowMenu(blocked, page, lateGuest);
+  await menu.getByRole("menuitem", { name: "Reinstate booking" }).click();
+  await dialog.getByLabel("Why is it being reinstated?").fill(why);
+  await confirm.click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Make a new booking in another room",
+  );
+  await expect(confirm).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).first().click();
+  await expect(blocked.getByText("Cancelled", { exact: true })).toBeVisible();
+
+  // The reason is on the record where a manager reads it.
+  await page.goto(`/en/audit-log?property=${propertyId}`);
+  await page.getByRole("searchbox", { name: "Search" }).fill(why);
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.getByRole("row").filter({ hasText: why })).toContainText(
+    "reinstated",
+  );
+  expect(
+    psql(
+      `select count(*) from public.reservation_changes where kind = 'reinstated'
+          and property_id = '${propertyId}' and note in ('${why}', 'Arrived late ${tag}')`,
+    ),
+  ).toBe("2");
+});
