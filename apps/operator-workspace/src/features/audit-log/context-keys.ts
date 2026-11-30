@@ -126,6 +126,10 @@ export const CONTEXT_KEYS = [
   "imported",
   "refused",
   "left",
+  "adults",
+  "children",
+  "bookingSource",
+  "rooms",
 ] as const;
 
 export type ContextKey = (typeof CONTEXT_KEYS)[number];
@@ -154,6 +158,10 @@ export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "lineId",
   "reversedLineId",
   "reversalLineId",
+  "quote",
+  "bookingGroupId",
+  "contactGuestId",
+  "reservationIds",
 ]);
 
 /**

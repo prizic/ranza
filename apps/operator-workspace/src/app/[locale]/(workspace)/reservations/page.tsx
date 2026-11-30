@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { GroupBookingDialog } from "../../../../features/front-office/components/group-booking-dialog";
 import { NewReservationDialog } from "../../../../features/front-office/components/new-reservation-dialog";
 import { NoBookableUnit } from "../../../../features/front-office/components/no-bookable-unit";
 import { ReservationsTable } from "../../../../features/front-office/components/reservations-table";
@@ -127,15 +128,23 @@ export default async function ReservationsPage({
         {!mayBook ? null : units.length === 0 ? (
           <NoBookableUnit roomsHref={roomsHref} />
         ) : today ? (
-          <NewReservationDialog
-            defaultStayType={defaultStayTypeFor(property.operatingModel)}
-            locale={locale}
-            paymentPlan={await paymentPlanOffer(property.propertyId)}
-            propertyId={property.propertyId}
-            startOpen={search.new === "1"}
-            today={today}
-            units={units}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <GroupBookingDialog
+              locale={locale}
+              propertyId={property.propertyId}
+              today={today}
+              units={units}
+            />
+            <NewReservationDialog
+              defaultStayType={defaultStayTypeFor(property.operatingModel)}
+              locale={locale}
+              paymentPlan={await paymentPlanOffer(property.propertyId)}
+              propertyId={property.propertyId}
+              startOpen={search.new === "1"}
+              today={today}
+              units={units}
+            />
+          </div>
         ) : null}
       </div>
       <ReservationsTable

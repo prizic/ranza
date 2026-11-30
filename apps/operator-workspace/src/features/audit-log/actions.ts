@@ -25,9 +25,17 @@ export const KNOWN_ACTIONS = [
   "reservation.reinstated",
   "reservation.amended",
   "reservation.arrival_time_changed",
+  "reservation.quote_confirmed",
+  "reservation.quote_lapsed",
+  "booking_group.created",
   "guest.identity_document_revealed",
   "guest.guardian_alerts_turned_off",
   "guest.guardian_alerts_turned_on",
+  "guest.updated",
+  "guest.legal_hold_set",
+  "guest.legal_hold_released",
+  "guest.anonymized",
+  "guest.merged",
   "stay.checked_out",
   "stay.check_out_reversed",
   "stay.departure_changed",
@@ -144,6 +152,7 @@ export type AuditArea = (typeof AUDIT_AREAS)[number];
 const AREA_OF_NOUN: Record<string, AuditArea> = {
   reservation: "bookings",
   guest: "bookings",
+  booking_group: "bookings",
   stay: "bookings",
   business_day: "bookings",
   folio: "money",
@@ -202,6 +211,8 @@ export const KNOWN_SUBJECTS = [
   "attendance_leave",
   "payment_plan",
   "import",
+  "guest",
+  "booking_group",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

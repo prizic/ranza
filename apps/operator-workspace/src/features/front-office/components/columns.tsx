@@ -43,7 +43,9 @@ import { daysBetween, didNotArrive } from "../reservation-tabs";
 import { FrontDeskRowMenu } from "./row-menu";
 import type { FrontDeskReach } from "../reach";
 import { undoWays } from "../undo-ways";
+import { ConfirmQuoteAction } from "./confirm-quote-action";
 import { CopyReferenceButton } from "./copy-reference-button";
+import { GroupLabel, QuoteStanding } from "./quote-and-group";
 
 const BLOCKED_WAY_CLASS =
   "font-medium text-primary-text underline-offset-4 hover:underline";
@@ -1229,11 +1231,14 @@ function reservationColumns(
         />
       ),
       cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <span className="font-mono tabular-nums font-medium">
-            {row.original.reference}
-          </span>
-          <CopyReferenceButton reference={row.original.reference} />
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono tabular-nums font-medium">
+              {row.original.reference}
+            </span>
+            <CopyReferenceButton reference={row.original.reference} />
+          </div>
+          <GroupLabel group={row.original.group} />
         </div>
       ),
     },
@@ -1393,11 +1398,14 @@ function reservationColumns(
         />
       ),
       cell: ({ row }) => (
-        <StatusBadge
-          icon={RESERVATION_ICON[row.original.status]}
-          label={t(`reservationStatus.${row.original.status}`)}
-          tone={RESERVATION_TONE[row.original.status]}
-        />
+        <div className="grid gap-1">
+          <StatusBadge
+            icon={RESERVATION_ICON[row.original.status]}
+            label={t(`reservationStatus.${row.original.status}`)}
+            tone={RESERVATION_TONE[row.original.status]}
+          />
+          <QuoteStanding locale={locale} row={row.original} />
+        </div>
       ),
     },
     {
@@ -1412,6 +1420,14 @@ function reservationColumns(
           booking.mayCancel || booking.mayAmend || booking.mayChangeStay;
         return (
           <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+            {booking.mayConfirmQuote &&
+            booking.status === "requested" &&
+            !booking.holdLapsed ? (
+              <ConfirmQuoteAction
+                locale={locale}
+                reservationId={booking.reservationId}
+              />
+            ) : null}
             {booking.mayCheckIn ? (
               <CheckInAction
                 guestName={booking.guestName}

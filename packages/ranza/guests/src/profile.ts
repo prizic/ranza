@@ -269,3 +269,152 @@ export async function readPrivacyWithin(
   `;
   return rows[0] ?? null;
 }
+
+/** One booking, and the Stay it became, on a Guest's history. */
+export interface GuestBooking {
+  reservationId: string;
+  reference: string;
+  propertyId: string;
+  propertyName: string;
+  unitName: string;
+  status: string;
+  /** `YYYY-MM-DD` on the Property's calendar. */
+  startsOn: string;
+  endsOn: string | null;
+  adults: number;
+  children: number;
+  bookingSource: string;
+  /** The stay's own state once there is one; null for a booking that never arrived. */
+  stayStatus: string | null;
+  stayStartsOn: string | null;
+  stayEndsOn: string | null;
+  groupCode: string | null;
+  groupName: string | null;
+}
+
+/** A Folio of the Guest's, with what it stands at. Money in minor units. */
+export interface GuestFolio {
+  folioId: string;
+  reference: string;
+  propertyName: string;
+  currency: string;
+  status: string;
+  balanceMinor: number;
+}
+
+export interface GuestServiceRequest {
+  requestId: string;
+  number: number;
+  propertyId: string;
+  title: string;
+  category: string;
+  priority: string;
+  status: string;
+  reportedAt: string;
+}
+
+export interface GuestHistory {
+  bookings: GuestBooking[];
+  /** Null for a caller without `finance.manage_folio`: not an empty list, a list they may not read. */
+  folios: GuestFolio[] | null;
+  serviceRequests: GuestServiceRequest[];
+}
+
+const HISTORY_LIMIT = 100;
+
+/**
+ * Everything a Guest has been booked into, owed and asked for, at the
+ * Properties the caller reaches. The policies on each table choose the rows;
+ * the Folios are chosen again here by `finance.manage_folio`, because a desk
+ * that reads a Guest's bookings has no job reading what they owe.
+ */
+export async function readHistoryWithin(
+  tx: GuestWriteClient,
+  guestId: string,
+): Promise<GuestHistory> {
+  const bookings = await tx.$queryRaw<GuestBooking[]>`
+    select reservation.id                              as "reservationId",
+           reservation.reference                       as "reference",
+           property.id                                 as "propertyId",
+           property.name                               as "propertyName",
+           unit.name                                   as "unitName",
+           reservation.status                          as "status",
+           to_char(reservation.starts_on, 'YYYY-MM-DD') as "startsOn",
+           to_char(reservation.ends_on, 'YYYY-MM-DD')   as "endsOn",
+           reservation.adults::int                     as "adults",
+           reservation.children::int                   as "children",
+           reservation.booking_source                  as "bookingSource",
+           stay.status                                 as "stayStatus",
+           to_char(stay.starts_on, 'YYYY-MM-DD')        as "stayStartsOn",
+           to_char(stay.ends_on, 'YYYY-MM-DD')          as "stayEndsOn",
+           booking_group.group_code                    as "groupCode",
+           booking_group.group_name                    as "groupName"
+      from public.reservations as reservation
+      join public.properties as property on property.id = reservation.property_id
+      join public.accommodation_units as unit
+        on unit.id = reservation.accommodation_unit_id
+      left join public.stays as stay
+        on stay.reservation_id = reservation.id
+       and stay.status in ('in_house', 'departed')
+      left join public.booking_groups as booking_group
+        on booking_group.id = reservation.booking_group_id
+     where reservation.guest_id = ${guestId}::uuid
+     order by reservation.starts_on desc, reservation.created_at desc
+     limit ${HISTORY_LIMIT}::int
+  `;
+
+  const [{ mayReadFolios } = { mayReadFolios: false }] = await tx.$queryRaw<
+    { mayReadFolios: boolean }[]
+  >`
+    select app.has_organization_permission(guest.organization_id, 'finance.manage_folio')
+             as "mayReadFolios"
+      from public.guests as guest
+     where guest.id = ${guestId}::uuid
+  `;
+
+  const folios = mayReadFolios
+    ? (
+        await tx.$queryRaw<
+          (Omit<GuestFolio, "balanceMinor"> & { balance: string })[]
+        >`
+          select folio.id                              as "folioId",
+                 reservation.reference                 as "reference",
+                 property.name                         as "propertyName",
+                 trim(folio.currency)                  as "currency",
+                 folio.status                          as "status",
+                 coalesce(sum(line.amount_minor), 0)::text as "balance"
+            from public.folios as folio
+            join public.stays as stay on stay.id = folio.stay_id
+            join public.reservations as reservation on reservation.id = stay.reservation_id
+            join public.properties as property on property.id = folio.property_id
+            left join public.folio_lines as line on line.folio_id = folio.id
+           where reservation.guest_id = ${guestId}::uuid
+           group by folio.id, reservation.reference, property.name,
+                    folio.currency, folio.status, folio.created_at
+           order by folio.created_at desc
+           limit ${HISTORY_LIMIT}::int
+        `
+      ).map(({ balance, ...folio }) => ({
+        ...folio,
+        balanceMinor: Number(balance),
+      }))
+    : null;
+
+  const serviceRequests = await tx.$queryRaw<GuestServiceRequest[]>`
+    select request.id                         as "requestId",
+           request.number                     as "number",
+           request.property_id                as "propertyId",
+           request.title                      as "title",
+           request.category                   as "category",
+           request.priority                   as "priority",
+           request.status                     as "status",
+           to_char(request.reported_at at time zone 'utc', ${INSTANT}::text)
+                                              as "reportedAt"
+      from public.service_requests as request
+     where request.guest_id = ${guestId}::uuid
+     order by request.reported_at desc
+     limit ${HISTORY_LIMIT}::int
+  `;
+
+  return { bookings, folios, serviceRequests };
+}

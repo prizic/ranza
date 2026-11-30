@@ -46,7 +46,11 @@ vi.mock("next-intl/server", () => ({
     createTranslator({ locale: "en", messages: messages.en as never }),
   setRequestLocale: vi.fn(),
 }));
-vi.mock("../../apps/operator-workspace/src/server/front-office", () => ({}));
+vi.mock("../../apps/operator-workspace/src/server/front-office", () => ({
+  confirmQuote: vi.fn(),
+  createBookingGroup: vi.fn(),
+  releaseLapsedQuotes: vi.fn(),
+}));
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   FRONT_DESK_CAPABILITY: {
     moduleKey: "front_office",

@@ -4,6 +4,7 @@ import {
   Bed,
   BellRing,
   BookText,
+  BookUser,
   Boxes,
   Briefcase,
   Building2,
@@ -197,6 +198,19 @@ export const SCREENS: Screen[] = [
         module: "front_office",
         icon: CalendarDays,
         blueprint: "5.3",
+        built: true,
+      },
+      // The people behind the bookings: found, read as a whole, corrected,
+      // noted, held, merged and erased (blueprint 18.7, ADR 0071). Opened by
+      // the same work as Reservations; each command asks its own permission.
+      {
+        segment: "guests",
+        capability: "front_desk",
+        permission: FRONT_DESK_WORK,
+        requires: "front_desk",
+        module: "front_office",
+        icon: BookUser,
+        blueprint: "18.7",
         built: true,
       },
       {
@@ -489,6 +503,7 @@ const DORMITORY_FRONT_OFFICE = [
   "rooms",
   "room-calendar",
   "reservations",
+  "guests",
   "arrivals",
   "departures",
   "roll-call",

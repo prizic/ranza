@@ -572,3 +572,26 @@ describe("duplicates and merging", () => {
     ).toBe("merge_conflict");
   });
 });
+
+describe("history", () => {
+  it("lists a Guest's bookings newest first and their folios only to a caller who manages folios", async () => {
+    const id = await aGuest(`History ${SUFFIX}`, null, null);
+    await aBooking(id, "cancelled", 3, 4);
+    await aBooking(id, "no_show", -8, -7);
+    const read = await guests.profile(OWNER, id);
+    expect(read?.history.bookings.map((booking) => booking.status)).toEqual([
+      "cancelled",
+      "no_show",
+    ]);
+    expect(read?.history.bookings[0]).toMatchObject({
+      propertyName: "Guest 360 Property",
+      adults: 1,
+      stayStatus: null,
+      groupCode: null,
+    });
+    // The owner manages folios; this Guest never stayed, so the list is empty
+    // rather than withheld.
+    expect(read?.history.folios).toEqual([]);
+    expect(read?.history.serviceRequests).toEqual([]);
+  });
+});

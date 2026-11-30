@@ -74,11 +74,12 @@ afterEach(() => {
 describe("the rail at a dormitory", () => {
   it("lists_the_beds_first_and_close_the_day_below_the_buildings_work", () => {
     const rail = railAt(YURT);
-    expect(flat(rail).slice(0, 11)).toEqual([
+    expect(flat(rail).slice(0, 12)).toEqual([
       "today",
       "rooms",
       "room-calendar",
       "reservations",
+      "guests",
       "arrivals",
       "departures",
       "roll-call",
@@ -102,9 +103,10 @@ describe("the rail at a dormitory", () => {
 
   it("keeps_the_hotels_order_at_a_hotel", () => {
     const hotel = railAt(HOTEL);
-    expect(flat(hotel).slice(0, 8)).toEqual([
+    expect(flat(hotel).slice(0, 9)).toEqual([
       "today",
       "reservations",
+      "guests",
       "room-calendar",
       "rooms",
       "arrivals",

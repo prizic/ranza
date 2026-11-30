@@ -70,18 +70,35 @@ function sourcesOf(module: string): string[] {
 const SQL_AUDIT_CALL =
   /record_webhook_audit\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
 
+/**
+ * A security-definer function that inserts its own `audit.records` row names
+ * the action as the third value (ADR 0071): organization, actor, action.
+ */
+const SQL_AUDIT_INSERT =
+  /insert into audit\.records\s*\([^)]*\)\s*values\s*\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+
+/** The same insert, with the action chosen by `case when … then 'a' else 'b' end`. */
+const SQL_AUDIT_CASE =
+  /insert into audit\.records\s*\([^)]*\)\s*values\s*\(\s*[^,]+,\s*[^,]+,\s*case when [^']+then\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'\s*else\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'\s*end/g;
+
 function actionsWrittenBySql(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .flatMap((entry) =>
-      [
-        ...readFileSync(
-          path.join(migrations, entry.name, "migration.sql"),
-          "utf8",
-        ).matchAll(SQL_AUDIT_CALL),
-      ].map((match) => match[1]!),
-    );
+    .flatMap((entry) => {
+      const sql = readFileSync(
+        path.join(migrations, entry.name, "migration.sql"),
+        "utf8",
+      );
+      return [
+        ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
+        ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
+        ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
+          match[1]!,
+          match[2]!,
+        ]),
+      ];
+    });
 }
 
 const written = new Set([

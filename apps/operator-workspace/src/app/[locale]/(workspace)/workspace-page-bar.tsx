@@ -23,6 +23,13 @@ import {
 const DETAIL_KEYS = ["record", "folio", "entry"] as const;
 
 /**
+ * Destinations whose detail is a path of its own (`/guests/<id>`) rather than
+ * a query key. Its way up is the list it sits under, with the active Property
+ * kept (ADR 0035).
+ */
+const PATH_DETAILS = ["guests"] as const;
+
+/**
  * Resolves the page's own title, the trail above it, and the way up from the route.
  *
  * A client component because it reads the pathname and query parameters, which
@@ -92,6 +99,18 @@ export function WorkspacePageBar({
     listParams.delete(detailKey);
     const query = listParams.toString();
     upHref = query ? `${pathname}?${query}` : pathname;
+  }
+
+  const pathDetail = PATH_DETAILS.find((segment) =>
+    route.startsWith(`/${segment}/`),
+  );
+  if (pathDetail) {
+    const listParams = new URLSearchParams();
+    const property = searchParams.get("property");
+    if (property) listParams.set("property", property);
+    const query = listParams.toString();
+    const list = pathname.slice(0, pathname.lastIndexOf("/"));
+    upHref = query ? `${list}?${query}` : list;
   }
 
   const back = isInnerPage ? (

@@ -69,6 +69,10 @@ export const PERMISSION_CATALOGUE = [
   "attendance.take",
   "leave.grant",
   "guests.invite_to_portal",
+  "guests.edit",
+  "guests.merge",
+  "guests.privacy_manage",
+  "guests.read_management_notes",
   "import.run",
 ] as const;
 
@@ -146,6 +150,10 @@ const MESSAGE_KEYS = {
   "attendance.take": "takeAttendance",
   "leave.grant": "grantLeave",
   "guests.invite_to_portal": "inviteGuestsToPortal",
+  "guests.edit": "editGuests",
+  "guests.merge": "mergeGuests",
+  "guests.privacy_manage": "manageGuestPrivacy",
+  "guests.read_management_notes": "readManagementGuestNotes",
 } as const satisfies Record<PermissionKey, string>;
 
 export type PermissionMessageKey =
@@ -212,6 +220,10 @@ export const PERMISSION_SECTIONS = [
     permissions: [
       "guests.read_particulars",
       "guests.invite_to_portal",
+      "guests.edit",
+      "guests.merge",
+      "guests.privacy_manage",
+      "guests.read_management_notes",
       "guest_services.create_request",
       "guest_services.manage_requests",
     ],

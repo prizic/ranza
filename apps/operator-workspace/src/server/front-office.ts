@@ -7,6 +7,10 @@ import type { GuestDetailsError, GuestParticulars } from "@ranza/guests";
 import type { NewInstalment } from "@ranza/payment-plans";
 import {
   BALANCE_REASON,
+  BOOKING_SOURCES,
+  type BookingDetailField,
+  type BookingSource,
+  type ExistingGuestMatch,
   CANCELLATION_REASON,
   CHECK_OUT_REVERSAL_REASON,
   REINSTATEMENT_REASON,
@@ -540,7 +544,20 @@ export type CreateReservationOutcome =
   | "invalidPlan"
   | "planAfterTerm"
   | "planNotAllowed"
+  | "invalidParty"
+  | "invalidNotes"
+  | "invalidHold"
   | RefusalOutcome;
+
+/**
+ * An email that already names a Guest whose name or telephone differs from what
+ * was typed: nothing was written, and the desk chooses (blueprint 18.7) between
+ * booking that Guest and correcting the address. Its own shape because it
+ * carries the Guest to show, which no refusal does.
+ */
+export interface ExistingGuestPrompt {
+  existingGuest: ExistingGuestMatch;
+}
 
 /** Only the two the database will accept; anything else is not a stay type. */
 function stayType(value: unknown): ReservationStayType | null {
@@ -618,6 +635,44 @@ function planField(form: FormData): NewInstalment[] | null | undefined {
   }));
 }
 
+/** The party a form names, or null for a number the booking cannot hold. */
+function partyFields(
+  form: FormData,
+): { adults: number; children: number } | null {
+  const adults = optional(form, "adults");
+  const children = optional(form, "children");
+  const read = (value: string | null, fallback: number): number =>
+    value === null ? fallback : Number(value);
+  const party = { adults: read(adults, 1), children: read(children, 0) };
+  return Number.isInteger(party.adults) && Number.isInteger(party.children)
+    ? party
+    : null;
+}
+
+/** The booking source a form names; `direct` when it names none, null for one that is not a source. */
+function sourceField(form: FormData): BookingSource | null {
+  const value = optional(form, "bookingSource");
+  if (value === null) return "direct";
+  return (BOOKING_SOURCES as readonly string[]).includes(value)
+    ? (value as BookingSource)
+    : null;
+}
+
+/** The outcome a refused booking detail is shown as. */
+function detailOutcome(field: BookingDetailField): CreateReservationOutcome {
+  switch (field) {
+    case "adults":
+    case "children":
+      return "invalidParty";
+    case "notes":
+      return "invalidNotes";
+    case "holdExpiresOn":
+      return "invalidHold";
+    default:
+      return "refused";
+  }
+}
+
 /**
  * The expected-arrival field: `undefined` for a form that never carried it, so
  * a caller that knows nothing of the time cannot clear one, and null for a
@@ -641,9 +696,9 @@ function expectedArrivalField(form: FormData): string | null | undefined {
  * What it does do is read the form, which is the one job that belongs here.
  */
 export async function createReservation(
-  _previous: CreateReservationOutcome,
+  _previous: CreateReservationOutcome | ExistingGuestPrompt,
   form: FormData,
-): Promise<CreateReservationOutcome> {
+): Promise<CreateReservationOutcome | ExistingGuestPrompt> {
   const viewer = await currentViewer();
   if (!viewer) return "signedOut";
 
@@ -692,6 +747,16 @@ export async function createReservation(
   const plan = planField(form);
   if (plan === undefined) return "refused";
 
+  const party = partyFields(form);
+  if (party === null) return "invalidParty";
+  const source = sourceField(form);
+  if (source === null) return "refused";
+  // A tentative booking is a quote that lapses on the day the desk chose; a
+  // confirmed one carries no such day, whatever the form says.
+  const tentative = form.get("bookingKind") === "tentative";
+  const holdExpiresOn = tentative ? optional(form, "holdExpiresOn") : null;
+  if (tentative && holdExpiresOn === null) return "invalidHold";
+
   const { paymentPlans, reservations } = getComposition();
   try {
     await reservations.createReservation(
@@ -711,6 +776,10 @@ export async function createReservation(
         quotedRateMinor: quotedRate === "" ? null : Number(quotedRate),
         quotedCurrency: quotedCurrency === "" ? null : quotedCurrency,
         expectedArrival: optional(form, "expectedArrival"),
+        ...party,
+        notes: optional(form, "notes"),
+        bookingSource: source,
+        holdExpiresOn,
       },
       // The plan is made in the booking's own transaction, so one the database
       // refuses leaves no booking behind (PP-S2-05).
@@ -726,6 +795,17 @@ export async function createReservation(
           },
     );
   } catch (error) {
+    // Before anything else: nothing was written, and the answer is a Guest to
+    // show the desk and not a refusal to explain.
+    if (isA(error, "ExistingGuestMatchError")) {
+      return {
+        existingGuest: (error as { existingGuestMatch: ExistingGuestMatch })
+          .existingGuestMatch,
+      };
+    }
+    if (isA(error, "BookingDetailError")) {
+      return detailOutcome((error as { field: BookingDetailField }).field);
+    }
     if (isA(error, "UnitUnavailableError")) return "unavailable";
     if (isA(error, "UnitHasOccupantError")) return "occupied";
     if (isA(error, "ReservationPeriodError")) return "invalidPeriod";
@@ -1100,4 +1180,261 @@ export async function markNoShow(
   return endBooking(form, (userId, reservationId) =>
     getComposition().reservations.markNoShow(userId, reservationId),
   );
+}
+
+/** What confirming a quote, or letting the lapsed ones go, shows afterwards. */
+export type QuoteOutcome =
+  | "idle"
+  | "done"
+  | "lapsed"
+  | "unitTaken"
+  | "nightsPassed"
+  | "notInService"
+  | "notAQuote"
+  | "refused"
+  | "signedOut"
+  | "failed";
+
+const QUOTE_OUTCOME: Record<string, QuoteOutcome> = {
+  not_a_quote: "notAQuote",
+  lapsed: "lapsed",
+  unit_taken: "unitTaken",
+  nights_passed: "nightsPassed",
+  unit_not_in_service: "notInService",
+  not_permitted: "refused",
+};
+
+/**
+ * Turns a live quote into a booking. A quote never held its Unit, so the
+ * database asks whether it is still free and says why not: the dates were
+ * lapsed, somebody took the room, the nights are gone.
+ */
+export async function confirmQuote(
+  _previous: QuoteOutcome,
+  form: FormData,
+): Promise<QuoteOutcome> {
+  const viewer = await currentViewer();
+  if (!viewer) return "signedOut";
+
+  const reservationId = String(form.get("reservation") ?? "");
+  const locale = String(form.get("locale") ?? "");
+  if (!isSupportedLocale(locale) || !UUID.test(reservationId)) return "refused";
+
+  try {
+    await getComposition().reservations.confirmQuote(
+      viewer.userId,
+      reservationId,
+    );
+  } catch (error) {
+    if (isA(error, "QuoteError")) {
+      const reason = (error as { reason?: string }).reason ?? "";
+      return QUOTE_OUTCOME[reason] ?? "refused";
+    }
+    console.error("confirmQuote failed unexpectedly", { reservationId }, error);
+    return "failed";
+  }
+
+  revalidateFrontDesk(locale);
+  return "done";
+}
+
+/** Cancels the Property's lapsed quotes, so their dates read as free again. */
+export async function releaseLapsedQuotes(
+  _previous: QuoteOutcome,
+  form: FormData,
+): Promise<QuoteOutcome> {
+  const viewer = await currentViewer();
+  if (!viewer) return "signedOut";
+
+  const propertyId = String(form.get("property") ?? "");
+  const locale = String(form.get("locale") ?? "");
+  if (!isSupportedLocale(locale) || !UUID.test(propertyId)) return "refused";
+
+  try {
+    await getComposition().reservations.releaseExpiredHolds(
+      viewer.userId,
+      propertyId,
+    );
+  } catch (error) {
+    if (isA(error, "QuoteError")) return "refused";
+    console.error(
+      "releaseLapsedQuotes failed unexpectedly",
+      { propertyId },
+      error,
+    );
+    return "failed";
+  }
+
+  revalidateFrontDesk(locale);
+  return "done";
+}
+
+/**
+ * What the group booking form shows afterwards.
+ *
+ * `room` is the line that stopped it, from zero, with the reason that room
+ * would have given alone: the whole group was rolled back, and the form marks
+ * the line.
+ */
+export type CreateGroupOutcome =
+  | { status: "idle" }
+  | { status: "done"; code: string; rooms: number }
+  | { status: "room"; room: number; reason: CreateReservationOutcome }
+  | { status: "existingGuest"; existingGuest: ExistingGuestMatch }
+  | {
+      status: "invalid";
+      reason:
+        "name" | "company" | "notes" | "rooms" | "contact" | "period" | "party";
+    }
+  | { status: "signedOut" }
+  | { status: "refused" }
+  | { status: "failed" };
+
+/** The refusal a single room gives, as the booking form says it. */
+function roomOutcome(error: unknown): CreateReservationOutcome | null {
+  if (isA(error, "UnitUnavailableError")) return "unavailable";
+  if (isA(error, "UnitHasOccupantError")) return "occupied";
+  if (isA(error, "GuestNotAdmittedError")) return "notAdmitted";
+  if (isA(error, "PriceChangedError")) return "priceChanged";
+  if (isA(error, "ReservationPeriodError")) return "invalidPeriod";
+  if (isA(error, "GuestDetailsError")) return "invalidGuest";
+  if (isA(error, "BookingDetailError")) {
+    return detailOutcome((error as { field: BookingDetailField }).field);
+  }
+  if (isA(error, "ReservationRefusedError")) return "refused";
+  return null;
+}
+
+export async function createBookingGroup(
+  _previous: CreateGroupOutcome,
+  form: FormData,
+): Promise<CreateGroupOutcome> {
+  const viewer = await currentViewer();
+  if (!viewer) return { status: "signedOut" };
+
+  const locale = String(form.get("locale") ?? "");
+  const propertyId = String(form.get("property") ?? "");
+  if (!isSupportedLocale(locale) || !UUID.test(propertyId)) {
+    return { status: "refused" };
+  }
+
+  const units = form.getAll("unit").map(String);
+  const rates = form.getAll("quotedRateMinor").map(String);
+  const currencies = form.getAll("quotedCurrency").map(String);
+  if (
+    units.length === 0 ||
+    rates.length !== units.length ||
+    currencies.length !== units.length ||
+    !units.every((unit) => UUID.test(unit))
+  ) {
+    return { status: "invalid", reason: "rooms" };
+  }
+  const quoted = units.map((_unit, index) => ({
+    rate: rates[index] ?? "",
+    currency: currencies[index] ?? "",
+  }));
+  if (
+    !quoted.every(
+      ({ rate, currency }) =>
+        (rate === "" && currency === "") ||
+        (/^\d{1,15}$/.test(rate) && /^[A-Z]{3}$/.test(currency)),
+    )
+  ) {
+    return { status: "refused" };
+  }
+
+  const contactName = String(form.get("guestName") ?? "").trim();
+  if (contactName.length === 0) return { status: "invalid", reason: "contact" };
+  const pickedGuest = optional(form, "existingGuestId");
+  if (pickedGuest !== null && !UUID.test(pickedGuest))
+    return { status: "refused" };
+  const source = sourceField(form);
+  if (source === null) return { status: "refused" };
+  const adults = form.getAll("adults").map(String);
+  const children = form.getAll("children").map(String);
+
+  const startsOn = String(form.get("startsOn") ?? "");
+  const endsOn = String(form.get("endsOn") ?? "");
+  if (startsOn === "" || endsOn === "")
+    return { status: "invalid", reason: "period" };
+
+  try {
+    const created = await getComposition().reservations.createBookingGroup(
+      viewer.userId,
+      {
+        propertyId,
+        groupName: String(form.get("groupName") ?? ""),
+        companyName: optional(form, "companyName"),
+        notes: optional(form, "notes"),
+        contact: {
+          existingGuestId: pickedGuest,
+          guestName: contactName,
+          guestEmail: optional(form, "guestEmail"),
+          guestPhone: optional(form, "guestPhone"),
+        },
+        startsOn,
+        endsOn,
+        bookingSource: source,
+        rooms: units.map((accommodationUnitId, index) => ({
+          accommodationUnitId,
+          quotedRateMinor:
+            quoted[index]?.rate === "" ? null : Number(quoted[index]?.rate),
+          quotedCurrency:
+            quoted[index]?.currency === ""
+              ? null
+              : (quoted[index]?.currency ?? null),
+          ...(adults[index] ? { adults: Number(adults[index]) } : {}),
+          ...(children[index] ? { children: Number(children[index]) } : {}),
+        })),
+      },
+    );
+    revalidateFrontDesk(locale);
+    return {
+      status: "done",
+      code: created.code,
+      rooms: created.reservations.length,
+    };
+  } catch (error) {
+    if (isA(error, "ExistingGuestMatchError")) {
+      return {
+        status: "existingGuest",
+        existingGuest: (error as { existingGuestMatch: ExistingGuestMatch })
+          .existingGuestMatch,
+      };
+    }
+    if (isA(error, "BookingGroupRoomError")) {
+      const { room, refusal } = error as { room: number; refusal: unknown };
+      const reason = roomOutcome(refusal);
+      if (reason === null) {
+        console.error(
+          "createBookingGroup room failed unexpectedly",
+          { room },
+          refusal,
+        );
+        return { status: "failed" };
+      }
+      if (reason === "priceChanged") revalidateFrontDesk(locale);
+      return { status: "room", room, reason };
+    }
+    if (isA(error, "BookingDetailError")) {
+      const field = (error as { field: BookingDetailField }).field;
+      if (field === "groupName") return { status: "invalid", reason: "name" };
+      if (field === "companyName")
+        return { status: "invalid", reason: "company" };
+      if (field === "notes") return { status: "invalid", reason: "notes" };
+      if (field === "rooms") return { status: "invalid", reason: "rooms" };
+      return { status: "invalid", reason: "party" };
+    }
+    if (isA(error, "ReservationPeriodError"))
+      return { status: "invalid", reason: "period" };
+    if (isA(error, "GuestDetailsError"))
+      return { status: "invalid", reason: "contact" };
+    if (isA(error, "ReservationRefusedError")) return { status: "refused" };
+    console.error(
+      "createBookingGroup failed unexpectedly",
+      { propertyId },
+      error,
+    );
+    return { status: "failed" };
+  }
 }

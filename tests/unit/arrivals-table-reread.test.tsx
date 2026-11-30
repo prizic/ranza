@@ -38,6 +38,10 @@ vi.mock(
   }),
 );
 vi.mock(
+  "../../apps/operator-workspace/src/features/front-office/components/confirm-quote-action",
+  () => ({ ConfirmQuoteAction: () => null, ReleaseLapsedQuotes: () => null }),
+);
+vi.mock(
   "../../apps/operator-workspace/src/features/front-office/components/row-menu",
   () => ({ FrontDeskRowMenu: () => null }),
 );

@@ -5,6 +5,10 @@ import {
   type ErrorBoundaryMessages,
 } from "./error-boundary-copy";
 import {
+  guestsMessages,
+  type GuestsMessages,
+} from "./features/guests/messages";
+import {
   importsMessages,
   type ImportsMessages,
 } from "./features/imports/messages";
@@ -652,7 +656,11 @@ export interface Messages {
       | "readGuestParticulars"
       | "takeAttendance"
       | "grantLeave"
-      | "inviteGuestsToPortal",
+      | "inviteGuestsToPortal"
+      | "editGuests"
+      | "mergeGuests"
+      | "manageGuestPrivacy"
+      | "readManagementGuestNotes",
       string
     >;
     emptyRosterTitle: string;
@@ -2247,6 +2255,8 @@ export interface Messages {
   todayLayouts: TodayLayoutsMessages;
   imports: ImportsMessages;
   portalDesk: PortalDeskMessages;
+  /** Guest 360 and the booking form's upgrades (ADR 0071). */
+  guests: GuestsMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -3253,13 +3263,21 @@ export interface Messages {
       | "no_show"
       | "amended"
       | "arrival_time_changed"
-      | "reinstated",
+      | "reinstated"
+      | "quote_confirmed"
+      | "quote_lapsed",
       string
     >;
+    booking_group: Record<"created", string>;
     guest: Record<
       | "identity_document_revealed"
       | "guardian_alerts_turned_off"
-      | "guardian_alerts_turned_on",
+      | "guardian_alerts_turned_on"
+      | "updated"
+      | "legal_hold_set"
+      | "legal_hold_released"
+      | "anonymized"
+      | "merged",
       string
     >;
     stay: Record<
@@ -3378,7 +3396,9 @@ export interface Messages {
     | "webhook_endpoint"
     | "failed_operation"
     | "attendance_leave"
-    | "payment_plan",
+    | "payment_plan"
+    | "guest"
+    | "booking_group",
     string
   >;
 
@@ -4519,6 +4539,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         grantLeave:
           "Öğrenciye izin verme, izni bitirme veya iptal etme ve izin nedenini görme",
         inviteGuestsToPortal: "Misafirleri portala davet etme",
+        editGuests:
+          "Misafir profillerini düzenleme (gerekçeyle, denetim kaydına işlenir)",
+        mergeGuests: "Aynı kişiye ait iki misafir kaydını birleştirme",
+        manageGuestPrivacy:
+          "Pazarlama onayını, yasal tutmayı ve KVKK anonimleştirmesini yönetme",
+        readManagementGuestNotes:
+          "Yönetime özel misafir notlarını okuma ve yazma",
       },
       emptyRosterTitle: "Henüz kimse yok",
       emptyRosterDescription:
@@ -5354,6 +5381,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.tr,
     imports: importsMessages.tr,
     portalDesk: portalDeskMessages.tr,
+    guests: guestsMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -7420,6 +7448,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       revision: "Revizyon",
       totalMinor: "Toplam",
       fileName: "Dosya",
+      adults: "Yetişkin",
+      children: "Çocuk",
+      bookingSource: "Kaynak",
+      rooms: "Oda sayısı",
       ready: "Hazır satırlar",
       wrong: "Düzeltilecek satırlar",
       skipped: "Zaten var olanlar",
@@ -7450,11 +7482,21 @@ export const messages: Record<SupportedLocale, Messages> = {
         amended: "Rezervasyon değiştirildi",
         arrival_time_changed: "Beklenen varış saati değiştirildi",
         reinstated: "Rezervasyon yeniden etkinleştirildi",
+        quote_confirmed: "Teklif rezervasyona dönüştürüldü",
+        quote_lapsed: "Süresi dolan teklif bırakıldı",
+      },
+      booking_group: {
+        created: "Grup rezervasyonu alındı",
       },
       guest: {
         identity_document_revealed: "Kimlik belgesi numarası gösterildi",
         guardian_alerts_turned_off: "Veli bildirimleri kapatıldı",
         guardian_alerts_turned_on: "Veli bildirimleri açıldı",
+        updated: "Misafir profili düzenlendi",
+        legal_hold_set: "Misafire yasal tutma uygulandı",
+        legal_hold_released: "Misafirin yasal tutması kaldırıldı",
+        anonymized: "Misafir kaydı anonimleştirildi",
+        merged: "İki misafir kaydı birleştirildi",
       },
       stay: {
         checked_out: "Çıkış yapıldı",
@@ -7625,6 +7667,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       failed_operation: "Başarısız gönderim",
       attendance_leave: "İzin",
       payment_plan: "Ödeme planı",
+      guest: "Misafir",
+      booking_group: "Grup rezervasyonu",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -7890,6 +7934,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       today: "Bugün",
       "front-office": "Ön büro",
       reservations: "Rezervasyonlar",
+      guests: "Misafirler",
       "room-calendar": "Oda takvimi",
       rooms: "Odalar",
       arrivals: "Girişler",
@@ -8823,6 +8868,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         grantLeave:
           "Give, end and cancel Residents' leave, and read why it was given",
         inviteGuestsToPortal: "Invite Guests to the Portal",
+        editGuests:
+          "Edit Guest profiles (with a reason, recorded in the audit log)",
+        mergeGuests: "Merge two Guest records that are the same person",
+        manageGuestPrivacy:
+          "Manage marketing consent, legal holds and KVKK anonymization",
+        readManagementGuestNotes: "Read and write management-only Guest notes",
       },
       emptyRosterTitle: "Nobody here yet",
       emptyRosterDescription: "This Organization has no Staff Member to show.",
@@ -9660,6 +9711,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.en,
     imports: importsMessages.en,
     portalDesk: portalDeskMessages.en,
+    guests: guestsMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -11733,6 +11785,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       revision: "Revision",
       totalMinor: "Total",
       fileName: "File",
+      adults: "Adults",
+      children: "Children",
+      bookingSource: "Source",
+      rooms: "Rooms",
       ready: "Rows ready",
       wrong: "Rows to fix",
       skipped: "Already there",
@@ -11763,11 +11819,21 @@ export const messages: Record<SupportedLocale, Messages> = {
         amended: "Reservation changed",
         arrival_time_changed: "Expected arrival time changed",
         reinstated: "Reservation reinstated",
+        quote_confirmed: "Quote turned into a booking",
+        quote_lapsed: "Lapsed quote released",
+      },
+      booking_group: {
+        created: "Group booking taken",
       },
       guest: {
         identity_document_revealed: "Identity document number shown",
         guardian_alerts_turned_off: "Guardian alerts turned off",
         guardian_alerts_turned_on: "Guardian alerts turned on",
+        updated: "Guest profile edited",
+        legal_hold_set: "Legal hold placed on a Guest",
+        legal_hold_released: "Legal hold released from a Guest",
+        anonymized: "Guest record anonymized",
+        merged: "Two Guest records merged",
       },
       stay: {
         checked_out: "Checked out",
@@ -11938,6 +12004,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       failed_operation: "Failed delivery",
       attendance_leave: "Leave",
       payment_plan: "Payment plan",
+      guest: "Guest",
+      booking_group: "Group booking",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -12202,6 +12270,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       today: "Today",
       "front-office": "Front Office",
       reservations: "Reservations",
+      guests: "Guests",
       "room-calendar": "Room calendar",
       rooms: "Rooms",
       arrivals: "Arrivals",
@@ -13109,6 +13178,11 @@ export const messages: Record<SupportedLocale, Messages> = {
         takeAttendance: "أخذ التحضير الليلي (تسجيل حضور المقيمين أو غيابهم)",
         grantLeave: "منح المقيمين إجازات وإنهاؤها وإلغاؤها وقراءة سبب منحها",
         inviteGuestsToPortal: "دعوة الضيوف إلى البوابة",
+        editGuests: "تعديل ملفات الضيوف (مع ذكر السبب وتسجيله في سجل التدقيق)",
+        mergeGuests: "دمج سجلي ضيف هما شخص واحد",
+        manageGuestPrivacy:
+          "إدارة الموافقة التسويقية والحجز القانوني وتجهيل البيانات وفق KVKK",
+        readManagementGuestNotes: "قراءة وكتابة ملاحظات الضيوف الخاصة بالإدارة",
       },
       emptyRosterTitle: "لا أحد هنا بعد",
       emptyRosterDescription: "لا يوجد في هذه المؤسسة موظف لعرضه.",
@@ -13919,6 +13993,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.ar,
     imports: importsMessages.ar,
     portalDesk: portalDeskMessages.ar,
+    guests: guestsMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",
@@ -15953,6 +16028,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       revision: "المراجعة",
       totalMinor: "الإجمالي",
       fileName: "الملف",
+      adults: "البالغون",
+      children: "الأطفال",
+      bookingSource: "المصدر",
+      rooms: "الغرف",
       ready: "صفوف جاهزة",
       wrong: "صفوف تحتاج تصحيحًا",
       skipped: "موجودة مسبقًا",
@@ -15983,11 +16062,21 @@ export const messages: Record<SupportedLocale, Messages> = {
         amended: "عُدِّل الحجز",
         arrival_time_changed: "عُدِّل وقت الوصول المتوقع",
         reinstated: "أُعيد تفعيل الحجز",
+        quote_confirmed: "تحوّل عرض السعر إلى حجز",
+        quote_lapsed: "أُفرج عن عرض سعر منتهٍ",
+      },
+      booking_group: {
+        created: "أُخذ حجز مجموعة",
       },
       guest: {
         identity_document_revealed: "أُظهر رقم وثيقة الهوية",
         guardian_alerts_turned_off: "أُوقفت تنبيهات ولي الأمر",
         guardian_alerts_turned_on: "فُعّلت تنبيهات ولي الأمر",
+        updated: "عُدّل ملف الضيف",
+        legal_hold_set: "وُضع حجز قانوني على ضيف",
+        legal_hold_released: "رُفع الحجز القانوني عن ضيف",
+        anonymized: "جُهّل سجل الضيف",
+        merged: "دُمج سجلا ضيف",
       },
       stay: {
         checked_out: "تم تسجيل المغادرة",
@@ -16158,6 +16247,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       failed_operation: "إرسال فاشل",
       attendance_leave: "إجازة",
       payment_plan: "خطة دفع",
+      guest: "ضيف",
+      booking_group: "حجز مجموعة",
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -16424,6 +16515,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       today: "اليوم",
       "front-office": "المكتب الأمامي",
       reservations: "الحجوزات",
+      guests: "الضيوف",
       "room-calendar": "تقويم الغرف",
       rooms: "الغرف",
       arrivals: "الوصول",

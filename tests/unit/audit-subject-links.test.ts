@@ -25,6 +25,7 @@ const ALL: SubjectReach = {
   branding: true,
   integrations: true,
   imports: true,
+  guests: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -38,6 +39,7 @@ const OPENS: Record<string, string> = {
   data_export: "/en/data-export?property=p1&show=s1",
   import: "/en/import?property=p1&record=s1",
   reservation: "/en/reservations?property=p1&open=s1",
+  guest: "/en/guests/s1?property=p1",
   business_day_close: "/en/close-day?property=p1",
   maintenance_request: "/en/maintenance?property=p1",
   maintenance_equipment: "/en/maintenance?property=p1",
@@ -57,6 +59,7 @@ const OPENS_NOWHERE = [
   "attendance_leave",
   "payment_plan",
   "announcement",
+  "booking_group",
 ];
 
 describe("a record's subject opens where it lives", () => {

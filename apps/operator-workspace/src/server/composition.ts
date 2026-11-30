@@ -23,6 +23,7 @@ import {
 } from "@ranza/db";
 import { createFoliosModule } from "@ranza/folios";
 import { createGuestServicesModule } from "@ranza/guest-services";
+import { createGuestsModule } from "@ranza/guests";
 import { createHousekeepingModule } from "@ranza/housekeeping";
 import { createHrModule } from "@ranza/hr";
 import { createImportsModule } from "@ranza/imports";
@@ -218,6 +219,9 @@ function compose() {
     maintenance: createMaintenanceModule({ db: tenantDb }),
     rates: createRatesModule({ db: tenantDb }),
     guestServices: createGuestServicesModule({ db: tenantDb }),
+    // The people the Organization has served: read as a whole, corrected,
+    // noted, held, merged and erased (ADR 0071). The same RLS-subject client.
+    guests: createGuestsModule({ db: tenantDb }),
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
     integrations: createIntegrationsModule({ db: tenantDb }),
     hr: createHrModule({ db: tenantDb }),

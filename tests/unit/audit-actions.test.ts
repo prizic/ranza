@@ -44,7 +44,7 @@ describe("the audit log's vocabulary", () => {
     for (const subject of KNOWN_SUBJECTS) {
       expect(isKnownSubject(subject)).toBe(true);
     }
-    expect(isKnownSubject("guest")).toBe(false);
+    expect(isKnownSubject("sandwich")).toBe(false);
   });
 
   it("reads an old role edit as a permissions change, and nothing else", () => {

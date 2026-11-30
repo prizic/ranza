@@ -16,6 +16,7 @@ import {
 import { formatDate, formatNumber, type SupportedLocale } from "@ranza/i18n";
 import { useTableLabels } from "../../../lib/table-labels";
 import { ChangeBookingDialog } from "./change-booking-dialog";
+import { ReleaseLapsedQuotes } from "./confirm-quote-action";
 import { ReservationDetailSheet } from "./reservation-detail-sheet";
 import { useReservationColumns } from "./columns";
 import {
@@ -107,12 +108,15 @@ export function ReservationsTable({
   today: string | null;
 }) {
   const t = useTranslations();
+  const tGuests = useTranslations("guests");
   const labels = useTableLabels();
   const columns = useReservationColumns(locale, propertyId, reach, today);
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
   const [tab, setTab] = useState<ReservationTab>("all");
+  // One group's rooms, from the select above the list; empty is every booking.
+  const [groupId, setGroupId] = useState("");
   // The id, not the row: an action in the sheet changes the booking, and the
   // sheet must read the list's current row, as one opened from a link does.
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -155,6 +159,7 @@ export function ReservationsTable({
     () =>
       reservations
         .filter((row) => (today ? inTab(row, tab, today) : true))
+        .filter((row) => groupId === "" || row.group?.groupId === groupId)
         // Stable, so inside a rank the list stays in the order it came in.
         .sort((a, b) =>
           today ? attentionRank(a, today) - attentionRank(b, today) : 0,
@@ -187,14 +192,25 @@ export function ReservationsTable({
           return {
             ...row,
             attentionLabel,
+            groupLabel: row.group ? `${row.group.code} ${row.group.name}` : "",
             guestPhoneDigits: phoneForms(digits),
             unitTypeLabel: t(`unitType.${row.unitType}`),
             statusLabel: t(`reservationStatus.${row.status}`),
             dateSearch,
           };
         }),
-    [locale, reservations, t, tab, today],
+    [groupId, locale, reservations, t, tab, today],
   );
+  const groups = useMemo(() => {
+    const byId = new Map<string, { code: string; name: string }>();
+    for (const row of reservations) {
+      if (row.group) byId.set(row.group.groupId, row.group);
+    }
+    return [...byId.entries()].sort(([, a], [, b]) =>
+      a.code.localeCompare(b.code),
+    );
+  }, [reservations]);
+  const hasLapsedQuote = reservations.some((row) => row.holdLapsed);
   const linked = reservations.find(
     (row) => row.reservationId === changing && row.mayAmend,
   );
@@ -242,6 +258,32 @@ export function ReservationsTable({
             <LinkNotice>{t("bookingNoLongerChangeable")}</LinkNotice>
           ) : null}
         </ul>
+      ) : null}
+      {groups.length > 0 || hasLapsedQuote ? (
+        <div className="mb-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+          {groups.length > 0 ? (
+            <label className="flex items-center gap-2 text-step--1">
+              <span className="font-medium">
+                {tGuests("booking.group.filter")}
+              </span>
+              <select
+                className="h-9 rounded-md border bg-background px-2"
+                onChange={(event) => setGroupId(event.target.value)}
+                value={groupId}
+              >
+                <option value="">{tGuests("booking.group.filterAll")}</option>
+                {groups.map(([id, group]) => (
+                  <option key={id} value={id}>
+                    {group.code} · {group.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {hasLapsedQuote ? (
+            <ReleaseLapsedQuotes locale={locale} propertyId={propertyId} />
+          ) : null}
+        </div>
       ) : null}
       {today && reservations.length > 0 ? (
         <Tabs
@@ -308,6 +350,7 @@ export function ReservationsTable({
           "statusLabel",
           "attentionLabel",
           "dateSearch",
+          "groupLabel",
         ]}
       />
       <ReservationDetailSheet

@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { useTranslations } from "next-intl";
 import { CircleAlert, Plus } from "lucide-react";
 import type { Gender } from "@ranza/core";
@@ -41,6 +42,7 @@ import {
 import {
   createReservation,
   type CreateReservationOutcome,
+  type ExistingGuestPrompt,
 } from "../../../server/front-office";
 import type { StayType } from "../../../lib/booking-defaults";
 import { submitWithoutReset } from "../../../lib/submit-without-reset";
@@ -48,6 +50,8 @@ import { unitLabel } from "../unit-label";
 import { refusalMessage } from "../refusal";
 import { nightsBetween } from "../payment-plan-split";
 import { usePaymentPlan } from "../use-payment-plan";
+import { BookingExtraFields } from "./booking-extra-fields";
+import { ExistingGuestNotice } from "./existing-guest-notice";
 import { GuestParticularsFields } from "./guest-particulars-fields";
 import { PaymentPlanFields } from "./payment-plan-fields";
 
@@ -211,6 +215,7 @@ export function NewReservationDialog({
   units: readonly BookableUnit[];
 }) {
   const t = useTranslations();
+  const tGuests = useTranslations("guests");
   const [open, setOpen] = useState(startOpen || start !== undefined);
   const startUnit = start?.unitId ?? "";
   const [unitId, setUnitId] = useState(startUnit);
@@ -265,8 +270,13 @@ export function NewReservationDialog({
   // Bumped when saving is refused for a clash, so the marks are read again
   // with what stands now rather than what stood when the dates were chosen.
   const [generation, setGeneration] = useState(0);
-  const [outcome, act, pending] = useActionState<
-    CreateReservationOutcome,
+  const formElement = useRef<HTMLFormElement>(null);
+  // The prompt the desk has already answered, so changing the email takes it
+  // off the screen without waiting for the next submit to replace it.
+  const [dismissedPrompt, setDismissedPrompt] =
+    useState<ExistingGuestPrompt | null>(null);
+  const [answer, act, pending] = useActionState<
+    CreateReservationOutcome | ExistingGuestPrompt,
     FormData
   >(async (previous, form) => {
     const result = await createReservation(previous, form);
@@ -279,6 +289,12 @@ export function NewReservationDialog({
     }
     return result;
   }, "idle");
+  const outcome: CreateReservationOutcome =
+    typeof answer === "string" ? answer : "idle";
+  const prompt =
+    typeof answer === "string" || answer === dismissedPrompt
+      ? null
+      : answer.existingGuest;
 
   // Closed by the booking having happened, not by the button that submitted it.
   // Unlike the withdrawal dialog beside it, this one is not removed by the
@@ -467,33 +483,39 @@ export function NewReservationDialog({
 
   const refusal = refusalMessage(outcome);
   const message =
-    outcome === "unavailable"
-      ? t("bookingUnavailable")
-      : outcome === "occupied"
-        ? t("bookingOverOccupant")
-        : outcome === "invalidPeriod"
-          ? t("bookingPeriodInvalid")
-          : outcome === "invalidGuest"
-            ? t("bookingGuestInvalid")
-            : outcome === "invalidArrival"
-              ? t("bookingArrivalInvalid")
-              : outcome === "priceChanged"
-                ? t("bookingPriceChanged")
-                : outcome === "notAdmitted"
-                  ? t("bookingNotAdmitted")
-                  : outcome === "invalidParticulars"
-                    ? t("particulars.invalid")
-                    : outcome === "invalidPlan"
-                      ? t("paymentPlan.invalid")
-                      : outcome === "planAfterTerm"
-                        ? t("paymentPlan.afterTerm")
-                        : outcome === "planNotAllowed"
-                          ? t("paymentPlan.notAllowed")
-                          : outcome === "refused"
-                            ? t("bookingRefused")
-                            : refusal
-                              ? t(refusal)
-                              : null;
+    outcome === "invalidParty"
+      ? tGuests("booking.outcomes.invalidParty")
+      : outcome === "invalidNotes"
+        ? tGuests("booking.outcomes.invalidNotes")
+        : outcome === "invalidHold"
+          ? tGuests("booking.outcomes.invalidHold")
+          : outcome === "unavailable"
+            ? t("bookingUnavailable")
+            : outcome === "occupied"
+              ? t("bookingOverOccupant")
+              : outcome === "invalidPeriod"
+                ? t("bookingPeriodInvalid")
+                : outcome === "invalidGuest"
+                  ? t("bookingGuestInvalid")
+                  : outcome === "invalidArrival"
+                    ? t("bookingArrivalInvalid")
+                    : outcome === "priceChanged"
+                      ? t("bookingPriceChanged")
+                      : outcome === "notAdmitted"
+                        ? t("bookingNotAdmitted")
+                        : outcome === "invalidParticulars"
+                          ? t("particulars.invalid")
+                          : outcome === "invalidPlan"
+                            ? t("paymentPlan.invalid")
+                            : outcome === "planAfterTerm"
+                              ? t("paymentPlan.afterTerm")
+                              : outcome === "planNotAllowed"
+                                ? t("paymentPlan.notAllowed")
+                                : outcome === "refused"
+                                  ? t("bookingRefused")
+                                  : refusal
+                                    ? t(refusal)
+                                    : null;
 
   const unitItems: OptionListItem[] = units.map((unit) => {
     const blocker = taken.get(unit.unitId);
@@ -561,6 +583,7 @@ export function NewReservationDialog({
           // field off at 375 px (RESERVATIONS-11).
           className="grid grid-cols-1"
           onChange={() => setStarted(true)}
+          ref={formElement}
           onSubmit={submitWithoutReset(act)}
         >
           <DialogMasthead
@@ -959,6 +982,8 @@ export function NewReservationDialog({
                   ) : null}
                 </DialogSection>
 
+                <BookingExtraFields arrival={dates.from} today={today} />
+
                 {roomAdmits ? (
                   <DialogSection
                     hint={t("genderHint", { admits: roomAdmits })}
@@ -1033,6 +1058,34 @@ export function NewReservationDialog({
                 />
               </div>
             </div>
+
+            {prompt ? (
+              <ExistingGuestNotice
+                match={prompt}
+                onBookExisting={() => {
+                  // The desk has chosen the Guest on file: the pick is made
+                  // and the form sent again in the same press, so the choice
+                  // cannot be lost between the two.
+                  flushSync(() =>
+                    pickMatch({
+                      guestId: prompt.guestId,
+                      fullName: prompt.fullName,
+                      email: prompt.email,
+                      phone: prompt.phone,
+                      gender: null,
+                    }),
+                  );
+                  formElement.current?.requestSubmit();
+                }}
+                onChangeEmail={() => {
+                  if (typeof answer !== "string") setDismissedPrompt(answer);
+                  emailField.current?.focus();
+                  emailField.current?.select();
+                }}
+                typedName={guestField.current?.value ?? ""}
+                typedPhone={phoneField.current?.value ?? ""}
+              />
+            ) : null}
 
             {message ? (
               // Polite rather than assertive: the dialog is still open and the
