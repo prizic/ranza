@@ -70,7 +70,13 @@ export function createCrmModule(deps: CrmDeps) {
     work: (tx: CrmTransaction) => Promise<T>,
   ): Promise<T> => withOrganizationContext(deps.db, { userId }, work);
 
-  /** Runs a command and turns what it refuses into this module's error. */
+  /**
+   * Runs a command and turns what it refuses into this module's error.
+   *
+   * A command that returns `void` is run with `$executeRaw`: `$queryRaw` runs
+   * it, cannot read its column, and fails after the work was done, which rolls
+   * the transaction back.
+   */
   async function command<T>(
     userId: string,
     work: (tx: CrmTransaction) => Promise<T>,
@@ -554,7 +560,7 @@ export function createCrmModule(deps: CrmDeps) {
     await command(
       userId,
       (tx) =>
-        tx.$queryRaw`select app.update_crm_segment(
+        tx.$executeRaw`select app.update_crm_segment(
         ${segmentId}::uuid, ${name}, ${description},
         ${JSON.stringify(criteria)}::jsonb, ${archived})`,
     );
@@ -594,7 +600,7 @@ export function createCrmModule(deps: CrmDeps) {
     await command(
       userId,
       (tx) =>
-        tx.$queryRaw`select app.update_crm_campaign(
+        tx.$executeRaw`select app.update_crm_campaign(
         ${campaignId}::uuid, ${segmentId}::uuid, ${name}, ${channel},
         ${words.subjects.tr}, ${words.subjects.en}, ${words.subjects.ar},
         ${words.bodies.tr}, ${words.bodies.en}, ${words.bodies.ar})`,
@@ -607,7 +613,8 @@ export function createCrmModule(deps: CrmDeps) {
   ): Promise<void> {
     await command(
       userId,
-      (tx) => tx.$queryRaw`select app.cancel_crm_campaign(${campaignId}::uuid)`,
+      (tx) =>
+        tx.$executeRaw`select app.cancel_crm_campaign(${campaignId}::uuid)`,
     );
   }
 
@@ -662,7 +669,7 @@ export function createCrmModule(deps: CrmDeps) {
     await command(
       userId,
       (tx) =>
-        tx.$queryRaw`select app.respond_to_crm_feedback(
+        tx.$executeRaw`select app.respond_to_crm_feedback(
         ${feedbackId}::uuid, ${response})`,
     );
   }
