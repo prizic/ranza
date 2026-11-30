@@ -164,10 +164,14 @@ test("a dormitory room says how many of its beds are taken, and the map counts t
   // rather than hanging it at the foot of a card the quad made tall.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/en/rooms?property=${yurt.propertyId}`);
+  // Measured until the map settles: a bed in the page but not yet shown has no
+  // box, and a single read of it failed on CI as NaN.
   const firstBedTop = async (room: string): Promise<number> =>
     (await card(page, room).locator('[id^="unit-"]').first().boundingBox())
       ?.y ?? Number.NaN;
-  expect(
-    Math.abs((await firstBedTop("Y-103")) - (await firstBedTop("Y-101"))),
-  ).toBeLessThan(2);
+  await expect
+    .poll(async () =>
+      Math.abs((await firstBedTop("Y-103")) - (await firstBedTop("Y-101"))),
+    )
+    .toBeLessThan(2);
 });
