@@ -2,7 +2,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 import type { NextConfig } from "next";
 
 /**
- * The policy every response carries.
+ * The policy every page carries.
  *
  * Nothing here loads from another origin — fonts are self-hosted by next/font,
  * the brand mark is served by this application, and no page frames or is
@@ -16,9 +16,14 @@ import type { NextConfig } from "next";
  *   variables on an element, which is an inline style.
  * - `'unsafe-eval'` and websockets in development only, for React's call-stack
  *   reconstruction and hot reload. A production build asks for neither.
+ *
+ * It is a policy for documents, so it is not sent on `/api/`: a route handler
+ * that serves a file (the brand logo, uploaded by a member) states a closed
+ * policy of its own, `default-src 'none'`, and a header set here would replace
+ * it with a looser one.
  */
-function securityHeaders(production: boolean) {
-  const contentSecurityPolicy = [
+function contentSecurityPolicy(production: boolean) {
+  return [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${production ? "" : " 'unsafe-eval'"}`,
     "style-src 'self' 'unsafe-inline'",
@@ -30,9 +35,11 @@ function securityHeaders(production: boolean) {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join("; ");
+}
 
+/** What every response carries, whatever it is. */
+function hardeningHeaders(production: boolean) {
   return [
-    { key: "Content-Security-Policy", value: contentSecurityPolicy },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -73,12 +80,20 @@ const config: NextConfig = {
     "@ranza/stays",
     "@ranza/ui",
   ],
-  // Hardening on every response; the policy is explained at `securityHeaders`.
+  // Hardening on every response; the page policy is explained at
+  // `contentSecurityPolicy` and applies everywhere but `/api/`.
   async headers() {
+    const production = process.env.NODE_ENV === "production";
     return [
+      { source: "/:path*", headers: hardeningHeaders(production) },
       {
-        source: "/:path*",
-        headers: securityHeaders(process.env.NODE_ENV === "production"),
+        source: "/((?!api/).*)",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: contentSecurityPolicy(production),
+          },
+        ],
       },
     ];
   },

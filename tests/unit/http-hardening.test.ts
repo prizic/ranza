@@ -11,13 +11,18 @@ const root = path.resolve(__dirname, "../..");
 
 type Header = { key: string; value: string };
 
-async function headersFor(app: string, nodeEnv: string): Promise<Header[]> {
+type Rule = { source: string; headers: Header[] };
+
+async function rulesFor(app: string, nodeEnv: string): Promise<Rule[]> {
   vi.stubEnv("NODE_ENV", nodeEnv);
   vi.resetModules();
   const loaded = (await import(`../../apps/${app}/next.config.ts`)).default;
-  const rules = await loaded.headers?.();
-  return rules?.find((rule: { source: string }) => rule.source === "/:path*")
-    ?.headers as Header[];
+  return (await loaded.headers?.()) as Rule[];
+}
+
+/** Every header any rule sends, as one list: what a page is served with. */
+async function headersFor(app: string, nodeEnv: string): Promise<Header[]> {
+  return (await rulesFor(app, nodeEnv)).flatMap((rule) => rule.headers);
 }
 
 const value = (headers: Header[], key: string) =>
@@ -66,6 +71,31 @@ describe.each(["operator-workspace", "guest-portal"])("%s", (app) => {
     // The production policy never allows eval, and nothing names a host.
     expect(policy).not.toContain("unsafe-eval");
     expect(policy).not.toMatch(/https?:|\*/);
+  });
+
+  // The brand logo is a member's upload, served by a route handler with a closed
+  // policy of its own (`default-src 'none'`, tests/browser/branding.spec.ts). A
+  // header set here replaces the route's, so the page policy stays off /api/.
+  it("sends the page policy on pages and not on /api/, where a route states its own", async () => {
+    const rules = await rulesFor(app, "production");
+    const policyRule = rules.find((rule) =>
+      rule.headers.some((header) => header.key === "Content-Security-Policy"),
+    )!;
+    const covers = (pathname: string) =>
+      new RegExp(`^${policyRule.source}$`).test(pathname);
+
+    expect(covers("/en/today")).toBe(true);
+    expect(covers("/tr/sign-in")).toBe(true);
+    expect(covers("/api/branding/7d1f/logo")).toBe(false);
+    expect(covers("/api/ready")).toBe(false);
+    // Every other header still reaches every path.
+    const everywhere = rules.find((rule) => rule.source === "/:path*")!;
+    expect(everywhere.headers.map((header) => header.key)).not.toContain(
+      "Content-Security-Policy",
+    );
+    expect(everywhere.headers.map((header) => header.key)).toContain(
+      "X-Content-Type-Options",
+    );
   });
 
   it("allows eval and websockets in development only, for React and hot reload, and sends no HSTS", async () => {

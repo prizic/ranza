@@ -77,6 +77,8 @@ docker logs ranza-workspace 2>&1 | jq -c 'select(.meta.digest == "<reference the
 docker logs ranza-worker --since 10m 2>&1 | jq -c 'select(.event == "worker.heartbeat")'
 ```
 
+A person who closes the tab while a page is still streaming is `request.aborted` at `info` and counted apart from failures, so `level == "error"` is faults and not navigation.
+
 `LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`; default `info`) is read
 from the environment file. A value that is not a level is ignored, not refused.
 

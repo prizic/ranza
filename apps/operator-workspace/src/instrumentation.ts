@@ -22,6 +22,20 @@ export async function register(): Promise<void> {
 }
 
 /**
+ * A person closing the tab, or navigating on, while a page is still streaming
+ * to them. Next reports it as an error, and it is not one: nothing on the server
+ * went wrong, and counted as a failure it would bury the ones that did.
+ */
+const CLIENT_ABORT =
+  /destination stream closed early|socket hang up|ECONNRESET/i;
+
+function isClientAbort(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { message, code } = error as { message?: unknown; code?: unknown };
+  return CLIENT_ABORT.test(`${String(message)} ${String(code)}`);
+}
+
+/**
  * Records every failure the server catches while answering a request.
  *
  * The error screens tell a person a reference, and this is the line that
@@ -43,21 +57,27 @@ export const onRequestError: Instrumentation.onRequestError = async (
 ) => {
   const { logger, metrics } = telemetry();
   const requestId = request.headers[REQUEST_ID_HEADER];
-  metrics.incCounter("http.request_errors", { routeType: context.routeType });
-  logger.error("request.failed", {
-    ...(typeof requestId === "string" ? { requestId } : {}),
-    operation: `${request.method} ${context.routePath}`,
-    meta: {
-      digest:
-        typeof error === "object" && error !== null && "digest" in error
-          ? String(error.digest)
-          : undefined,
-      method: request.method,
-      path: request.path.split("?")[0],
-      routePath: context.routePath,
-      routeType: context.routeType,
-      renderSource: context.renderSource,
-    },
-    error,
+  const aborted = isClientAbort(error);
+  metrics.incCounter(aborted ? "http.request_aborts" : "http.request_errors", {
+    routeType: context.routeType,
   });
+  logger[aborted ? "info" : "error"](
+    aborted ? "request.aborted" : "request.failed",
+    {
+      ...(typeof requestId === "string" ? { requestId } : {}),
+      operation: `${request.method} ${context.routePath}`,
+      meta: {
+        digest:
+          typeof error === "object" && error !== null && "digest" in error
+            ? String(error.digest)
+            : undefined,
+        method: request.method,
+        path: request.path.split("?")[0],
+        routePath: context.routePath,
+        routeType: context.routeType,
+        renderSource: context.renderSource,
+      },
+      error,
+    },
+  );
 };

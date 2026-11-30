@@ -87,4 +87,27 @@ describe("the record of a failed request", () => {
       event: "request.failed",
     });
   });
+
+  it("records a person leaving a page that was still streaming as an abort, not a failure", async () => {
+    const errors = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const info = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const request = { path: "/en/today", method: "GET", headers: {} };
+
+    for (const handler of [onRequestError, portalOnRequestError]) {
+      await handler(
+        new Error("The destination stream closed early."),
+        request,
+        context,
+      );
+    }
+
+    expect(errors).not.toHaveBeenCalled();
+    expect(info).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(info.mock.calls[0]?.[0]))).toMatchObject({
+      level: "info",
+      event: "request.aborted",
+    });
+  });
 });
