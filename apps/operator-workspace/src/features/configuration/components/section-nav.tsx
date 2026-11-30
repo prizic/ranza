@@ -12,6 +12,7 @@ import {
   Percent,
   Sparkles,
   SprayCan,
+  SlidersHorizontal,
   ToggleRight,
   Wrench,
 } from "lucide-react";
@@ -32,6 +33,7 @@ const ICONS = {
   housekeeping: Sparkles,
   stayover: SprayCan,
   maintenance: Wrench,
+  features: SlidersHorizontal,
   modules: ToggleRight,
   elsewhere: ExternalLink,
 } as const;

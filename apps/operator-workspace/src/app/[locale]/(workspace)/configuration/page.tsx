@@ -23,6 +23,7 @@ import {
   type Section,
 } from "../../../../features/configuration/components/section-nav";
 import { OnboardingCard } from "../../../../features/configuration/components/onboarding-card";
+import { FeatureConfigurationCard } from "../../../../features/configuration/components/feature-configuration-card";
 import { TaxCatalogueCard } from "../../../../features/configuration/components/tax-catalogue-card";
 import {
   CHARGE_CATEGORIES,
@@ -30,6 +31,7 @@ import {
   currencyOfProperty,
   taxRulesAt,
 } from "../../../../server/billing-reads";
+import { featureConfigurationAt } from "../../../../server/feature-configuration-read";
 import { screenLinks } from "../../../../server/screen-links";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { stayoverViewOf } from "../../../../server/stayover";
@@ -125,6 +127,7 @@ export default async function ConfigurationPage({
     chargeItems,
     currency,
     checklist,
+    features,
   ] = await Promise.all([
     housekeepingInspection(property.propertyId),
     stayoverViewOf(property.propertyId),
@@ -141,6 +144,7 @@ export default async function ConfigurationPage({
     chargeItemsAt(property.propertyId),
     currencyOfProperty(property.propertyId),
     onboardingChecklist(property.propertyId),
+    featureConfigurationAt(property.propertyId),
   ]);
 
   const switched = GATED_SCREENS.filter((_, index) =>
@@ -210,6 +214,9 @@ export default async function ConfigurationPage({
       : []),
     ...(maintenance
       ? [{ id: "maintenance" as const, label: t("navigation.maintenance") }]
+      : []),
+    ...(features
+      ? [{ id: "features" as const, label: t("featureConfig.title") }]
       : []),
     ...(switchedOn.length > 0
       ? [{ id: "modules" as const, label: t("configuration.modulesTitle") }]
@@ -319,6 +326,13 @@ export default async function ConfigurationPage({
                 settings={maintenance}
               />
             </SettingsCard>
+          ) : null}
+          {features ? (
+            <FeatureConfigurationCard
+              configuration={features}
+              key={`features-${property.propertyId}`}
+              locale={locale}
+            />
           ) : null}
           {switchedOn.length > 0 ? (
             <SwitchedOnCard screens={switchedOn} />

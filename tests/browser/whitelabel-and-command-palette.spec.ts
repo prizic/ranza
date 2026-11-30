@@ -157,3 +157,58 @@ test("WL-S3-04: the Reservations tab follows the address in both directions", as
   await arriving.click();
   await expect(page).toHaveURL(/tab=arriving/);
 });
+
+test("WL-S2-01: Configuration lists only entitled capabilities and records a language and a setting with a reason", async ({
+  page,
+}) => {
+  await signIn(page, OWNER_EMAIL);
+  const property = testProperty();
+  await page.goto(`/en/configuration?property=${property}`);
+  const card = page.locator("#features");
+  await expect(card).toBeVisible();
+
+  // Entitled modules only: as many capability rows as the Organization's active
+  // Entitlements carry, and none for a module it does not hold.
+  const entitled = Number(
+    psql(
+      `select count(*) from public.capability_catalogue as catalogue
+         join public.properties as property on property.id = '${property}'
+         join public.entitlements as entitlement
+           on entitlement.module_key = catalogue.module_key
+          and entitlement.organization_id = property.organization_id
+          and entitlement.status = 'active'`,
+    ),
+  );
+  await expect(card.locator("#feature-capabilities ~ div li")).toHaveCount(
+    entitled,
+  );
+
+  // The reason is asked once and kept for the next change.
+  await card
+    .getByLabel("Reason for the change")
+    .fill("Guests read Arabic first");
+  await card.getByRole("combobox", { name: "Default language" }).click();
+  await page.getByRole("option", { name: "العربية" }).click();
+  await card.getByRole("button", { name: "Save language" }).click();
+  await expect(card.getByText("Saved.")).toBeVisible();
+
+  await card.getByRole("combobox", { name: "Default language" }).click();
+  await page.getByRole("option", { name: "Türkçe" }).click();
+  await card.getByRole("button", { name: "Save language" }).click();
+  await expect(card.getByText("Saved.")).toBeVisible();
+
+  const hold = card
+    .locator("div.rounded-lg.border")
+    .filter({ hasText: "Booking hold, in hours" });
+  await hold.getByLabel("Value").fill("12");
+  await hold.getByRole("button", { name: "Set value" }).click();
+  await expect(card.getByText("Saved.")).toBeVisible();
+  await expect(hold.getByText("This Property: 12")).toBeVisible();
+  await page.screenshot({
+    fullPage: true,
+    path: path.join(EVIDENCE, "configuration-en.png"),
+  });
+
+  await hold.getByRole("button", { name: "Clear value" }).click();
+  await expect(hold.getByText(/Nothing is set at these scopes/)).toBeVisible();
+});
