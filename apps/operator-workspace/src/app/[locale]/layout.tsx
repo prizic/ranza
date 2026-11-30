@@ -1,7 +1,13 @@
 import "../globals.css";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { Geist, IBM_Plex_Sans_Arabic, Newsreader } from "next/font/google";
+import {
+  Geist,
+  IBM_Plex_Sans,
+  IBM_Plex_Sans_Arabic,
+  Inter,
+  Newsreader,
+} from "next/font/google";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { directionFor, isSupportedLocale, supportedLocales } from "@ranza/i18n";
@@ -36,6 +42,26 @@ const newsreader = Newsreader({
   style: ["normal", "italic"],
   variable: "--font-newsreader",
   display: "swap",
+});
+
+/**
+ * The two faces an Organization's brand may choose besides Geist and
+ * Newsreader (ADR 0081), here only so the Branding screen can preview them. They
+ * are not preloaded: a page downloads one only when it draws something in it.
+ */
+const inter = Inter({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
+});
+
+const plexSans = IBM_Plex_Sans({
+  subsets: ["latin", "latin-ext"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-plex-sans",
+  display: "swap",
+  preload: false,
 });
 
 const plex = IBM_Plex_Sans_Arabic({
@@ -110,7 +136,7 @@ export default async function LocaleLayout({
 
   return (
     <html
-      className={`${geist.variable} ${plex.variable} ${newsreader.variable}`}
+      className={`${geist.variable} ${plex.variable} ${newsreader.variable} ${inter.variable} ${plexSans.variable}`}
       dir={directionFor(locale)}
       lang={locale}
     >

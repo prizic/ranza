@@ -5,6 +5,9 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { gateOf } from "../../../../lib/screens";
 import { ScreenDenied } from "../screen-denied";
 import { BrandingView } from "../../../../features/branding/components/branding-view";
+import { DomainsCard } from "../../../../features/branding/components/domains-card";
+import { IdentityCard } from "../../../../features/branding/components/identity-card";
+import { OverridesCard } from "../../../../features/branding/components/overrides-card";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { LOGO_LIMITS } from "../../../../server/logo-limits";
 import {
@@ -82,14 +85,36 @@ export default async function BrandingPage({
   }
 
   return (
-    <BrandingView
-      brand={settings.brand}
-      limits={LOGO_LIMITS}
-      key={property.organizationId}
-      locale={locale}
-      organizationId={property.organizationId}
-      organizationName={property.organizationName}
-      propertyId={property.propertyId}
-    />
+    <div className="flex flex-col gap-6">
+      <BrandingView
+        brand={settings.brand}
+        limits={LOGO_LIMITS}
+        key={property.organizationId}
+        locale={locale}
+        organizationId={property.organizationId}
+        organizationName={property.organizationName}
+        propertyId={property.propertyId}
+      />
+      <IdentityCard
+        brand={settings.brand}
+        canManage={settings.canManage}
+        emailSender={settings.emailSender}
+        key={`identity-${property.organizationId}`}
+        locale={locale}
+        propertyId={property.propertyId}
+      />
+      <DomainsCard
+        canManage={settings.canManage}
+        domains={settings.domains}
+        locale={locale}
+        propertyId={property.propertyId}
+      />
+      <OverridesCard
+        canManage={settings.canManage}
+        locale={locale}
+        overrides={settings.overrides}
+        propertyId={property.propertyId}
+      />
+    </div>
   );
 }
