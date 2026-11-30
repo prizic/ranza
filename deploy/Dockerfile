@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1.7
 #
-# One build, three runtime images. Build context is the repository root:
+# One build, four runtime images. Build context is the repository root:
 #
 #   docker build -f deploy/Dockerfile --target workspace .
 #   docker build -f deploy/Dockerfile --target portal .
+#   docker build -f deploy/Dockerfile --target control-plane .
 #   docker build -f deploy/Dockerfile --target worker .
 #
 # deploy/docker-compose.yml does exactly that. Every stage is intentionally
@@ -46,11 +47,12 @@ CMD ["pnpm", "db:migrate"]
 
 # ---------------------------------------------------------------------------
 FROM deps AS build
-# Three builds, one at a time, and not `pnpm build`: turbo's `^build` would also
+# Four builds, one at a time, and not `pnpm build`: turbo's `^build` would also
 # run every package's tsc for output nothing here consumes, and two concurrent
 # `next build`s on an 8 GB host is how a build dies with no error but "Killed".
 RUN pnpm --filter @ranza/operator-workspace build
 RUN pnpm --filter @ranza/guest-portal build
+RUN pnpm --filter @ranza/control-plane build
 RUN pnpm --filter @ranza/worker build
 # Prisma loads its query compiler through a dynamic import that file tracing
 # has to notice. If it did not, fail here — not at the first query in
@@ -58,7 +60,7 @@ RUN pnpm --filter @ranza/worker build
 # unrelated.
 RUN test "$(find apps/*/.next/standalone \
       -path '*/@prisma/client/runtime/query_compiler_fast_bg.postgresql.wasm-base64.mjs' \
-      | wc -l)" -eq 2
+      | wc -l)" -eq 3
 # What the worker needs at runtime and esbuild left external: @prisma/client and
 # its one dependency, which pnpm places as a symlink beside it in the virtual
 # store. -L dereferences both into a plain directory. Then the bundle is loaded
@@ -101,6 +103,19 @@ COPY --from=build --chown=node:node /repo/apps/guest-portal/public ./apps/guest-
 USER node
 EXPOSE 3001
 CMD ["node", "apps/guest-portal/server.js"]
+
+# The Prizic Control Plane (ADR 0070): its own image and its own port, because it
+# is its own application with its own database role and nothing in common with
+# the two above but the build.
+FROM ${NODE_IMAGE} AS control-plane
+ENV NODE_ENV=production PORT=3002 HOSTNAME=0.0.0.0
+WORKDIR /app
+COPY --from=build --chown=node:node /repo/apps/control-plane/.next/standalone ./
+COPY --from=build --chown=node:node /repo/apps/control-plane/.next/static ./apps/control-plane/.next/static
+COPY --from=build --chown=node:node /repo/apps/control-plane/public ./apps/control-plane/public
+USER node
+EXPOSE 3002
+CMD ["node", "apps/control-plane/server.js"]
 
 # ---------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS worker

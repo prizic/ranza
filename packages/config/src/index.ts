@@ -25,7 +25,9 @@ export const publicEnvironmentSchema = z.object({
 
 export const serverEnvironmentSchema = publicEnvironmentSchema.extend({
   ATTENDANCE_SCHEDULER_SECRET: optionalNonEmptyString,
+  CONTROL_PLANE_DATABASE_URL: optionalNonEmptyString,
   CONTROL_PLANE_ORIGIN: optionalOrigin,
+  CONTROL_PLANE_URL: optionalOrigin,
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
@@ -33,6 +35,7 @@ export const serverEnvironmentSchema = publicEnvironmentSchema.extend({
   SENTRY_DSN: z.url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
   WIFI_ENCRYPTION_KEY_V1: optionalNonEmptyString,
+  WORKSPACE_URL: optionalOrigin,
 });
 
 export function parsePublicEnvironment(input: unknown) {

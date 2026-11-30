@@ -8,7 +8,7 @@ mechanism.
 
 |                      |                                                                                                                                                |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`         | One build stage, then four targets: `migrate`, `workspace`, `portal`, `worker`. Build context is the repository root                           |
+| `Dockerfile`         | One build stage, then five targets: `migrate`, `workspace`, `portal`, `control-plane`, `worker`. Build context is the repository root                           |
 | `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, both applications and the worker, with Traefik labels for the host's reverse proxy        |
 | `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed |
 | `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                   |
@@ -27,6 +27,12 @@ the working tree, so what runs is a commit somebody can `git show` — and
 `apply.sh` refuses to report success until both applications answer `/api/ready`
 over HTTPS — which means both of their database roles answered a query — and the
 worker has survived its own boot checks.
+
+The Prizic Control Plane (ADR 0070) is a sixth service and is off until the
+host's `.env` sets `COMPOSE_PROFILES=control-plane`, `CONTROL_PLANE_HOST` and
+`RANZA_CONTROL_PLANE_PASSWORD`. `apply.sh` then sets its role's password and
+refuses to report success until its `/api/ready` answers too. A host without
+those three is deployed exactly as before.
 
 `pnpm check` must pass before the commit exists, as always. Nothing here
 re-runs it.

@@ -37,9 +37,12 @@ if ! compose wait migrate >/dev/null; then
 fi
 compose logs --no-log-prefix migrate | tail -n 3
 
-# The migrations create the three runtime roles without a password; each
-# environment supplies its own. Idempotent, and run every time, so the .env on
-# this host is the only place a runtime credential lives.
+# The migrations create the runtime roles without a password; each environment
+# supplies its own. Idempotent, and run every time, so the .env on this host is
+# the only place a runtime credential lives. The Control Plane's role is set
+# only on a host that has been given its password: the service is off until
+# COMPOSE_PROFILES says otherwise, and a role nobody connects as stays without
+# a password and so cannot log in.
 echo "== setting runtime role passwords"
 compose exec -T db psql -U ranza -d ranza -q -v ON_ERROR_STOP=1 \
   -v app="$RANZA_APP_PASSWORD" \
@@ -49,6 +52,12 @@ alter role ranza_app    with login password :'app';
 alter role ranza_auth   with login password :'auth';
 alter role ranza_worker with login password :'worker';
 SQL
+if [ -n "${RANZA_CONTROL_PLANE_PASSWORD:-}" ]; then
+  compose exec -T db psql -U ranza -d ranza -q -v ON_ERROR_STOP=1 \
+    -v control_plane="$RANZA_CONTROL_PLANE_PASSWORD" <<'SQL'
+alter role ranza_control_plane with login password :'control_plane';
+SQL
+fi
 
 echo "== starting"
 compose up -d --wait --remove-orphans
@@ -82,6 +91,27 @@ for host in "$WORKSPACE_HOST" "$PORTAL_HOST"; do
     exit 1
   fi
 done
+
+# The Control Plane is verified when the host runs it, by the same question.
+if [ -n "${CONTROL_PLANE_HOST:-}" ] && [ -n "${RANZA_CONTROL_PLANE_PASSWORD:-}" ]; then
+  answered=
+  for attempt in $(seq 1 12); do
+    status=$(curl -sS --max-time 10 -o "$ready_body" -w '%{http_code}' \
+      "https://$CONTROL_PLANE_HOST/api/ready" 2>/dev/null || echo 000)
+    if [ "$status" = 200 ]; then
+      echo "ok  https://$CONTROL_PLANE_HOST is ready"
+      answered=yes
+      break
+    fi
+    sleep 5
+  done
+  if [ -z "$answered" ]; then
+    echo "FAILED https://$CONTROL_PLANE_HOST/api/ready answered $status, expected 200" >&2
+    cat "$ready_body" >&2 2>/dev/null || true
+    echo >&2
+    exit 1
+  fi
+fi
 
 # /api/ready proves both roles can run a query. It cannot prove ranza_auth holds
 # the grants on the credential tables, and a sign-in for an account that does not
@@ -128,7 +158,7 @@ echo "== removing superseded images"
 # `|| true`: on a re-run of the same revision there is nothing to remove, and
 # grep reports an empty selection as a failure.
 superseded=$(docker images --format '{{.Repository}}:{{.Tag}}' |
-  grep -E '^ranza-(migrate|workspace|portal|worker):' |
+  grep -E '^ranza-(migrate|workspace|portal|control-plane|worker):' |
   grep -v ":$RANZA_REVISION\$" || true)
 [ -z "$superseded" ] || echo "$superseded" | xargs docker image rm >/dev/null
 docker image prune -f >/dev/null

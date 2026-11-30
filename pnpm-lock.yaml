@@ -428,6 +428,12 @@ importers:
         specifier: workspace:*
         version: link:../reservations
 
+  packages/ranza/control-plane:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
   packages/ranza/core:
     dependencies:
       '@ranza/db':

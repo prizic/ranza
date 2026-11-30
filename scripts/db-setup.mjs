@@ -51,7 +51,12 @@ if (deploy.status !== 0) {
 }
 console.log(deploy.stdout.trim().split("\n").slice(-1)[0]);
 
-for (const role of ["ranza_app", "ranza_auth", "ranza_worker"]) {
+for (const role of [
+  "ranza_app",
+  "ranza_auth",
+  "ranza_worker",
+  "ranza_control_plane",
+]) {
   const result = psql([
     "-c",
     `alter role ${role} with login password '${role}'`,
@@ -64,5 +69,5 @@ for (const role of ["ranza_app", "ranza_auth", "ranza_worker"]) {
   }
 }
 console.log(
-  "runtime roles ranza_app, ranza_auth and ranza_worker ready for local connections",
+  "runtime roles ranza_app, ranza_auth, ranza_worker and ranza_control_plane ready for local connections",
 );

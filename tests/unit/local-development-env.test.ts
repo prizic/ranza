@@ -51,6 +51,7 @@ describe("the committed local development defaults", () => {
         "DATABASE_URL",
         "AUTH_DATABASE_URL",
         "WORKER_DATABASE_URL",
+        "CONTROL_PLANE_DATABASE_URL",
         "BETTER_AUTH_URL",
       ]),
     );

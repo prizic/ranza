@@ -25,6 +25,8 @@ const LOCAL = {
   AUTH_DATABASE_URL: "postgresql://ranza_auth:ranza_auth@localhost:54322/ranza",
   WORKER_DATABASE_URL:
     "postgresql://ranza_worker:ranza_worker@localhost:54322/ranza",
+  CONTROL_PLANE_DATABASE_URL:
+    "postgresql://ranza_control_plane:ranza_control_plane@localhost:54322/ranza",
 };
 
 /** The real thing, shape for shape, so this is not a straw host. */

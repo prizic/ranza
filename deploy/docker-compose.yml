@@ -7,13 +7,20 @@
 #
 # deploy/apply.sh does that, in the right order. See deploy/README.md.
 #
-# Four roles, four connection strings, and the separation is the security
+# Five roles, five connection strings, and the separation is the security
 # boundary (docs/runbooks/supabase-setup.md explains why for any host):
 #
-#   ranza        owns the tables      DIRECT_URL, migrations only
-#   ranza_app    tenant queries       DATABASE_URL
-#   ranza_auth   credentials          AUTH_DATABASE_URL
-#   ranza_worker the outbox           WORKER_DATABASE_URL
+#   ranza               owns the tables      DIRECT_URL, migrations only
+#   ranza_app           tenant queries       DATABASE_URL
+#   ranza_auth          credentials          AUTH_DATABASE_URL
+#   ranza_worker        the outbox           WORKER_DATABASE_URL
+#   ranza_control_plane control_plane.*      CONTROL_PLANE_DATABASE_URL
+#
+# The Control Plane is the sixth service and is OFF unless the host's .env says
+# `COMPOSE_PROFILES=control-plane`, so a host that has not yet been given its
+# password and hostname is not broken by pulling this file. It is a separate
+# application on a separate host name, never a route of the Workspace
+# (blueprint 4.4, 14).
 #
 # DIRECT_URL is given to `migrate` alone. The applications compare DATABASE_URL
 # against it and refuse to start if they match; not handing it to them at all is
@@ -198,6 +205,58 @@ services:
       - internal
     # Long enough for the current outbox pass to finish before the kill.
     stop_grace_period: 30s
+
+  # The Prizic Control Plane (ADR 0070). Its own database role, its own cookie
+  # prefix, its own host name; it is given the credential role as well, because
+  # signing an operator in is the one thing it shares with the other two.
+  control-plane:
+    profiles: ["control-plane"]
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: control-plane
+    image: ranza-control-plane:${RANZA_REVISION:-dev}
+    container_name: ranza-control-plane
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      CONTROL_PLANE_DATABASE_URL: postgresql://ranza_control_plane:${RANZA_CONTROL_PLANE_PASSWORD:?}@db:5432/ranza
+      AUTH_DATABASE_URL: postgresql://ranza_auth:${RANZA_AUTH_PASSWORD:?}@db:5432/ranza
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: https://${CONTROL_PLANE_HOST:?}
+      # What an Owner's invitation link names: the Workspace is another host.
+      WORKSPACE_URL: https://${WORKSPACE_HOST:?}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NEXT_MANUAL_SIG_HANDLE: "true"
+    networks:
+      - web
+      - internal
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/api/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ranza-control-plane.rule=Host(`${CONTROL_PLANE_HOST:?}`)"
+      - "traefik.http.routers.ranza-control-plane.entrypoints=websecure"
+      - "traefik.http.routers.ranza-control-plane.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-control-plane-http.rule=Host(`${CONTROL_PLANE_HOST:?}`)"
+      - "traefik.http.routers.ranza-control-plane-http.entrypoints=web"
+      - "traefik.http.routers.ranza-control-plane-http.middlewares=ranza-redirect-https"
+      - "traefik.http.services.ranza-control-plane.loadbalancer.server.port=3002"
 
 volumes:
   pgdata:

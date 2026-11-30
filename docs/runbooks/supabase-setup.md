@@ -28,6 +28,7 @@ it fails all four assertions; pointed at `ranza_app` it passes.
    | ------------------------------ | ---------------------- | -------------------- |
    | Runtime (`DATABASE_URL`)       | 6543, transaction mode | `ranza_app.<ref>`    |
    | Worker (`WORKER_DATABASE_URL`) | 6543, transaction mode | `ranza_worker.<ref>` |
+   | Control Plane (`CONTROL_PLANE_DATABASE_URL`) | 6543, transaction mode | `ranza_control_plane.<ref>` |
    | Migrations (`DIRECT_URL`)      | 5432, session mode     | `postgres.<ref>`     |
 
    Append `?pgbouncer=true&connection_limit=1` to the runtime URL. Transaction
@@ -35,21 +36,23 @@ it fails all four assertions; pointed at `ranza_app` it passes.
 
 3. **Apply the migration** with the session connection.
 
-4. **Give the three application roles passwords.** The migrations create
-   `ranza_app`, `ranza_auth` and `ranza_worker` without one, because each
-   environment supplies its own:
+4. **Give the four application roles passwords.** The migrations create
+   `ranza_app`, `ranza_auth`, `ranza_worker` and `ranza_control_plane` without
+   one, because each environment supplies its own:
 
    ```sql
    alter role ranza_app    with login password '<generated>';
    alter role ranza_auth   with login password '<generated>';
    alter role ranza_worker with login password '<generated>';
+   alter role ranza_control_plane with login password '<generated>';
    ```
 
-   Verify `rolsuper` and `rolbypassrls` are false on all three:
+   Verify `rolsuper` and `rolbypassrls` are false on all four:
 
    ```sql
    select rolname, rolcanlogin, rolsuper, rolbypassrls
-   from pg_roles where rolname in ('ranza_app', 'ranza_auth', 'ranza_worker');
+   from pg_roles where rolname in
+     ('ranza_app', 'ranza_auth', 'ranza_worker', 'ranza_control_plane');
    ```
 
    They are separate on purpose. `ranza_auth` reaches the credential tables;
@@ -58,6 +61,10 @@ it fails all four assertions; pointed at `ranza_app` it passes.
    `ranza_worker` reaches the outbox and whatever a handler was explicitly
    granted, and is granted no execute on `app.set_request_context()` so it cannot
    impersonate a Staff Member ([ADR 0018](../adr/0018-the-worker-has-its-own-role-and-its-own-context.md)).
+   `ranza_control_plane` is the Prizic Control Plane's and nobody else's: it is
+   granted no table at all, and reaches the database only through the
+   `control_plane.*` functions, each of which asks which operator is acting and
+   writes an immutable audit record ([ADR 0070](../adr/0070-prizic-control-plane-and-audited-support-actions.md)).
    Confirm the separation actually holds rather than assuming the grants are
    right:
 
@@ -68,7 +75,27 @@ it fails all four assertions; pointed at `ranza_app` it passes.
    -- as ranza_worker, both of these must fail with "permission denied"
    select count(*) from public.folios;
    select app.set_request_context('00000000-0000-4000-8000-000000000000');
+
+   -- as ranza_control_plane, every one of these must fail with "permission denied"
+   select count(*) from public.auth_user;
+   select count(*) from public.organizations;
+   select count(*) from control_plane.operators;
    ```
+
+   **The first Control Plane operator is added from outside the Control Plane**,
+   by somebody holding `DIRECT_URL`, because nobody is an operator until a row
+   says so and the Control Plane cannot add the first. Locally
+   `pnpm db:seed:control-plane` does it; on a hosted database run the same two
+   statements by hand — the person must already have signed in once, so that
+   a `public.users` row exists — and write down who asked and why:
+
+   ```sql
+   insert into control_plane.operators (user_id, role)
+   select id, 'platform_admin' from public.users where lower(email) = lower('<address>');
+   ```
+
+   That operator is then sent to enrol a second factor before anything else is
+   reachable, in production unconditionally (ADR 0067, ADR 0070).
 
 5. **Grant membership so tests can switch roles.** The pgTAP suites run
    `set local role ranza_app`, which `postgres` cannot do without membership
@@ -78,6 +105,7 @@ it fails all four assertions; pointed at `ranza_app` it passes.
    grant ranza_app to postgres;
    grant ranza_worker to postgres;
    grant ranza_auth to postgres;
+   grant ranza_control_plane to postgres;
    ```
 
    `ranza_auth` was missing here until 2026-09-19, and the manner it hid in is
@@ -99,7 +127,7 @@ it fails all four assertions; pointed at `ranza_app` it passes.
      from pg_auth_members am
      join pg_roles r on r.oid = am.roleid
      join pg_roles m on m.oid = am.member
-    where r.rolname in ('ranza_app', 'ranza_auth', 'ranza_worker');
+    where r.rolname in ('ranza_app', 'ranza_auth', 'ranza_worker', 'ranza_control_plane');
    ```
 
 ## Verifying
@@ -109,10 +137,13 @@ pnpm db:test          # pgTAP, uses DIRECT_URL
 pnpm test:integration # uses all four connection strings
 ```
 
-Four connection strings are needed, one per role: `DATABASE_URL` for the tenant
+Five connection strings are needed, one per role: `DATABASE_URL` for the tenant
 query path as `ranza_app`, `DIRECT_URL` for migrations as `postgres`,
-`AUTH_DATABASE_URL` for credentials as `ranza_auth`, and `WORKER_DATABASE_URL`
-for the background worker as `ranza_worker`. The worker refuses to start if the
+`AUTH_DATABASE_URL` for credentials as `ranza_auth`, `WORKER_DATABASE_URL` for
+the background worker as `ranza_worker`, and `CONTROL_PLANE_DATABASE_URL` for
+the Prizic Control Plane as `ranza_control_plane`. The Control Plane, like the
+worker, refuses to start if its URL equals `DIRECT_URL` or the role behind it is
+a superuser, carries `BYPASSRLS` or owns a table. The worker refuses to start if the
 last of those turns out to equal `DIRECT_URL`, or if the role behind it is a
 superuser, carries `BYPASSRLS`, or owns a table — a URL cannot say any of that,
 so it is asked of `pg_roles` at boot.

@@ -15,6 +15,7 @@ export const GUARDED = [
   "DIRECT_URL",
   "AUTH_DATABASE_URL",
   "WORKER_DATABASE_URL",
+  "CONTROL_PLANE_DATABASE_URL",
 ] as const;
 
 /**
