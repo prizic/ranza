@@ -20,7 +20,7 @@
 -- Every date is relative to the Organization's own today, never a fixed one.
 
 begin;
-select plan(152);
+select plan(159);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures, written as the table owner
@@ -427,9 +427,15 @@ select lives_ok(
 -- The worker: through the real function, with a line dated in the closed period.
 set local role ranza_worker;
 select app.set_worker_context('a2000002-0000-4000-8000-000000000001', 'gl-test');
-insert into gl_ids
-select 'late_entry', app.post_folio_line_to_ledger((select event_id from gl_events));
+select lives_ok(
+  $$select app.post_folio_line_to_ledger((select event_id from gl_events))$$,
+  'GL-S2-03: a worker posting for a day in a closed period is accepted, not refused');
 reset role;
+
+insert into gl_ids
+select 'late_entry', entry.id from finance.journal_entries as entry
+ where entry.source_type = 'folio_line'
+   and entry.source_id = 'a8000008-0000-4000-8000-000000000001';
 
 -- The worker's context is transaction-local and this suite is one transaction:
 -- drop it, or every person below would be treated as the worker.
@@ -856,12 +862,16 @@ select is(
   'partially_paid 40000 60000',
   'GL-S5-06: a part payment makes the invoice partially paid with the rest outstanding, derived from the rows');
 
+select lives_ok(
+  $$insert into gl_ids select 'pay1_again', app.record_ar_payment(
+      (select id from gl_ids where name = 'inv1'), 40000, (select today from gl_day) - 1,
+      'bank_transfer', 'Wire 8812', 'key-ar-pay-0001')$$,
+  'GL-S5-07: the same key with the same content is accepted again');
+
 select is(
-  app.record_ar_payment(
-    (select id from gl_ids where name = 'inv1'), 40000, (select today from gl_day) - 1,
-    'bank_transfer', 'Wire 8812', 'key-ar-pay-0001'),
+  (select id from gl_ids where name = 'pay1_again'),
   (select id from gl_ids where name = 'pay1'),
-  'GL-S5-07: the same key with the same content returns the payment that exists');
+  'GL-S5-07: and it returns the payment that exists');
 
 select is(
   (select count(*)::int from finance.ar_allocations where invoice_id = (select id from gl_ids where name = 'inv1')),
@@ -1100,11 +1110,20 @@ select is(
   'partially_paid 30000 50000',
   'GL-S6-04: a part payment leaves the bill partially paid');
 
+select lives_ok(
+  $$insert into gl_ids select 'bpay1_again', app.record_ap_payment((select id from gl_ids where name = 'bill1'), 30000, (select today from gl_day) - 2,
+      'bank_transfer', 'EFT 1', 'key-ap-pay-0001')$$,
+  'GL-S6-05: a repeated payment with the same key is accepted again');
+
 select is(
-  app.record_ap_payment((select id from gl_ids where name = 'bill1'), 30000, (select today from gl_day) - 2,
-    'bank_transfer', 'EFT 1', 'key-ap-pay-0001'),
+  (select id from gl_ids where name = 'bpay1_again'),
   (select id from gl_ids where name = 'bpay1'),
-  'GL-S6-05: a repeated payment with the same key is one payment');
+  'GL-S6-05: and it returns the payment that exists');
+
+select is(
+  (select count(*)::int from finance.ap_allocations where bill_id = (select id from gl_ids where name = 'bill1')),
+  1,
+  'GL-S6-05: and no second payment was written');
 
 select throws_ok(
   $$select app.record_ap_payment((select id from gl_ids where name = 'bill1'), 50001, (select today from gl_day),
@@ -1308,9 +1327,18 @@ select throws_ok(
   '55000', NULL,
   'GL-S7-04: a draft run is not posted: only an approved run is final');
 
-insert into gl_ids select 'payroll_main', app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000001');
-insert into gl_ids select 'payroll_plain', app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000002');
+select lives_ok(
+  $$select app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000001'),
+           app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000002')$$,
+  'GL-S7-05: the worker posts an approved run');
 reset role;
+
+insert into gl_ids
+select 'payroll_main', entry.id from finance.journal_entries as entry
+ where entry.source_type = 'payroll_run' and entry.source_id = 'a3100003-0000-4000-8000-000000000001';
+insert into gl_ids
+select 'payroll_plain', entry.id from finance.journal_entries as entry
+ where entry.source_type = 'payroll_run' and entry.source_id = 'a3100003-0000-4000-8000-000000000002';
 
 select results_eq(
   $$select account.code || ' ' || line.direction || ' ' || line.amount_minor
@@ -1360,15 +1388,23 @@ select is(
 
 set local role ranza_worker;
 select app.set_worker_context('a2000002-0000-4000-8000-000000000001', 'gl-test');
-select is(
-  app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000001'),
-  (select id from gl_ids where name = 'payroll_main'),
-  'GL-S7-08: posting the same run again returns the entry that exists');
+select lives_ok(
+  $$insert into gl_ids select 'payroll_again', app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000001')$$,
+  'GL-S7-08: the same run delivered again is accepted');
 
 select is(
-  app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000003'),
-  NULL::uuid,
-  'GL-S7-09: a run that pays nothing posts nothing and says so');
+  (select id from gl_ids where name = 'payroll_again'),
+  (select id from gl_ids where name = 'payroll_main'),
+  'GL-S7-08: and posting it again returns the entry that exists');
+
+select lives_ok(
+  $$insert into gl_ids select 'payroll_empty', app.post_payroll_run_to_ledger('a3100003-0000-4000-8000-000000000003')$$,
+  'GL-S7-09: a run that pays nothing is accepted');
+
+select is(
+  (select count(*)::int from gl_ids where name = 'payroll_empty' and id is null),
+  1,
+  'GL-S7-09: and posts nothing, saying so with no entry');
 reset role;
 
 select is(
