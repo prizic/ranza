@@ -54,12 +54,31 @@ function actionsWrittenBy(file: string): string[] {
 
 const NOT_WRITERS = new Set(["contracts.ts", "index.ts"]);
 
-function sourcesOf(module: string): string[] {
-  const directory = path.join(ranza, module, "src");
+function sourcesIn(directory: string): string[] {
   return readdirSync(directory)
     .filter((file) => file.endsWith(".ts") && !NOT_WRITERS.has(file))
     .map((file) => path.join(directory, file));
 }
+
+function sourcesOf(module: string): string[] {
+  return sourcesIn(path.join(ranza, module, "src"));
+}
+
+/**
+ * The platform modules that record actions of their own. Tasks writes its own
+ * audit records inside the caller's transaction, as a Ranza module does, so its
+ * actions are on this screen like any other (ADR 0074).
+ */
+const platformWriters = [
+  path.resolve(__dirname, "../../packages/platform/tasks/src"),
+];
+
+const allWriterSources = [
+  ...readdirSync(ranza, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => sourcesOf(entry.name)),
+  ...platformWriters.flatMap(sourcesIn),
+];
 
 /**
  * A security-definer function that writes its own audit record, in the
@@ -102,10 +121,7 @@ function actionsWrittenBySql(): string[] {
 }
 
 const written = new Set([
-  ...readdirSync(ranza, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => sourcesOf(entry.name))
-    .flatMap(actionsWrittenBy),
+  ...allWriterSources.flatMap(actionsWrittenBy),
   ...actionsWrittenBySql(),
 ]);
 
@@ -181,12 +197,7 @@ function contextKeysWrittenBy(file: string): string[] {
   return keys;
 }
 
-const contextKeys = new Set(
-  readdirSync(ranza, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => sourcesOf(entry.name))
-    .flatMap(contextKeysWrittenBy),
-);
+const contextKeys = new Set(allWriterSources.flatMap(contextKeysWrittenBy));
 
 describe("the modules and the screen agree on what a record says", () => {
   it("finds the contexts at all", () => {

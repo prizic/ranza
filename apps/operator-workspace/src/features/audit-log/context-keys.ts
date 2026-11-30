@@ -106,6 +106,10 @@ export const CONTEXT_KEYS = [
   "resourceTypes",
   "format",
   "bytes",
+  "contentType",
+  "departmentKey",
+  "shiftLabel",
+  "openTaskCount",
   "rangeFrom",
   "rangeTo",
   "night",
@@ -186,6 +190,12 @@ export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "transferPairId",
   "receiptId",
   "eventId",
+  "attachmentId",
+  "commentId",
+  "assigneeUserId",
+  "assigned",
+  "hasDueDate",
+  "hasReason",
 ]);
 
 /**

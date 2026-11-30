@@ -64,13 +64,15 @@ describe.skipIf(!endpoint)("the S3 store against a live server", () => {
     await s3.put({ key, body, contentType: "image/png", sha256 });
     await expect(s3.head(key)).resolves.toEqual({ sizeBytes: body.byteLength });
     const read = await s3.get(key, { sha256, maxBytes: 1000 });
-    expect(Buffer.from(read).toString("utf8")).toBe("a photograph, more or less");
+    expect(Buffer.from(read).toString("utf8")).toBe(
+      "a photograph, more or less",
+    );
 
     await s3.delete(key);
     await expect(s3.head(key)).resolves.toBeNull();
-    await expect(s3.get(key, { sha256, maxBytes: 1000 })).rejects.toBeInstanceOf(
-      ObjectNotFoundError,
-    );
+    await expect(
+      s3.get(key, { sha256, maxBytes: 1000 }),
+    ).rejects.toBeInstanceOf(ObjectNotFoundError);
     await expect(s3.delete(key)).resolves.toBeUndefined();
   });
 
@@ -89,7 +91,12 @@ describe.skipIf(!endpoint)("the S3 store against a live server", () => {
     const s3 = store();
     const body = bytes("kept");
     const key = `org-1/data_export/${randomUUID()}`;
-    await s3.put({ key, body, contentType: "text/csv", sha256: sha256Hex(body) });
+    await s3.put({
+      key,
+      body,
+      contentType: "text/csv",
+      sha256: sha256Hex(body),
+    });
     await expect(
       s3.get(key, { sha256: "0".repeat(64), maxBytes: 1000 }),
     ).rejects.toBeInstanceOf(ObjectIntegrityError);

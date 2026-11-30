@@ -65,6 +65,8 @@ const OPENS_NOWHERE = [
   "announcement",
   "booking_group",
   "folio_transfer",
+  "task",
+  "shift_handover",
 ];
 
 describe("a record's subject opens where it lives", () => {

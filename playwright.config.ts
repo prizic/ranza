@@ -1,3 +1,6 @@
+import os from "node:os";
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import {
@@ -104,6 +107,12 @@ export default defineConfig({
           process.env.BETTER_AUTH_SECRET ??
           "browser-tests-only-and-never-a-real-secret",
         BETTER_AUTH_URL: WORKSPACE,
+        // Files on this machine's disk, so a work order takes a photograph and
+        // the attachment specs have something to attach it to (ADR 0074). Not
+        // set for the Portal: it reads a logo that is in the row, and one that
+        // is stored is read through this directory by whoever is configured.
+        FILES_STORAGE_DRIVER: "local",
+        FILES_LOCAL_DIR: path.join(os.tmpdir(), "ranza-browser-files"),
         // The desk's invitation link names the Portal, which is a server of its
         // own here (RANZ-87).
         PORTAL_URL: PORTAL,

@@ -3520,6 +3520,7 @@ export interface Messages {
     | "money"
     | "rooms"
     | "maintenance"
+    | "work"
     | "staff"
     | "hr"
     | "settings",
@@ -3639,13 +3640,19 @@ export interface Messages {
       | "guest_charged"
       | "escalated"
       | "vendor_assigned"
-      | "part_recorded",
+      | "part_recorded"
+      | "attachment_added",
       string
     >;
     maintenance_vendor: Record<
       "added" | "changed" | "retired" | "reinstated",
       string
     >;
+    task: Record<
+      "created" | "status_changed" | "updated" | "assigned" | "commented",
+      string
+    >;
+    shift_handover: Record<"created" | "acknowledged", string>;
     maintenance_equipment: Record<
       "added" | "changed" | "retired" | "restored" | "serviced",
       string
@@ -3691,6 +3698,8 @@ export interface Messages {
     | "maintenance_equipment"
     | "maintenance_vendor"
     | "announcement"
+    | "task"
+    | "shift_handover"
     | "business_day_close"
     | "data_export"
     | "import"
@@ -7332,7 +7341,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         caption: "Açıklama (isteğe bağlı)",
         hint: "JPEG, PNG, WebP veya PDF; her biri en fazla {max}. Dosyaları buraya sürükleyebilirsiniz.",
         open: "{name} dosyasını aç",
-        by: "{who}, {when} · {size}",
+        by: "{who} tarafından, {when} · {size}",
         added:
           "{count, plural, one {# dosya eklendi.} other {# dosya eklendi.}}",
         tooLarge: "Dosya en fazla {max} olabilir.",
@@ -8013,6 +8022,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       bedCount: "Yatak sayısı",
       businessDate: "İş günü",
       bytes: "Dosya boyutu",
+      contentType: "Dosya türü",
+      departmentKey: "Bölüm",
+      shiftLabel: "Vardiya",
+      openTaskCount: "Aktarılan görev sayısı",
       earlyDeparture: "Planlanan günden önce ayrıldı",
       effectiveFrom: "Geçerlilik başlangıcı",
       equipmentId: "Ekipman",
@@ -8196,6 +8209,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         escalated: "Talep bakım işine dönüştürüldü",
         vendor_assigned: "İş emri bir tedarikçiye verildi",
         part_recorded: "Parça kaydedildi",
+        attachment_added: "Talebe dosya eklendi",
       },
       announcement: {
         published: "Duyuru yayımlandı",
@@ -8209,6 +8223,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         changed: "Tedarikçi değiştirildi",
         retired: "Tedarikçi listeden kaldırıldı",
         reinstated: "Tedarikçi listeye geri alındı",
+      },
+      task: {
+        created: "Görev oluşturuldu",
+        status_changed: "Görev durumu değişti",
+        updated: "Görev düzenlendi",
+        assigned: "Görev atandı",
+        commented: "Göreve yorum eklendi",
+      },
+      shift_handover: {
+        created: "Vardiya devir notu yazıldı",
+        acknowledged: "Vardiya devir notu onaylandı",
       },
       maintenance_setting: {
         changed: "Bakım ayarı değişti",
@@ -8289,6 +8314,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       money: "Folyolar ve fiyatlar",
       rooms: "Odalar ve kat hizmetleri",
       maintenance: "Bakım",
+      work: "Görevler ve vardiya notları",
       staff: "Ekip ve roller",
       hr: "İK ve bordro",
       settings: "Ayarlar ve sistem",
@@ -8306,6 +8332,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_equipment: "Ekipman",
       maintenance_vendor: "Tedarikçi",
       announcement: "Duyuru",
+      task: "Görev",
+      shift_handover: "Vardiya devir notu",
       business_day_close: "İş günü",
       data_export: "Veri dışa aktarma",
       import: "İçe aktarma",
@@ -12696,6 +12724,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       bedCount: "Beds",
       businessDate: "Business day",
       bytes: "File size",
+      contentType: "File type",
+      departmentKey: "Department",
+      shiftLabel: "Shift",
+      openTaskCount: "Tasks carried",
       earlyDeparture: "Left before the planned day",
       effectiveFrom: "Effective from",
       equipmentId: "Equipment",
@@ -12879,6 +12911,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         escalated: "Raised to a work order",
         vendor_assigned: "Work order sent to a vendor",
         part_recorded: "Part recorded",
+        attachment_added: "File attached to a request",
       },
       announcement: {
         published: "Notice published",
@@ -12892,6 +12925,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         changed: "Vendor changed",
         retired: "Vendor retired",
         reinstated: "Vendor reinstated",
+      },
+      task: {
+        created: "Task raised",
+        status_changed: "Task moved",
+        updated: "Task changed",
+        assigned: "Task assigned",
+        commented: "Comment added to a task",
+      },
+      shift_handover: {
+        created: "Shift handover written",
+        acknowledged: "Shift handover acknowledged",
       },
       maintenance_setting: {
         changed: "Maintenance setting changed",
@@ -12972,6 +13016,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       money: "Folios and rates",
       rooms: "Rooms and housekeeping",
       maintenance: "Maintenance",
+      work: "Tasks and handovers",
       staff: "Staff and roles",
       hr: "HR and payroll",
       settings: "Settings and system",
@@ -12989,6 +13034,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_equipment: "Equipment",
       maintenance_vendor: "Vendor",
       announcement: "Notice",
+      task: "Task",
+      shift_handover: "Shift handover",
       data_export: "Data export",
       import: "Import",
       business_day_close: "Business day",
@@ -17279,6 +17326,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       bedCount: "عدد الأسرة",
       businessDate: "يوم العمل",
       bytes: "حجم الملف",
+      contentType: "نوع الملف",
+      departmentKey: "القسم",
+      shiftLabel: "الوردية",
+      openTaskCount: "المهام المنقولة",
       earlyDeparture: "غادر قبل اليوم المخطط",
       effectiveFrom: "ساري من",
       equipmentId: "المعدات",
@@ -17462,6 +17513,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         escalated: "رُفع إلى أمر عمل",
         vendor_assigned: "أُسند أمر العمل إلى مورّد",
         part_recorded: "سُجّلت قطعة غيار",
+        attachment_added: "أُرفق ملف بطلب",
       },
       announcement: {
         published: "نُشر إعلان",
@@ -17475,6 +17527,17 @@ export const messages: Record<SupportedLocale, Messages> = {
         changed: "عُدّل مورّد",
         retired: "سُحب مورّد من القائمة",
         reinstated: "أُعيد مورّد إلى القائمة",
+      },
+      task: {
+        created: "أُنشئت مهمة",
+        status_changed: "تغيّرت حالة المهمة",
+        updated: "عُدّلت المهمة",
+        assigned: "أُسندت المهمة",
+        commented: "أُضيف تعليق إلى مهمة",
+      },
+      shift_handover: {
+        created: "كُتبت ملاحظة تسليم الوردية",
+        acknowledged: "أُقرّت ملاحظة تسليم الوردية",
       },
       maintenance_setting: {
         changed: "تغير إعداد الصيانة",
@@ -17555,6 +17618,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       money: "الحسابات والأسعار",
       rooms: "الغرف والتدبير المنزلي",
       maintenance: "الصيانة",
+      work: "المهام وملاحظات التسليم",
       staff: "الفريق والأدوار",
       hr: "الموارد البشرية والرواتب",
       settings: "الإعدادات والنظام",
@@ -17572,6 +17636,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_equipment: "المعدات",
       maintenance_vendor: "المورّد",
       announcement: "إعلان",
+      task: "مهمة",
+      shift_handover: "ملاحظة تسليم الوردية",
       data_export: "تصدير البيانات",
       import: "الاستيراد",
       business_day_close: "يوم العمل",

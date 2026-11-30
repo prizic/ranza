@@ -231,7 +231,7 @@ export function createAttachmentCommands(deps: MaintenanceDeps) {
           context: {
             attachmentId,
             contentType: stored.contentType,
-            sizeBytes: stored.sizeBytes,
+            bytes: stored.sizeBytes,
           },
         });
         return { attachmentId };
