@@ -84,26 +84,26 @@ a cause is written to once per channel however often the pass runs, and keyed
 per Stay and night for an absence. There is no events table; the queue is the
 record, and a message that was queued is a message that exists.
 
-- *Reach.* `ranza_worker` holds no table grant. It reads a guardian's contact
+- _Reach._ `ranza_worker` holds no table grant. It reads a guardian's contact
   only through those two functions, and the candidate list is granted to nobody.
-- *Switch.* `guest_particulars.guardian_alerts` defaults to on, and a guardian
+- _Switch._ `guest_particulars.guardian_alerts` defaults to on, and a guardian
   with no email and no number is not an error. Turning alerts back on writes
   about a night that was missed meanwhile (the window is three days), not about
   older ones.
-- *First pass.* An overdue instalment is written about for thirty days after it
+- _First pass._ An overdue instalment is written about for thirty days after it
   falls due and not after (20260916018900). Without a bound, the first pass
   after this ships writes to every guardian once per historic overdue
   instalment, about payments a family may have settled at the desk months ago.
   Older than a month is the desk's to chase.
-- *Absence timing.* An absence is queued on the worker's next pass (five
+- _Absence timing._ An absence is queued on the worker's next pass (five
   minutes) after the mark, so a mark corrected within that pass is not written
   about, and one corrected after is. This is deliberately not a curfew plus a
   grace period: the roll call is the warden's act at a time the desk set, and the
   alert should follow the record, not second-guess it.
-- *Words.* Templates in Turkish, English and Arabic. A leave message names the
+- _Words._ Templates in Turkish, English and Arabic. A leave message names the
   nights and never the reason; an absence names the night. A guardian's
   message carries nothing the Resident or the desk wrote.
-- *Logs.* A pass reports counts, and a failure names the Organization and the
+- _Logs._ A pass reports counts, and a failure names the Organization and the
   error, never a guardian, an address, a number or a Resident.
 
 **A fault reaches maintenance from where it is found.** Work orders gain a
@@ -112,7 +112,7 @@ service request they were raised from, and the date a planned service was due.
 `source_type`, `stay_id` and the link are in no request role's insert grant: only
 the functions that raise a work order can say where it came from.
 
-- *From a service request.* `app.escalate_service_request_to_maintenance()`
+- _From a service request._ `app.escalate_service_request_to_maintenance()`
   asks the gates of both screens (guest experience and `guest_services.manage_requests`,
   and maintenance and `maintenance.report`), raises one work order, and refuses
   a closed request or one already raised. A request with no room is raised once
@@ -120,16 +120,16 @@ the functions that raise a work order can say where it came from.
   again. The service request is left unchanged, and the link is on the work
   order, because a request is the Resident's record and a work order is the
   technicians'.
-- *From a room.* The housekeeping "room issue" has no table. It is a work order
+- _From a room._ The housekeeping "room issue" has no table. It is a work order
   with source `housekeeping`, raised by `app.report_room_issue_to_maintenance()`.
-- *Vendors.* `maintenance_vendors` belong to a Property and are read and written
+- _Vendors._ `maintenance_vendors` belong to a Property and are read and written
   with `maintenance.manage`; they are retired and never deleted. A work order's
   vendor name follows the vendor picked; typing a name instead lets go of the
   pick, so free text keeps working.
-- *Parts.* `maintenance_parts_used` is append-only, with no price: what a repair
+- _Parts._ `maintenance_parts_used` is append-only, with no price: what a repair
   cost is recorded once, on the work order's `cost_minor`, and a part has one
   fewer place to disagree with it. A part is not recorded on a cancelled order.
-- *The plan raises its own.* `app.worker_generate_preventive_maintenance()` raises
+- _The plan raises its own._ `app.worker_generate_preventive_maintenance()` raises
   one work order per item and due date for the Organization the worker is scoped
   to, and a unique key on the item and its due date is what makes that safe
   across replicas, not the timer. A plan's work order has no reporter, and that
@@ -143,17 +143,17 @@ refuse all the same.
 
 ## Alternatives considered
 
-- *Widen the Staff policies for the Resident.* Rejected: `ranza_app` is both, so
+- _Widen the Staff policies for the Resident._ Rejected: `ranza_app` is both, so
   it widens them for Staff too, and ADR 0009 forbids it.
-- *Update grants on a request, decided in the application.* Rejected: an
+- _Update grants on a request, decided in the application._ Rejected: an
   approval could then be written without its leave, and a Resident told
   "approved" would be called absent that night.
-- *A separate events table for guardian alerts.* Rejected: the queue already is
+- _A separate events table for guardian alerts._ Rejected: the queue already is
   the record and is unique on its key; a second table would drift from it.
-- *Alert on the absence at the curfew, plus a grace period.* Not built; see the
+- _Alert on the absence at the curfew, plus a grace period._ Not built; see the
   timing note above. It is a reasonable amendment if wardens correct marks
   often.
-- *Reuse the 11-argument `record_guest_particulars` for the guardian's email.*
+- _Reuse the 11-argument `record_guest_particulars` for the guardian's email._
   Rejected: recreating it changes a signature other callers depend on.
   `app.record_guardian_contact()` takes the same gates and is called beside it in
   one transaction.
