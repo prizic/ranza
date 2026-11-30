@@ -22,7 +22,7 @@
 -- Every date is relative to a Property's own today, never a fixed one.
 
 begin;
-select plan(132);
+select plan(139);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures, written as the table owner
@@ -459,10 +459,28 @@ select lives_ok(
       'c900000a-0000-4000-8000-000000000001')$$,
   'CR-S2-12: a group booking is linked to an account');
 
+select lives_ok(
+  $$select app.link_crm_account_booking_group((select id from crm_ids where name = 'agency'),
+      'c900000a-0000-4000-8000-000000000001')$$,
+  'CR-S2-12: the same group booking is linked a second time, to another account');
+
 select is(
-  (select count(*)::int from public.crm_account_booking_groups),
-  1,
-  'CR-S2-12: linking a group again moves it and does not duplicate it');
+  (select array_agg(account_id::text) from public.crm_account_booking_groups),
+  array[(select id::text from crm_ids where name = 'agency')],
+  'CR-S2-12: linking a group again moves it to the new account and does not duplicate it');
+
+select is(
+  (select app.unlink_crm_account_booking_group('c900000a-0000-4000-8000-000000000001')),
+  true,
+  'CR-S2-12: a group booking is unlinked');
+select throws_ok(
+  $$select app.unlink_crm_account_booking_group('c900000a-0000-4000-8000-000000000001')$$,
+  '42501', NULL,
+  'CR-S2-12: and unlinking a group that is not linked has the one answer an unreachable one has');
+select lives_ok(
+  $$select app.link_crm_account_booking_group((select id from crm_ids where name = 'acme'),
+      'c900000a-0000-4000-8000-000000000001')$$,
+  'CR-S2-12: and the group is linked to the first account again for the rest of the suite');
 
 select is(
   (select app.unlink_crm_account_guest((select id from crm_ids where name = 'acme'),
@@ -581,6 +599,22 @@ select 'property_two', app.create_crm_segment(
   'c9000002-0000-4000-8000-000000000001', 'c9000004-0000-4000-8000-000000000002', 'Property two guests', null,
   '{}'::jsonb);
 
+select lives_ok(
+  $$select app.update_crm_segment((select id from crm_ids where name = 'repeat'), 'Repeat guests', 'Two stays or more',
+      '{"minStays": 2, "lastStayWithinDays": 90}'::jsonb, false)$$,
+  'CR-S5-01: a segment is edited');
+
+select is(
+  (select description from public.crm_segments where id = (select id from crm_ids where name = 'repeat')),
+  'Two stays or more',
+  'CR-S5-01: and the edit is what is stored');
+
+select throws_ok(
+  $$select app.update_crm_segment((select id from crm_ids where name = 'repeat'), 'Repeat guests', null,
+      '{"favouriteColour": "green"}'::jsonb, false)$$,
+  'RZC01', NULL,
+  'CR-S5-01: an edit is held to the same criteria as a new segment');
+
 select throws_ok(
   $$select app.create_crm_segment('c9000002-0000-4000-8000-000000000001', null, 'Odd', null,
       '{"favouriteColour": "green"}'::jsonb)$$,
@@ -607,9 +641,9 @@ select is(
   'CR-S5-02: the preview of everyone, on email, is one Guest who may be written to, one with no address, one erased and five who did not agree; the merged duplicate is nobody');
 
 select is(
-  (select out_full_name from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
+  (select array_agg(out_full_name) from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
      '{}'::jsonb, 'email', 5) where out_bucket = 'dispatched'),
-  'Alice Agreed',
+  array['Alice Agreed'],
   'CR-S5-02: and the one is the Guest whose latest row is a grant and whose profile agrees');
 
 select is(
@@ -627,9 +661,9 @@ select is(
   'CR-S5-04: on text messages the Guest who agreed to text is the one, and email consent counts for nothing');
 
 select is(
-  (select out_full_name from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
+  (select array_agg(out_full_name) from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
      '{"minStays": 2}'::jsonb, 'email', 5)),
-  'Alice Agreed',
+  array['Alice Agreed'],
   'CR-S5-05: minStays 2 matches the Guest with two departed stays and nobody else');
 
 select is(
@@ -639,9 +673,9 @@ select is(
   'CR-S5-05: a stay within the last 15 days matches Hank and the Guest of the group booking');
 
 select is(
-  (select out_full_name from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
-     '{"accountType": "corporate"}'::jsonb, 'email', 50) order by out_full_name limit 1),
-  'Alice Agreed',
+  (select array_agg(out_full_name order by out_full_name) from app.preview_crm_audience('c9000002-0000-4000-8000-000000000001', null,
+     '{"accountType": "corporate"}'::jsonb, 'email', 50)),
+  array['Alice Agreed', 'Hank Traveller'],
   'CR-S5-05: a corporate account''s Guests are the ones linked to it');
 
 select is(
@@ -794,16 +828,16 @@ select is(
   'CR-S4-10: exactly one message was queued, for exactly the one dispatched Guest');
 
 select is(
-  (select recipient from notifications.messages
+  (select array_agg(recipient) from notifications.messages
     where idempotency_key = 'crm_campaign:' || (select id::text from crm_ids where name = 'welcome')
                             || ':c9000003-0000-4000-8000-000000000001'),
-  'alice@example.test',
+  array['alice@example.test'],
   'CR-S4-10: and it is addressed to the address that Guest gave');
 
 select is(
-  (select subject || '|' || locale || '|' || template_key from notifications.messages
+  (select array_agg(subject || '|' || locale || '|' || template_key) from notifications.messages
     where idempotency_key like 'crm_campaign:' || (select id::text from crm_ids where name = 'welcome') || ':%'),
-  'Winter offer|en|crm_campaign',
+  array['Winter offer|en|crm_campaign'],
   'CR-S4-11: it is in the Organization''s language');
 
 select is(
