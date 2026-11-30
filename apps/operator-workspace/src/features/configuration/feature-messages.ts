@@ -54,6 +54,7 @@ const en = {
       analytics: "Analytics",
       food_and_beverage: "Food and beverage",
       inventory: "Inventory",
+      turkey_pack: "Turkey regional pack",
     },
     names: {
       today: "Today",
@@ -70,6 +71,7 @@ const en = {
       analytics: "Analytics",
       food_and_beverage: "Food and beverage",
       inventory: "Inventory",
+      turkey_pack: "Turkey compliance (KBS, GIB, KVKK)",
     },
   },
   settings: {
@@ -159,6 +161,7 @@ const tr: FeatureConfigMessages = {
       analytics: "Analitik",
       food_and_beverage: "Yiyecek ve içecek",
       inventory: "Envanter",
+      turkey_pack: "Türkiye mevzuat paketi",
     },
     names: {
       today: "Bugün",
@@ -175,6 +178,7 @@ const tr: FeatureConfigMessages = {
       analytics: "Analitik",
       food_and_beverage: "Yiyecek ve içecek",
       inventory: "Envanter",
+      turkey_pack: "Türkiye uyumluluk (KBS, GİB, KVKK)",
     },
   },
   settings: {
@@ -261,6 +265,7 @@ const ar: FeatureConfigMessages = {
       analytics: "التحليلات",
       food_and_beverage: "الأغذية والمشروبات",
       inventory: "المخزون",
+      turkey_pack: "حزمة الامتثال التركية",
     },
     names: {
       today: "اليوم",
@@ -277,6 +282,7 @@ const ar: FeatureConfigMessages = {
       analytics: "التحليلات",
       food_and_beverage: "الأغذية والمشروبات",
       inventory: "المخزون",
+      turkey_pack: "الامتثال التركي (KBS وGİB وKVKK)",
     },
   },
   settings: {
