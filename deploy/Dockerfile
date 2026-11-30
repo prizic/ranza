@@ -52,7 +52,7 @@ FROM deps AS build
 # `next build`s on an 8 GB host is how a build dies with no error but "Killed".
 RUN pnpm --filter @ranza/operator-workspace build
 RUN pnpm --filter @ranza/guest-portal build
-RUN pnpm --filter @ranza/control-plane build
+RUN pnpm --filter @ranza/control-plane-app build
 RUN pnpm --filter @ranza/worker build
 # Prisma loads its query compiler through a dynamic import that file tracing
 # has to notice. If it did not, fail here — not at the first query in

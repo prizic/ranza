@@ -206,9 +206,10 @@ services:
     # Long enough for the current outbox pass to finish before the kill.
     stop_grace_period: 30s
 
-  # The Prizic Control Plane (ADR 0070). Its own database role, its own cookie
-  # prefix, its own host name; it is given the credential role as well, because
-  # signing an operator in is the one thing it shares with the other two.
+  # The Prizic Control Plane (ADR 0070). Its own database role and its own host
+  # name, which also keeps its cookies apart from the other two in production.
+  # It is given the credential role as well, because signing an operator in is
+  # the one thing it shares with the other two.
   control-plane:
     profiles: ["control-plane"]
     build:

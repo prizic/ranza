@@ -104,8 +104,8 @@ the one thing it shares with the other two. `/api/health` answers liveness;
 `/api/ready` probes both roles. Logs are structured JSON with an `x-request-id`
 carried into the audit record.
 
-**The Control Plane never names the operating model.** Blueprint-level guard
-CF-S4-05 says nothing in the database may decide by `operating_model`, and its
+**The Control Plane never names the operating model.** The configuration feature's
+row CF-S4-05 ([ADR 0057](0057-a-propertys-operating-model-sets-its-defaults-and-its-words-never-its-rules.md)) says nothing in the database may decide by `operating_model`, and its
 pgTAP check fails on any function whose source names the column. The Control
 Plane therefore neither sets nor shows it: a new Property takes the column's
 default and its Owner switches it in Configuration (CF-S4-02). The cost is that

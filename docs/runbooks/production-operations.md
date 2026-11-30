@@ -13,13 +13,13 @@ is **proposed**, not accepted.
 
 ## What there is to look at
 
-| Question                   | Where it is answered                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------- |
-| Is the process running?    | `GET /api/health` on the Workspace and the Portal: 200, never touches a database        |
-| Can it serve?              | `GET /api/ready`: 200 when `ranza_app` and `ranza_auth` both answer, 503 when not       |
-| Is the worker alive?       | A `worker.heartbeat` line every minute. None for three minutes is a worker that is down |
-| Is any work being lost?    | The heartbeat's `deadLetters`. Above zero it is written at `error`                      |
-| What failed, and for whom? | `request.failed` and the other `level":"error"` lines, joined by `requestId`            |
+| Question                   | Where it is answered                                                                                                                                |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Is the process running?    | `GET /api/health` on the Workspace, the Portal and the Control Plane: 200, never touches a database                                                 |
+| Can it serve?              | `GET /api/ready`: 200 when `ranza_app` and `ranza_auth` both answer, 503 when not (the Control Plane probes `ranza_control_plane` and `ranza_auth`) |
+| Is the worker alive?       | A `worker.heartbeat` line every minute. None for three minutes is a worker that is down                                                             |
+| Is any work being lost?    | The heartbeat's `deadLetters`. Above zero it is written at `error`                                                                                  |
+| What failed, and for whom? | `request.failed` and the other `level":"error"` lines, joined by `requestId`                                                                        |
 
 Both probes answer `Cache-Control: no-store` and carry an `x-request-id`.
 
@@ -74,6 +74,7 @@ Every line is one JSON object on standard output or error:
 docker logs ranza-workspace --since 1h 2>&1 | jq -c 'select(.level == "error")'
 docker logs ranza-workspace 2>&1 | jq -c 'select(.requestId == "<id from the x-request-id response header>")'
 docker logs ranza-workspace 2>&1 | jq -c 'select(.meta.digest == "<reference the error screen showed>")'
+docker logs ranza-control-plane --since 1h 2>&1 | jq -c 'select(.event | startswith("operator."))'
 docker logs ranza-worker --since 10m 2>&1 | jq -c 'select(.event == "worker.heartbeat")'
 ```
 
