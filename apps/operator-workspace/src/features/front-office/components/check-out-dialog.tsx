@@ -325,6 +325,8 @@ export function CheckOutDialog({
                 dueMinor={due}
                 folioId={departure.folioId}
                 locale={locale}
+                unit={isolate(room)}
+                who={isolate(name)}
                 onTaken={(minor) =>
                   setTaken((previous) => {
                     const before =

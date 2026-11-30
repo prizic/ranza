@@ -230,6 +230,51 @@ describe("reversing a check-out", () => {
     });
   });
 
+  it("leaves the instalments the check-out withdrew withdrawn (ADR 0068)", async () => {
+    const guest = await aDepartedGuest();
+    await owner.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `set local session_replication_role = replica`,
+      );
+      await tx.$executeRawUnsafe(
+        `with plan as (
+           insert into public.payment_plans
+             (organization_id, property_id, reservation_id, currency, created_by)
+           values ($1::uuid, $2::uuid, $3::uuid, 'TRY', $4::uuid)
+           returning id
+         )
+         insert into public.plan_instalments
+           (organization_id, property_id, plan_id, ordinal, amount_minor,
+            due_on, revision, withdrawn_at, withdrawn_reason)
+         select $1::uuid, $2::uuid, plan.id, 1, 5000,
+                app.property_today($2::uuid) + 1, 1, current_timestamp,
+                'reservation_ended'
+           from plan`,
+        ORG,
+        PROPERTY,
+        guest.reservationId,
+        OWNER,
+      );
+    });
+
+    await reservations.reverseCheckOut(OWNER, guest.stayId, REASON);
+
+    const [instalment] = await owner.$queryRawUnsafe<
+      { withdrawn: boolean; reason: string | null }[]
+    >(
+      `select instalment.withdrawn_at is not null as withdrawn,
+              instalment.withdrawn_reason as reason
+         from public.plan_instalments as instalment
+         join public.payment_plans as plan on plan.id = instalment.plan_id
+        where plan.reservation_id = $1::uuid`,
+      guest.reservationId,
+    );
+    expect(instalment).toEqual({
+      withdrawn: true,
+      reason: "reservation_ended",
+    });
+  });
+
   it("records who did it and why, tells the rest of the product, and keeps the history", async () => {
     const guest = await aDepartedGuest();
     await reservations.reverseCheckOut(OWNER, guest.stayId, REASON);

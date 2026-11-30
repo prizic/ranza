@@ -1019,6 +1019,81 @@ describe("checking out against the bill", () => {
     });
   });
 
+  /**
+   * The check-out review takes the whole bill from inside itself (CO-S1-41):
+   * what is owed is the balance and the nights check-out is about to charge,
+   * so the payment is larger than the Folio's balance when it is made. Nothing
+   * caps a payment at the balance, and the check-out that follows charges the
+   * nights and finds the Folio at nothing.
+   */
+  it("settles a bill whose nights are still to charge by paying it before the check-out (CO-S1-41)", async () => {
+    const { stayId, folioId } = await checkInAt(
+      PROPERTY,
+      ORG,
+      await aBilledUnit(),
+      "Pays Before Nights",
+    );
+    await owner.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `set local session_replication_role = replica`,
+      );
+      await tx.$executeRawUnsafe(
+        `update public.reservations
+            set nightly_rate_minor = 12000, rate_currency = 'TRY'
+          where id = (select reservation_id from public.stays where id = $1::uuid)`,
+        stayId,
+      );
+      await tx.$executeRawUnsafe(
+        `update public.stays
+            set starts_on = app.property_today(property_id) - 2
+          where id = $1::uuid`,
+        stayId,
+      );
+    });
+    await folios.postCharge(MEMBER, {
+      folioId: folioId!,
+      description: "Minibar",
+      amountMinor: 700,
+    });
+
+    const [row] = (
+      await reservations.listDepartures(MEMBER, PROPERTY, "in_house")
+    ).filter((departure) => departure.stayId === stayId);
+    expect(row).toMatchObject({
+      balanceMinor: 700,
+      pendingNights: 2,
+      pendingMinor: 24000,
+      mayPostPayment: true,
+    });
+
+    await folios.postPayment(MEMBER, {
+      folioId: folioId!,
+      description: "Payment at check-out",
+      paymentMethod: "cash",
+      amountMinor: 700 + 24000,
+    });
+    await expect(
+      reservations.checkOut(MEMBER, stayId, {
+        folioVersion: row!.folioVersion! + 1,
+        pendingNights: 2,
+        pendingMinor: 24000,
+        earlyDeparture: true,
+        balanceReason: null,
+      }),
+    ).resolves.toMatchObject({ folioClosed: true });
+
+    const [folio] = await owner.$queryRawUnsafe<
+      { status: string; balance: string }[]
+    >(
+      `select folio.status,
+              (select sum(amount_minor) from public.folio_lines
+                where folio_id = folio.id)::text as balance
+         from public.folios as folio where folio.id = $1::uuid`,
+      folioId,
+    );
+    expect(folio).toEqual({ status: "closed", balance: "0" });
+  });
+
   it("refuses a bill that changed after it was reviewed (CO-S1-12)", async () => {
     const { stayId, folioId } = await checkInAt(
       PROPERTY,

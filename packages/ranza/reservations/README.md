@@ -62,6 +62,8 @@ await reservations.checkOut(userId, stayId, {
   earlyDeparture,
   balanceReason,
 });
+await reservations.reverseCheckOut(userId, stayId, reason); // owner or manager (ADR 0068)
+await reservations.reinstateReservation(userId, reservationId, reason); // front_desk.amend (ADR 0068)
 await reservations.listRoomCalendar(userId, propertyId, { from, days });
 ```
 

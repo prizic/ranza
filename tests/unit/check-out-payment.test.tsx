@@ -126,6 +126,46 @@ describe("taking it", () => {
     expect(takeButton()).toBeDisabled();
   });
 
+  it("reads back what it will record, naming the Guest and the room, before the button is pressed", () => {
+    open(OWING);
+    fireEvent.click(screen.getByRole("radio", { name: "Bank transfer" }));
+    const sentence = messages.en.finance.paymentSummary
+      .replace("{who}", "Ada Lovelace")
+      .replace("{unit}", "101")
+      .replace("{method}", "Bank transfer")
+      .replace("{amount}", "TRY 250.00");
+    // who and unit are wrapped in bidi isolates, which are not text to read.
+    const read = [...document.querySelectorAll("p")].map((paragraph) =>
+      paragraph.textContent
+        ?.replace(/[\p{Cf}\u00a0]/gu, " ")
+        .replace(/\s+/g, " ")
+        .replace(/ ([,.])/g, "$1"),
+    );
+    expect(read).toContain(sentence);
+    expect(postPayment).not.toHaveBeenCalled();
+  });
+
+  it("starts from the balance and the nights the check-out will charge, and settles the lot", async () => {
+    postPayment.mockResolvedValue("done");
+    open({
+      ...OWING,
+      balanceMinor: 10_000,
+      pendingNights: 2,
+      pendingMinor: 24_000,
+    });
+    expect(amountField()).toHaveValue("340.00");
+    fireEvent.click(screen.getByRole("radio", { name: "Cash" }));
+    fireEvent.click(takeButton());
+
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent("TRY 340.00"),
+    );
+    expect(
+      screen.queryByLabelText(messages.en.checkOutBalanceReason),
+    ).toBeNull();
+    expect(versionInput()).toBe("3");
+  });
+
   it("posts the whole bill, and the review then shows it settled, with the Folio's version moved on", async () => {
     postPayment.mockResolvedValue("done");
     open(OWING);

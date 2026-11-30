@@ -196,6 +196,54 @@ describe("reinstating a booking", () => {
     ]);
   });
 
+  it("leaves the instalments the cancellation withdrew withdrawn (ADR 0068)", async () => {
+    const property = await aProperty();
+    const unit = await aUnit(property);
+    const booking = await aBooking(property, unit, "cancelled", 1, 3);
+    await owner.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        `set local session_replication_role = replica`,
+      );
+      await tx.$executeRawUnsafe(
+        `with plan as (
+           insert into public.payment_plans
+             (organization_id, property_id, reservation_id, currency, created_by)
+           values ($1::uuid, $2::uuid, $3::uuid, 'TRY', $4::uuid)
+           returning id
+         )
+         insert into public.plan_instalments
+           (organization_id, property_id, plan_id, ordinal, amount_minor,
+            due_on, revision, withdrawn_at, withdrawn_reason)
+         select $1::uuid, $2::uuid, plan.id, 1, 5000,
+                app.property_today($2::uuid) + 1, 1, current_timestamp,
+                'reservation_ended'
+           from plan`,
+        ORG,
+        property,
+        booking,
+        DESK,
+      );
+    });
+
+    await reservations.reinstateReservation(DESK, booking, REASON);
+
+    expect(await statusOf(booking)).toBe("confirmed");
+    const [instalment] = await owner.$queryRawUnsafe<
+      { withdrawn: boolean; reason: string | null }[]
+    >(
+      `select instalment.withdrawn_at is not null as withdrawn,
+              instalment.withdrawn_reason as reason
+         from public.plan_instalments as instalment
+         join public.payment_plans as plan on plan.id = instalment.plan_id
+        where plan.reservation_id = $1::uuid`,
+      booking,
+    );
+    expect(instalment).toEqual({
+      withdrawn: true,
+      reason: "reservation_ended",
+    });
+  });
+
   it("takes a no-show back, on a first night that was yesterday", async () => {
     const property = await aProperty();
     const booking = await aBooking(

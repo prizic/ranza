@@ -83,8 +83,9 @@ session, and the answer given to the owner each time was "it is final".
 
 - **Withdrawn payment-plan instalments are not restored** by a reversed
   check-out or a reinstated booking (CO-S1-42, RG-S4-39). A plan is a promise a
-  person made; an undo that re-made it would be guessing. The dialogs say so
-  before the reason is asked.
+  person made; an undo that re-made it would be guessing. The reinstate dialog
+  says so before the reason is asked; the Undo check-out dialog does not yet,
+  and a note there is a proposal.
 - **No history is invented for Stays checked out before 20260916015600**
   (CO-S1-43). They reverse to their Reservation's `ends_on`, which a check-out
   never moves, and a Stay with no Reservation to the day it left on.

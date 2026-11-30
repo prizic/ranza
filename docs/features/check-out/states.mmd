@@ -22,7 +22,7 @@ stateDiagram-v2
     s_reserved --> s_in_house : not built
     s_in_house --> s_departed : checkOut / s1 / built
     s_in_house --> s_cancelled : reverseCheckIn / built
-    s_departed --> s_in_house : reverseCheckOut / s3 / same business date only
+    s_departed --> s_in_house : reverseCheckOut / s3 / built, owner or manager, until the day it left on is closed
     s_cancelled --> [*]
   }
 
@@ -31,8 +31,8 @@ stateDiagram-v2
     state "confirmed" as r_confirmed
     state "checked_in" as r_checked_in
     state "checked_out" as r_checked_out
-    state "cancelled (terminal)" as r_cancelled
-    state "no_show (terminal)" as r_no_show
+    state "cancelled" as r_cancelled
+    state "no_show" as r_no_show
 
     [*] --> r_requested : not built
     [*] --> r_confirmed : not built
@@ -43,15 +43,15 @@ stateDiagram-v2
     r_confirmed --> r_checked_in : checkIn / built
     r_checked_in --> r_confirmed : reverseCheckIn / built
     r_checked_in --> r_checked_out : checkOut / s1 / built
-    r_checked_out --> r_checked_in : reverseCheckOut / s3 / same business date only
-    r_cancelled --> [*]
-    r_no_show --> [*]
+    r_checked_out --> r_checked_in : reverseCheckOut / s3 / built, owner or manager, until the day it left on is closed
+    r_cancelled --> r_confirmed : reinstateReservation / built, front_desk.amend, ADR 0068
+    r_no_show --> r_confirmed : reinstateReservation / built, front_desk.amend, ADR 0068
   }
 
   note right of s_departed
     Not terminal: reverseCheckOut returns it to in_house.
-    It becomes unreachable once the business date rolls,
-    which bounds the command, not the row.
+    Refused once the day it left on is closed, or the Unit is taken,
+    or a Folio was closed since the check-out (ADR 0068).
   end note
 
   note right of s_in_house
@@ -65,8 +65,6 @@ stateDiagram-v2
   note right of r_checked_out
     The one new value this design adds to the check constraint.
     Not terminal: reverseCheckOut returns it to checked_in.
-    It becomes unreachable once the business date rolls,
-    which bounds the command, not the row.
     Folio machine not drawn. Closure exists - open, closed and
     closeFolio - but closeFolio opens its own transaction, checks
     no balance and takes no lock. Prerequisite 4 is therefore

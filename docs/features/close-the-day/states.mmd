@@ -5,8 +5,9 @@
 %% draft and superseded are derived, never stored (ADR 0034): draft is "the
 %% cutoff has passed and there is no close"; superseded is "a later revision
 %% exists". A close row is append-only, so a stored state could never leave.
-%% Only finalized is stored today. reopened, corrected and superseded are
-%% blueprint 18.2's and are drawn so the deferral is visible, not built.
+%% finalized is stored. reopened is stored as business_day_closes.reopened_at
+%% and business_day_reopenings (ADR 0068); a re-close is a new close row.
+%% superseded is blueprint 18.2's and is drawn so the deferral is visible.
 stateDiagram-v2
   direction LR
 
@@ -21,8 +22,8 @@ stateDiagram-v2
   d_open --> d_draft : the cutoff passes / derived, no command
   d_draft --> d_finalized : closeDay / s1 / built
   d_draft --> d_finalized : closeDueDays (worker) / s2 / built, only when nothing is open
-  d_finalized --> d_reopened : reopenDay / not built, CD-DEF-02
-  d_reopened --> d_corrected : closeDay / not built, CD-DEF-03
+  d_finalized --> d_reopened : reopenBusinessDay / built, owner or manager, the latest close only, CD-DEF-02
+  d_reopened --> d_corrected : closeDay / built, the next close in line, CD-DEF-03
   d_finalized --> d_superseded : a later revision is written / not built
   d_corrected --> d_superseded : a later revision is written / not built
 

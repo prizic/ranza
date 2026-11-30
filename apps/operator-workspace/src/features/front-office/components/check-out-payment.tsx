@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import type { SupportedLocale } from "@ranza/i18n";
+import { formatMoney, type SupportedLocale } from "@ranza/i18n";
 import type { PaymentMethod } from "@ranza/folios";
 import {
   Button,
@@ -43,6 +43,8 @@ export function CheckOutPayment({
   folioId,
   locale,
   onTaken,
+  unit,
+  who,
 }: {
   currency: string;
   /** What is owed now, which is what the amount starts as. */
@@ -51,6 +53,10 @@ export function CheckOutPayment({
   locale: SupportedLocale;
   /** Called with what was posted, once it is on the Folio. */
   onTaken: (amountMinor: number) => void;
+  /** The room, as the desk reads it, for the sentence that says what is recorded. */
+  unit: string;
+  /** The Guest, or what stands for them when no name was recorded. */
+  who: string;
 }) {
   const t = useTranslations();
   const f = useTranslations("finance");
@@ -93,9 +99,16 @@ export function CheckOutPayment({
   return (
     <DialogSection
       hint={
-        method === "" && typed !== null && !tooMuch
-          ? t("checkOutPaymentChooseMethod")
-          : t("checkOutPaymentHint")
+        ready
+          ? f("paymentSummary", {
+              amount: formatMoney(typed, currency, locale),
+              method: t(`paymentMethods.${method}`),
+              unit,
+              who,
+            })
+          : method === "" && typed !== null && !tooMuch
+            ? t("checkOutPaymentChooseMethod")
+            : t("checkOutPaymentHint")
       }
       title={t("checkOutTakePayment")}
       titleId="check-out-payment"

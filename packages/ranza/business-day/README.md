@@ -29,6 +29,7 @@ or off it, and a cutoff or time zone cannot move today back onto it. Both raise
 const days = createBusinessDayModule({ db }); // db: the ranza_app client (ADR 0006)
 await days.getCloseTheDay(userId, propertyId); // the checklist, or null
 await days.closeDay(userId, propertyId, "2026-09-23", reasonOrNull);
+await days.reopenDay(userId, propertyId, "2026-09-23", reason); // owner or manager, the latest close only (ADR 0068)
 ```
 
 The worker closes a quiet day through the closer, which takes the
