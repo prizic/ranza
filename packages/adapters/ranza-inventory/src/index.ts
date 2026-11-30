@@ -1,5 +1,6 @@
 import {
   createInventoryModule,
+  type InventoryAccess,
   type InventoryDeps,
   type InventoryModule,
   type ItemChanges,
@@ -28,6 +29,7 @@ export {
   MOVEMENT_TYPES,
 } from "@ranza/platform-inventory";
 export type {
+  InventoryAccess,
   ItemChanges,
   ItemSummary,
   ItemUom,
@@ -143,6 +145,7 @@ export interface PropertyInventory {
     reason: string,
   ): Promise<{ reversalId: string }>;
 
+  access(actorId: string, organizationId: string): Promise<InventoryAccess>;
   balances(
     actorId: string,
     scope: PropertyScope,
@@ -226,6 +229,8 @@ export function createPropertyInventory(
     reverse: (actor, id, reason) =>
       inventory.reverseMovement(actor, id, reason),
 
+    access: (actor, organizationId) =>
+      inventory.getAccess(actor, organizationId),
     balances: (actor, scope, filter) =>
       inventory.getStockBalances(actor, { ...scopeOf(scope), ...filter }),
     movements: (actor, scope, filter) =>

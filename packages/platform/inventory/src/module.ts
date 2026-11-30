@@ -33,6 +33,7 @@ import type {
 } from "./contracts";
 import type { InventoryClient, InventoryDeps } from "./ports";
 import {
+  getAccessWithin,
   getStockBalancesWithin,
   getStockCountWithin,
   listItemsWithin,
@@ -40,6 +41,7 @@ import {
   listMovementsWithin,
   listStockCountsWithin,
   type BalanceQuery,
+  type InventoryAccess,
   type MovementQuery,
 } from "./queries";
 
@@ -89,6 +91,7 @@ export interface InventoryModule {
     reason: string,
   ): Promise<{ reversalId: string }>;
 
+  getAccess(actorId: string, organizationId: string): Promise<InventoryAccess>;
   getStockBalances(
     actorId: string,
     query: BalanceQuery,
@@ -149,6 +152,8 @@ export function createInventoryModule(deps: InventoryDeps): InventoryModule {
     reverseMovement: (a, id, why) =>
       as(a, (tx) => reverseMovementWithin(tx, id, why)),
 
+    getAccess: (a, organizationId) =>
+      as(a, (tx) => getAccessWithin(tx, organizationId)),
     getStockBalances: (a, query) =>
       as(a, (tx) => getStockBalancesWithin(tx, query)),
     listMovements: (a, query) => as(a, (tx) => listMovementsWithin(tx, query)),

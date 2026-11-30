@@ -239,6 +239,7 @@ interface MovementRow {
   paired_movement_id: string | null;
   reversed_by: string | null;
   recorded_by: string;
+  recorded_by_email: string | null;
   recorded_at: Date;
   recorded_at_text: string;
 }
@@ -306,14 +307,15 @@ export async function listMovementsWithin(
               where answer.organization_id = movement.organization_id
                 and answer.movement_type = 'reversal'
                 and answer.reference_id = movement.id) as reversed_by,
-            movement.recorded_by, movement.recorded_at,
-            movement.recorded_at::text as recorded_at_text
+            movement.recorded_by, account.email as recorded_by_email,
+            movement.recorded_at, movement.recorded_at::text as recorded_at_text
        from inventory.movements as movement
        join inventory.items as item
          on item.organization_id = movement.organization_id and item.id = movement.item_id
        join inventory.locations as place
          on place.organization_id = movement.organization_id
         and place.scope_id = movement.scope_id and place.id = movement.location_id
+       left join public.users as account on account.id = movement.recorded_by
       where movement.organization_id = $1::uuid
         and movement.scope_id = $2::uuid
         and ($3::uuid is null or movement.item_id = $3::uuid)
@@ -358,6 +360,7 @@ export async function listMovementsWithin(
     pairedMovementId: row.paired_movement_id,
     reversedByMovementId: row.reversed_by,
     recordedBy: row.recorded_by,
+    recordedByEmail: row.recorded_by_email,
     recordedAt: row.recorded_at,
   }));
 
@@ -381,6 +384,7 @@ interface CountRow {
   status: StockCountStatus;
   note: string | null;
   created_by: string;
+  created_by_email: string | null;
   created_at: Date;
   posted_at: Date | null;
   adjustments: number | null;
@@ -389,6 +393,7 @@ interface CountRow {
 
 const COUNT_COLUMNS = `sheet.id, sheet.organization_id, sheet.scope_id, sheet.location_id,
        place.code as location_code, sheet.status, sheet.note, sheet.created_by,
+       (select account.email from public.users as account where account.id = sheet.created_by) as created_by_email,
        sheet.created_at, sheet.posted_at, sheet.adjustments,
        (select count(*) from inventory.stock_count_lines as entry
          where entry.count_id = sheet.id and entry.counted_milli is not null) as counted_lines`;
@@ -402,6 +407,7 @@ function summaryOf(row: CountRow): StockCountSummary {
     status: row.status,
     note: row.note,
     createdBy: row.created_by,
+    createdByEmail: row.created_by_email,
     createdAt: row.created_at,
     postedAt: row.posted_at,
     adjustments: row.adjustments,
@@ -511,4 +517,35 @@ export async function getStockCountWithin(
     varianceMilli: wholeOrNull(row.variance_milli, "varianceMilli"),
   }));
   return { ...summaryOf(sheet), lines: mapped };
+}
+
+/** What the acting user may do with stock in one Organization. */
+export interface InventoryAccess {
+  mayView: boolean;
+  mayManage: boolean;
+  mayAdjust: boolean;
+}
+
+/**
+ * Asked of the same database function every command asks, so a button the
+ * screen draws and a command the database allows cannot disagree. This is for
+ * drawing: the commands decide again when they run.
+ */
+export async function getAccessWithin(
+  tx: InventoryClient,
+  organizationId: string,
+): Promise<InventoryAccess> {
+  const [row] = await tx.$queryRawUnsafe<
+    { may_view: boolean; may_manage: boolean; may_adjust: boolean }[]
+  >(
+    `select app.has_organization_permission($1::uuid, 'inventory.view') as may_view,
+            app.has_organization_permission($1::uuid, 'inventory.manage') as may_manage,
+            app.has_organization_permission($1::uuid, 'inventory.adjust') as may_adjust`,
+    uuid(organizationId, "organizationId"),
+  );
+  return {
+    mayView: row?.may_view ?? false,
+    mayManage: row?.may_manage ?? false,
+    mayAdjust: row?.may_adjust ?? false,
+  };
 }

@@ -17,6 +17,7 @@ export {
   updateLocationWithin,
 } from "./commands";
 export {
+  getAccessWithin,
   getStockBalancesWithin,
   getStockCountWithin,
   listItemsWithin,
@@ -24,7 +25,7 @@ export {
   listMovementsWithin,
   listStockCountsWithin,
 } from "./queries";
-export type { BalanceQuery, MovementQuery } from "./queries";
+export type { BalanceQuery, InventoryAccess, MovementQuery } from "./queries";
 export {
   INVENTORY_EVENTS,
   ITEM_UOMS,

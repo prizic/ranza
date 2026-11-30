@@ -152,6 +152,8 @@ export interface MovementSummary {
   /** The movement that answers this one, when it has been reversed. */
   reversedByMovementId: string | null;
   recordedBy: string;
+  /** For a name to read; null when the account is no longer visible. */
+  recordedByEmail: string | null;
   recordedAt: Date;
 }
 
@@ -168,6 +170,7 @@ export interface StockCountSummary {
   status: StockCountStatus;
   note: string | null;
   createdBy: string;
+  createdByEmail: string | null;
   createdAt: Date;
   postedAt: Date | null;
   adjustments: number | null;
