@@ -178,6 +178,22 @@ export const CONTEXT_KEYS = [
   "configKey",
   "scopeType",
   "scopeKey",
+  "facilityType",
+  "endpointMode",
+  "enabled",
+  "eventKind",
+  "documentType",
+  "documentKind",
+  "documentNumber",
+  "fiscalYear",
+  "seriesPrefix",
+  "wasStatus",
+  "recordCategory",
+  "retentionDays",
+  "wasRetentionDays",
+  "requestType",
+  "dueOn",
+  "anonymized",
 ] as const;
 
 export type ContextKey = (typeof CONTEXT_KEYS)[number];
@@ -195,6 +211,8 @@ export function isContextKey(key: string): key is ContextKey {
  * and the Folio the record is about is its subject (DATA-01).
  */
 export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
+  "property",
+  "stay",
   "currency",
   "revisesRunId",
   "reversalRunId",

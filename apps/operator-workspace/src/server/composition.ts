@@ -35,6 +35,7 @@ import { createGuestServicesModule } from "@ranza/guest-services";
 import { createGuestsModule } from "@ranza/guests";
 import { createHousekeepingModule } from "@ranza/housekeeping";
 import { createHrModule } from "@ranza/hr";
+import { createTurkeyPackModule } from "@ranza/turkey-pack";
 import { createImportsModule } from "@ranza/imports";
 import { createIntegrationsModule } from "@ranza/integrations";
 import { createMaintenanceModule } from "@ranza/maintenance";
@@ -265,6 +266,10 @@ function compose() {
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
     integrations: createIntegrationsModule({ db: tenantDb }),
     hr: createHrModule({ db: tenantDb }),
+    // No transport is given, so every Property's reports and documents are
+    // exported as files and a person records the outcome (ADR 0083). A host
+    // that is enrolled with an authority injects one here.
+    turkeyPack: createTurkeyPackModule({ db: tenantDb }),
     branding: createBrandingModule({ db: tenantDb, ...withFiles, lookupTxt }),
     dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),

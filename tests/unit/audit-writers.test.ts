@@ -254,7 +254,8 @@ describe("the modules and the screen agree on what a record says", () => {
     // writes is a label for a fact that no longer exists. Keys written through
     // a context built elsewhere are named by hand, so the exceptions are listed.
     // `method` and `payslipsAlreadyPaid` are written by the payout and reversal
-    // functions in SQL, which this scan does not read for context.
+    // functions in SQL, which this scan does not read for context, and so are
+    // the Turkey pack's.
     const writtenElsewhere = new Set([
       "added",
       "removed",
@@ -267,6 +268,23 @@ describe("the modules and the screen agree on what a record says", () => {
       "configKey",
       "scopeType",
       "scopeKey",
+      // The Turkey pack's functions write their facts in SQL (ADR 0083).
+      "facilityType",
+      "endpointMode",
+      "enabled",
+      "eventKind",
+      "documentType",
+      "documentKind",
+      "documentNumber",
+      "fiscalYear",
+      "seriesPrefix",
+      "wasStatus",
+      "recordCategory",
+      "retentionDays",
+      "wasRetentionDays",
+      "requestType",
+      "dueOn",
+      "anonymized",
     ]);
     expect(
       CONTEXT_KEYS.filter(

@@ -51,6 +51,7 @@ packages/
     folios/               the Folio: a Stay's financial record, and its lines
     staff/                who works here, what they may do, and where
     business-day/         closing a Property's business day (the night audit)
+    turkey-pack/          Turkey: KBS police identity reporting, GIB e-Arsiv and e-Fatura, KVKK
     rates/                what a night costs, per unit type
     guest-services/       service requests, priorities and guest request queue
     branding/             an Organization's colour and logo, drawn by the Portal

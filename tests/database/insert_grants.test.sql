@@ -578,8 +578,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  202,
-  'the definer sweep looked at 202 functions; change this number deliberately');
+  217,
+  'the definer sweep looked at 217 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -590,8 +590,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  101,
-  'one hundred and one of them write, which is what makes the assertion above a test');
+  112,
+  'one hundred and twelve of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -624,6 +624,7 @@ select is(
 -- every posting from the run and its payslips, never from the event.
 -- The last (20260916021300) is open_chart_of_accounts(): the standard chart for
 -- an Organization that has none, asking the same four questions first.
+<<<<<<< HEAD
 --
 -- White-label, feature configuration and the command palette (20260916022500,
 -- 20260916022600, ADR 0081) brought nine, and five write. verify_brand_domain()
@@ -643,6 +644,21 @@ select is(
 -- Organization has proved, and brand_email_sender_settings() is the Branding
 -- screen's read of the sender columns, which no role is granted to select.
 --
+=======
+-- The Turkey pack (20260916023500 to 20260916023700, ADR 0083) brought fifteen,
+-- eleven of which write, and every writer asks the three gates of
+-- turkey_pack and a compliance.* permission before anything else:
+-- tr_kbs_save_settings(), tr_kbs_record_dispatch() and tr_kbs_mark_dispatch()
+-- (compliance.kbs), tr_kbs_identity_for_stay() (compliance.kbs, and the one
+-- place an identity number is read out for a report, which it records),
+-- tr_gib_configure_series(), tr_gib_issue_document(), tr_gib_record_submission()
+-- and tr_gib_cancel_document() (compliance.gib), and tr_kvkk_set_retention(),
+-- tr_kvkk_open_request() and tr_kvkk_resolve_request() (compliance.kvkk). The
+-- four that read write nothing: tr_kbs_queue(), tr_gib_folio_header() and
+-- tr_gib_folio_lines() ask their caller, and tr_gib_invoice_basis() is the one
+-- definition of what an invoice of a Folio is made of, executable by nobody, which
+-- the others call.
+>>>>>>> c161742c (feat(turkey-pack): KBS police identity reporting, GIB e-Arsiv and e-Fatura documents and KVKK requests, with the Compliance screen (ADR 0083, proposed))
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
@@ -936,6 +952,7 @@ select set_eq(
         'post_payroll_run_to_ledger', 'open_chart_of_accounts',
         'reverse_payroll_run', 'record_payslip_payout', 'hr_clock_in',
         'hr_clock_out',
+<<<<<<< HEAD
         'verify_brand_domain', 'disable_brand_domain', 'resolve_brand_by_host',
         'brand_logo_by_host', 'verified_email_sender',
         'brand_email_sender_settings', 'set_organization_default_locale',
@@ -947,6 +964,16 @@ select set_eq(
         'inventory_record_count_line', 'inventory_post_stock_count',
         'inventory_cancel_stock_count'],
   'and they are exactly the two hundred and two the design gives a reason for');
+=======
+        'tr_kbs_save_settings', 'tr_kbs_queue', 'tr_kbs_identity_for_stay',
+        'tr_kbs_record_dispatch', 'tr_kbs_mark_dispatch',
+        'tr_gib_invoice_basis', 'tr_gib_folio_header', 'tr_gib_folio_lines',
+        'tr_gib_configure_series', 'tr_gib_issue_document',
+        'tr_gib_record_submission', 'tr_gib_cancel_document',
+        'tr_kvkk_set_retention', 'tr_kvkk_open_request',
+        'tr_kvkk_resolve_request'],
+  'and they are exactly the hundred and ninety-seven the design gives a reason for');
+>>>>>>> c161742c (feat(turkey-pack): KBS police identity reporting, GIB e-Arsiv and e-Fatura documents and KVKK requests, with the Compliance screen (ADR 0083, proposed))
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

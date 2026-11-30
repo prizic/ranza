@@ -27,6 +27,7 @@ export interface SubjectReach {
   guests: boolean;
   ledger: boolean;
   inventory: boolean;
+  compliance: boolean;
 }
 
 export function subjectHref(
@@ -99,6 +100,14 @@ export function subjectHref(
     case "inventory_movement":
     case "inventory_stock_count":
       return reach.inventory ? here("inventory") : null;
+    case "kbs_dispatch":
+      return reach.compliance ? here("compliance", "&tab=kbs") : null;
+    case "gib_series":
+    case "gib_document":
+      return reach.compliance ? here("compliance", "&tab=gib") : null;
+    case "kvkk_retention_policy":
+    case "kvkk_request":
+      return reach.compliance ? here("compliance", "&tab=kvkk") : null;
     default:
       return null;
   }

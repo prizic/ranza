@@ -233,6 +233,7 @@ const en = {
     human_resources: "Human resources",
     analytics: "Analytics",
     maintenance: "Maintenance",
+    turkey_pack: "Turkey pack",
   },
   capabilityNames: {
     today: "Today",
@@ -251,6 +252,7 @@ const en = {
     human_resources: "Human resources",
     analytics: "Analytics",
     maintenance: "Maintenance",
+    turkey_pack: "Turkey pack",
   },
   propertiesSection: "Properties",
   noProperties: "This Organization has no Properties.",
@@ -591,6 +593,7 @@ const tr: Messages = {
     human_resources: "İnsan kaynakları",
     analytics: "Analitik",
     maintenance: "Bakım",
+    turkey_pack: "Türkiye paketi",
   },
   capabilityNames: {
     today: "Bugün",
@@ -609,6 +612,7 @@ const tr: Messages = {
     human_resources: "İnsan kaynakları",
     analytics: "Analitik",
     maintenance: "Bakım",
+    turkey_pack: "Türkiye paketi",
   },
   propertiesSection: "Tesisler",
   noProperties: "Bu kuruluşun tesisi yok.",
@@ -939,6 +943,7 @@ const ar: Messages = {
     human_resources: "الموارد البشرية",
     analytics: "التحليلات",
     maintenance: "الصيانة",
+    turkey_pack: "الحزمة التركية",
   },
   capabilityNames: {
     today: "اليوم",
@@ -957,6 +962,7 @@ const ar: Messages = {
     human_resources: "الموارد البشرية",
     analytics: "التحليلات",
     maintenance: "الصيانة",
+    turkey_pack: "الحزمة التركية",
   },
   propertiesSection: "العقارات",
   noProperties: "لا عقارات لهذه المنشأة.",

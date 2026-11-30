@@ -29,6 +29,7 @@ import {
 import { gateOf } from "../../../../lib/screens";
 import { ScreenDenied, ScreenRefusal } from "../screen-denied";
 import { frontDeskProperty, withProperty } from "../../../../server/front-desk";
+import { mayIssueFiscalDocument } from "../../../../server/turkey-pack-data";
 import { FolioTabs } from "../../../../features/finance/components/folio-tabs";
 import { FOLIO_TABS, parseFolioTab } from "../../../../features/finance/derive";
 import { owedAcrossFolios } from "../../../../lib/owed";
@@ -163,6 +164,12 @@ export default async function FinancePage({
     const mayOpenReservation = (
       await screenProperties(gateOf("reservations"))
     ).some((reachable) => reachable.propertyId === selected.propertyId);
+    // The fiscal document of this Folio, issued from the Turkey pack's screen:
+    // offered only where the pack is on at the Property and the role may issue.
+    const mayIssueFiscal =
+      (await screenProperties(gateOf("compliance"))).some(
+        (reachable) => reachable.propertyId === selected.propertyId,
+      ) && (await mayIssueFiscalDocument(selected.propertyId));
     const mayOpenDepartures = (
       await screenProperties(gateOf("departures"))
     ).some((reachable) => reachable.propertyId === selected.propertyId);
@@ -186,6 +193,9 @@ export default async function FinancePage({
             siblings,
             deposit,
             switchBaseHref: `${localizeHref(locale, "finance")}?property=${selected.propertyId}`,
+            invoiceHref: mayIssueFiscal
+              ? `${localizeHref(locale, "compliance")}?${new URLSearchParams({ property: selected.propertyId, tab: "gib", folio: selected.folioId })}`
+              : null,
             receiptHref:
               mayManage || mayPostPayment
                 ? `${localizeHref(locale, "finance")}/${selected.folioId}/receipt?property=${selected.propertyId}`

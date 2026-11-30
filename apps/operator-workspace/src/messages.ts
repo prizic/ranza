@@ -5,6 +5,10 @@ import {
   type ErrorBoundaryMessages,
 } from "./error-boundary-copy";
 import {
+  complianceMessages,
+  type ComplianceMessages,
+} from "./features/turkey-pack/messages";
+import {
   guestsMessages,
   type GuestsMessages,
 } from "./features/guests/messages";
@@ -677,6 +681,10 @@ export interface Messages {
       | "manageHr"
       | "manageHrPayroll"
       | "approveHrPayroll"
+      | "viewCompliance"
+      | "manageKbs"
+      | "manageGib"
+      | "manageKvkk"
       | "viewIntegrations"
       | "manageIntegrations"
       | "manageBranding"
@@ -2582,6 +2590,8 @@ export interface Messages {
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
   hrProduction: HrProductionMessages;
+  /** The Turkey pack screen (ADR 0083). */
+  compliance: ComplianceMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -3730,6 +3740,13 @@ export interface Messages {
     payroll: Record<"reversed", string>;
     payroll_payout: Record<"pending" | "paid" | "failed", string>;
     deduction_rule: Record<"revised", string>;
+    kbs_settings: Record<"saved", string>;
+    kbs_identity: Record<"revealed", string>;
+    kbs_dispatch: Record<"recorded" | "moved", string>;
+    gib_series: Record<"configured", string>;
+    gib_document: Record<"issued" | "moved" | "cancelled", string>;
+    kvkk_retention: Record<"set", string>;
+    kvkk_request: Record<"opened" | "resolved", string>;
     time_entry: Record<"approved", string>;
     branding: Record<
       | "changed"
@@ -3833,7 +3850,12 @@ export interface Messages {
     | "inventory_location"
     | "inventory_item"
     | "inventory_movement"
-    | "inventory_stock_count",
+    | "inventory_stock_count"
+    | "kbs_dispatch"
+    | "gib_series"
+    | "gib_document"
+    | "kvkk_retention_policy"
+    | "kvkk_request",
     string
   >;
 
@@ -5150,6 +5172,10 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Kesinti kurallarını düzenleme, ödemeleri kaydetme ve banka dosyasını alma",
         approveHrPayroll:
           "Onaylı bordroyu geri alma ve düzeltme bordrosu yazma",
+        viewCompliance: "Uyum ekranını ve ayarlarını görme",
+        manageKbs: "Emniyet kimlik bildirimlerini (KBS) hazırlama ve kaydetme",
+        manageGib: "e-Arşiv ve e-Fatura belgesi düzenleme ve iptal etme",
+        manageKvkk: "KVKK saklama sürelerini ve başvurularını yönetme",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
@@ -6281,6 +6307,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     guests: guestsMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
+    compliance: complianceMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -8450,6 +8477,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       configKey: "Ayar",
       scopeType: "Kapsam",
       scopeKey: "Kapsam anahtarı",
+      facilityType: "Tesis türü",
+      endpointMode: "Gönderim yolu",
+      enabled: "Açık",
+      eventKind: "Bildirim türü",
+      documentType: "Kimlik belgesi türü",
+      documentKind: "Belge türü",
+      documentNumber: "Belge numarası",
+      fiscalYear: "Mali yıl",
+      seriesPrefix: "Seri öneki",
+      wasStatus: "Önceki durum",
+      recordCategory: "Kayıt kategorisi",
+      retentionDays: "Saklama süresi (gün)",
+      wasRetentionDays: "Önceki süre (gün)",
+      requestType: "Başvuru türü",
+      dueOn: "Yanıt tarihi",
+      anonymized: "Anonimleştirildi",
       instalments: "Taksitler",
       instalmentsAdded: "Yazılan taksitler",
       instalmentsWithdrawn: "Geri çekilen taksitler",
@@ -8645,6 +8688,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       deduction_rule: {
         revised: "Kesinti kuralı güncellendi",
       },
+      kbs_settings: {
+        saved: "KBS ayarları kaydedildi",
+      },
+      kbs_identity: {
+        revealed: "KBS bildirimi için kimlik numarası okundu",
+      },
+      kbs_dispatch: {
+        recorded: "KBS bildirimi hazırlandı",
+        moved: "KBS bildiriminin durumu değişti",
+      },
+      gib_series: {
+        configured: "Belge serisi tanımlandı",
+      },
+      gib_document: {
+        issued: "e-Arşiv/e-Fatura belgesi düzenlendi",
+        moved: "Belgenin durumu değişti",
+        cancelled: "Belge iptal edildi",
+      },
+      kvkk_retention: {
+        set: "Saklama süresi belirlendi",
+      },
+      kvkk_request: {
+        opened: "KVKK başvurusu kaydedildi",
+        resolved: "KVKK başvurusu yanıtlandı",
+      },
       time_entry: {
         approved: "Mesai kaydı onaylandı",
       },
@@ -8794,6 +8862,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory_item: "Stok kalemi",
       inventory_movement: "Stok hareketi",
       inventory_stock_count: "Stok sayımı",
+      kbs_dispatch: "KBS bildirimi",
+      gib_series: "Belge serisi",
+      gib_document: "e-Arşiv/e-Fatura belgesi",
+      kvkk_retention_policy: "Saklama süresi",
+      kvkk_request: "KVKK başvurusu",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9081,6 +9154,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       integrations: "Entegrasyonlar",
       branding: "Marka",
       "data-export": "Veri dışa aktarma",
+      compliance: "Uyum (Türkiye)",
       import: "İçe aktarma",
       ledger: "Defter",
       "audit-log": "Denetim kaydı",
@@ -10212,6 +10286,10 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Edit deduction rules, record payouts and export the bank file",
         approveHrPayroll:
           "Reverse an approved payroll run and pay a period again",
+        viewCompliance: "See the compliance screen and its settings",
+        manageKbs: "Prepare and record police identity reports (KBS)",
+        manageGib: "Issue and cancel e-Arşiv and e-Fatura documents",
+        manageKvkk: "Manage KVKK retention periods and requests",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
         manageBranding: "Manage the Organization's brand (colour and logo)",
@@ -11345,6 +11423,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     guests: guestsMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
+    compliance: complianceMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -13522,6 +13601,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       configKey: "Setting",
       scopeType: "Scope",
       scopeKey: "Scope key",
+      facilityType: "Facility type",
+      endpointMode: "How reports leave",
+      enabled: "Turned on",
+      eventKind: "Report kind",
+      documentType: "Identity document type",
+      documentKind: "Document kind",
+      documentNumber: "Document number",
+      fiscalYear: "Fiscal year",
+      seriesPrefix: "Series prefix",
+      wasStatus: "Status before",
+      recordCategory: "Record category",
+      retentionDays: "Retention (days)",
+      wasRetentionDays: "Retention before (days)",
+      requestType: "Request type",
+      dueOn: "Due on",
+      anonymized: "Anonymized",
       instalments: "Instalments",
       instalmentsAdded: "Instalments written",
       instalmentsWithdrawn: "Instalments withdrawn",
@@ -13717,6 +13812,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       deduction_rule: {
         revised: "Deduction rule revised",
       },
+      kbs_settings: {
+        saved: "KBS settings saved",
+      },
+      kbs_identity: {
+        revealed: "Identity number read to build a KBS report",
+      },
+      kbs_dispatch: {
+        recorded: "KBS report prepared",
+        moved: "KBS report status changed",
+      },
+      gib_series: {
+        configured: "Document series set up",
+      },
+      gib_document: {
+        issued: "e-Arşiv/e-Fatura document issued",
+        moved: "Document status changed",
+        cancelled: "Document cancelled",
+      },
+      kvkk_retention: {
+        set: "Retention period set",
+      },
+      kvkk_request: {
+        opened: "KVKK request registered",
+        resolved: "KVKK request answered",
+      },
       time_entry: {
         approved: "Time entry approved",
       },
@@ -13866,6 +13986,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory_item: "Stock item",
       inventory_movement: "Stock movement",
       inventory_stock_count: "Stock count",
+      kbs_dispatch: "KBS report",
+      gib_series: "Document series",
+      gib_document: "e-Arşiv/e-Fatura document",
+      kvkk_retention_policy: "Retention period",
+      kvkk_request: "KVKK request",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14152,6 +14277,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       integrations: "Integrations",
       branding: "Branding",
       "data-export": "Data export",
+      compliance: "Compliance (Turkey)",
       import: "Import",
       ledger: "Ledger",
       "audit-log": "Audit log",
@@ -15257,6 +15383,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageHr: "إدارة سجلات الموظفين وكشوف الرواتب",
         manageHrPayroll: "تعديل قواعد الخصم وتسجيل الدفعات وتصدير ملف البنك",
         approveHrPayroll: "عكس كشف رواتب معتمد ودفع الفترة من جديد",
+        viewCompliance: "عرض شاشة الامتثال وإعداداتها",
+        manageKbs: "إعداد بلاغات هوية النزلاء للشرطة (KBS) وتسجيلها",
+        manageGib: "إصدار مستندات e-Arşiv وe-Fatura وإلغاؤها",
+        manageKvkk: "إدارة مدد الاحتفاظ وطلبات KVKK",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
@@ -16355,6 +16485,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     guests: guestsMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
+    compliance: complianceMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",
@@ -18485,6 +18616,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       configKey: "الإعداد",
       scopeType: "النطاق",
       scopeKey: "مفتاح النطاق",
+      facilityType: "نوع المنشأة",
+      endpointMode: "طريقة الإرسال",
+      enabled: "مفعّل",
+      eventKind: "نوع البلاغ",
+      documentType: "نوع وثيقة الهوية",
+      documentKind: "نوع المستند",
+      documentNumber: "رقم المستند",
+      fiscalYear: "السنة المالية",
+      seriesPrefix: "بادئة السلسلة",
+      wasStatus: "الحالة السابقة",
+      recordCategory: "فئة السجل",
+      retentionDays: "مدة الاحتفاظ (أيام)",
+      wasRetentionDays: "المدة السابقة (أيام)",
+      requestType: "نوع الطلب",
+      dueOn: "موعد الرد",
+      anonymized: "تمت إزالة الهوية",
       instalments: "الأقساط",
       instalmentsAdded: "الأقساط المضافة",
       instalmentsWithdrawn: "الأقساط المسحوبة",
@@ -18680,6 +18827,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       deduction_rule: {
         revised: "عُدّلت قاعدة خصم",
       },
+      kbs_settings: {
+        saved: "تم حفظ إعدادات KBS",
+      },
+      kbs_identity: {
+        revealed: "قراءة رقم الهوية لإعداد بلاغ KBS",
+      },
+      kbs_dispatch: {
+        recorded: "تم إعداد بلاغ KBS",
+        moved: "تغيّرت حالة بلاغ KBS",
+      },
+      gib_series: {
+        configured: "تم إعداد سلسلة المستندات",
+      },
+      gib_document: {
+        issued: "تم إصدار مستند e-Arşiv/e-Fatura",
+        moved: "تغيّرت حالة المستند",
+        cancelled: "تم إلغاء المستند",
+      },
+      kvkk_retention: {
+        set: "تم تحديد مدة الاحتفاظ",
+      },
+      kvkk_request: {
+        opened: "تم تسجيل طلب KVKK",
+        resolved: "تم الرد على طلب KVKK",
+      },
       time_entry: {
         approved: "اعتُمد سجل حضور",
       },
@@ -18829,6 +19001,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory_item: "صنف مخزون",
       inventory_movement: "حركة مخزون",
       inventory_stock_count: "جرد مخزون",
+      kbs_dispatch: "بلاغ KBS",
+      gib_series: "سلسلة المستندات",
+      gib_document: "مستند e-Arşiv/e-Fatura",
+      kvkk_retention_policy: "مدة الاحتفاظ",
+      kvkk_request: "طلب KVKK",
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -19117,6 +19294,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       integrations: "التكاملات",
       branding: "الهوية البصرية",
       "data-export": "تصدير البيانات",
+      compliance: "الامتثال (تركيا)",
       import: "الاستيراد",
       ledger: "دفتر الأستاذ",
       "audit-log": "سجل التدقيق",

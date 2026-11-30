@@ -161,6 +161,7 @@ describe("every catalogue parses", () => {
                 cost: "₺12,50",
                 count: 2,
                 rule: "x",
+                field: "x",
                 filename: "x.csv",
                 calendar: 31,
                 currency: "TRY",
@@ -286,6 +287,7 @@ describe("every catalogue parses", () => {
                 when: "16 Sep",
                 who: "x",
                 width: 300,
+                year: 2026,
                 zone: "Europe/Istanbul",
               }),
             ).not.toThrow();

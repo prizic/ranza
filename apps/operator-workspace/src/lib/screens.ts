@@ -22,6 +22,7 @@ import {
   LogOut,
   Palette,
   Settings,
+  ShieldCheck,
   Sparkles,
   Upload,
   Users,
@@ -128,6 +129,14 @@ export const FRONT_DESK_WORK = [
   "front_desk.check_out",
   "front_desk.cancel",
   "front_desk.amend",
+] as const;
+
+/** What the Turkey pack's screen is for: any one of its four permissions opens it. */
+export const COMPLIANCE_WORK = [
+  "compliance.view",
+  "compliance.kbs",
+  "compliance.gib",
+  "compliance.kvkk",
 ] as const;
 
 export const ROOM_WORK = [
@@ -405,6 +414,20 @@ export const SCREENS: Screen[] = [
     module: "human_resources",
     icon: Briefcase,
     blueprint: "5.11",
+    built: true,
+    section: "management",
+  },
+  // The Turkey pack (ADR 0083): police identity reporting, e-Arsiv and e-Fatura,
+  // and KVKK. Gated by all five of blueprint 3.5's gates, so a Property outside
+  // Turkey, or an Organization that never bought the pack, is not offered it.
+  {
+    segment: "compliance",
+    capability: "turkey_pack",
+    permission: COMPLIANCE_WORK,
+    requires: "turkey_pack",
+    module: "turkey_pack",
+    icon: ShieldCheck,
+    blueprint: "10.1",
     built: true,
     section: "management",
   },

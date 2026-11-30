@@ -151,6 +151,20 @@ with a host adapter, because a platform module may not name a Property or a Stay
 
 ## Phase 5 — Ecosystem and optimization
 
+**Turkey regional pack: partial, proposed.** A Property with the `turkey_pack`
+capability reports each Guest's identity (KBS), issues e-Arşiv and e-Fatura
+documents from a Folio and answers KVKK requests, on the Compliance screen
+(`packages/ranza/turkey-pack`, migrations `…023500` to `…023700`,
+[ADR 0083](adr/0083-turkey-regional-pack-kbs-gib-efatura-and-kvkk.md), rows
+`TR-*` in [`docs/features/turkey-pack`](features/turkey-pack/edge-cases.csv), all
+proposed). **What stands is the part that does not need a contract:** a masked
+ledger, numbering under a lock, totals recomputed in the database, the thirty
+days of a request, and erasure through Guest 360's own function. **What does not
+stand:** the KBS XML is Ranza's own design, the UBL tax codes and the unnamed
+buyer's identifier were not checked against GİB's lists, and no transport is
+wired in the host, so every Property exports files and a person records the
+outcome (`TR-DEF-01`). Fiscal documents are in lira only (`TR-DEF-02`).
+
 **Webhooks: done, proposed.** The first integration is an outbound webhook an
 Organization registers: an HTTPS address and chosen events, delivered signed by
 the worker on a bounded retry schedule, with what failed on the Integrations
@@ -166,8 +180,8 @@ INT-S1-62, INT-S1-63), one delivery on the wire per endpoint without strict
 order (INT-S1-76) and the address a viewer is shown (INT-S1-67). The screen was
 re-audited against UX findings INTEGRATIONS-01 to -12 (RANZ-72).
 
-Not started: External payments · Channel and distribution integrations (and KBS,
-e-Arşiv and messaging, which need a contract and credentials) · Door locks and
+Not started: External payments · Channel and distribution integrations (and
+messaging, which needs a contract and credentials; KBS and e-Arşiv are above) · Door locks and
 specialized devices · Advanced forecasting and revenue optimization · Native
 applications only where validated · Public APIs, integration catalog · Reusable
 Platform Module publication **only when a second real product requires it**

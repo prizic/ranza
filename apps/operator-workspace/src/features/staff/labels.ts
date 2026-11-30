@@ -83,6 +83,10 @@ export const PERMISSION_CATALOGUE = [
   "tasks.view",
   "tasks.manage",
   "tasks.handover",
+  "compliance.view",
+  "compliance.kbs",
+  "compliance.gib",
+  "compliance.kvkk",
 ] as const;
 
 export type ShippedRole = (typeof SHIPPED_ROLES)[number];
@@ -158,6 +162,10 @@ const MESSAGE_KEYS = {
   "hr.manage": "manageHr",
   "hr.manage_payroll": "manageHrPayroll",
   "hr.approve_payroll": "approveHrPayroll",
+  "compliance.view": "viewCompliance",
+  "compliance.kbs": "manageKbs",
+  "compliance.gib": "manageGib",
+  "compliance.kvkk": "manageKvkk",
   "integrations.view": "viewIntegrations",
   "integrations.manage": "manageIntegrations",
   "branding.manage": "manageBranding",
@@ -277,6 +285,10 @@ export const PERMISSION_SECTIONS = [
       "data_export.read",
       "data_export.create",
       "import.run",
+      "compliance.view",
+      "compliance.kbs",
+      "compliance.gib",
+      "compliance.kvkk",
     ],
   },
 ] as const satisfies readonly {

@@ -42,6 +42,7 @@
     "@ranza/reservations": "workspace:*",
     "@ranza/staff": "workspace:*",
     "@ranza/stays": "workspace:*",
+    "@ranza/turkey-pack": "workspace:*",
     "@ranza/ui": "workspace:*",
     "@tanstack/react-query": "5.103.0",
     "@tanstack/react-table": "^8.21.3",

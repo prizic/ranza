@@ -82,6 +82,12 @@ export interface FolioBilling {
   deposit: DepositSummary | null;
   /** Where the viewer reads and prints this Folio's receipt; null when they may not. */
   receiptHref: string | null;
+  /**
+   * Where the viewer issues an e-Arşiv or e-Fatura for this Folio (ADR 0083):
+   * set only where the pack is on at the Property and the role holds
+   * `compliance.gib`, and absent everywhere else.
+   */
+  invoiceHref?: string | null;
   switchBaseHref: string;
   mayAdjust: boolean;
   mayRefund: boolean;
@@ -131,6 +137,7 @@ export function FolioPanel({
   const t = useTranslations();
   const f = useTranslations("finance");
   const b = useTranslations("billing");
+  const compliance = useTranslations("compliance");
   const open = folio.status === "open";
   const canReverseCharge = mayReverseCharge ?? mayReverse ?? false;
   const canReversePayment = mayReversePayment ?? false;
@@ -559,6 +566,18 @@ export function FolioPanel({
             prefetch={false}
           >
             {b("receipt.open")}
+          </Link>
+        </p>
+      ) : null}
+      {billing?.invoiceHref ? (
+        <p className="mt-3">
+          <Link
+            className="font-medium text-primary hover:underline"
+            data-testid="issue-fiscal-document-link"
+            href={billing.invoiceHref}
+            prefetch={false}
+          >
+            {compliance("issueFromFolio")}
           </Link>
         </p>
       ) : null}

@@ -70,6 +70,14 @@ model User {
   portalInvitationsSent   GuestPortalInvitation[]  @relation("GuestPortalInvitationAuthor")
   portalInvitationsTaken  GuestPortalInvitation[]  @relation("GuestPortalInvitationAcceptor")
   portalInvitationsPulled GuestPortalInvitation[]  @relation("GuestPortalInvitationRevoker")
+  trKbsSettingsSaved      TrKbsSetting[]           @relation("TrKbsSettingAuthor")
+  trKbsDispatchesMade     TrKbsDispatch[]          @relation("TrKbsDispatchAuthor")
+  trGibSeriesMade         TrGibSeries[]            @relation("TrGibSeriesAuthor")
+  trGibDocumentsIssued    TrGibDocument[]          @relation("TrGibDocumentIssuer")
+  trGibDocumentEventsMade TrGibDocumentEvent[]     @relation("TrGibDocumentEventAuthor")
+  trKvkkRetentionSet      TrKvkkRetentionPolicy[]  @relation("TrKvkkRetentionAuthor")
+  trKvkkRequestsOpened    TrKvkkRequest[]          @relation("TrKvkkRequestOpener")
+  trKvkkRequestsClosed    TrKvkkRequest[]          @relation("TrKvkkRequestCloser")
 
   @@map("users")
 }
@@ -123,6 +131,8 @@ model Organization {
   brand                OrganizationBrand?
   brandDomains         BrandCustomDomain[]
   featureConfigurations FeatureConfiguration[]
+  trKvkkRetention      TrKvkkRetentionPolicy[]
+  trKvkkRequests       TrKvkkRequest[]
 
   @@map("organizations")
 }
@@ -190,6 +200,9 @@ model Property {
   hrEmployees          HrEmployee[]
   hrShifts             HrShift[]
   hrTimeEntries        HrTimeEntry[]
+  trKbsSettings        TrKbsSetting[]
+  trKbsDispatches      TrKbsDispatch[]
+  trGibSeries          TrGibSeries[]
 
   @@unique([id, organizationId])
   @@index([organizationId], map: "properties_organization_idx")
@@ -823,6 +836,8 @@ model Guest {
   /// is not worth its writes.
   particulars     GuestParticulars[]
   portalInvites   GuestPortalInvitation[]
+  trKbsDispatches TrKbsDispatch[]
+  trKvkkRequests  TrKvkkRequest[]
 
   /// What a Reservation's composite foreign key resolves against, so a
   /// Reservation naming another Organization's Guest is unrepresentable rather
@@ -1086,6 +1101,7 @@ model Stay {
   announcementAcknowledgments AnnouncementAcknowledgment[]
   leaveRequests   AttendanceLeaveRequest[]
   maintenanceRequests MaintenanceRequest[]
+  trKbsDispatches TrKbsDispatch[]
 
   // The composite foreign key above forces property and organization to be the
   // Reservation's own, so uniqueness across the three is uniqueness on
@@ -1192,6 +1208,7 @@ model Folio {
   maintenanceCharges MaintenanceRequestCharge[]
   receipts           FolioReceipt[]
   depositEvents      SecurityDepositEvent[]
+  trGibDocuments     TrGibDocument[]
 
   @@unique([id, propertyId, organizationId])
   /// One PRIMARY Folio per Stay. Split Folios (blueprint 5.9) are secondary.
@@ -2686,4 +2703,209 @@ model MaintenanceAttachment {
 
   @@index([maintenanceRequestId, createdAt])
   @@map("maintenance_attachments")
+}
+
+/// A Property's KBS (police identity reporting) configuration: its facility
+/// code, what kind of facility it is and how reports leave. Off until enabled.
+/// Written only by `app.tr_kbs_save_settings` (ADR 0083). The checks, the policy
+/// and the function are hand-written in the migration.
+model TrKbsSetting {
+  propertyId     String   @id @map("property_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  facilityCode   String   @map("facility_code")
+  /// `hotel`, `dormitory`, `hostel` or `apart`.
+  facilityType   String   @map("facility_type")
+  /// `xml_export`, `sandbox_http` or `live_http`.
+  endpointMode   String   @map("endpoint_mode")
+  enabled        Boolean  @default(false)
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_kbs_settings_property_fkey")
+  author   User?    @relation("TrKbsSettingAuthor", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organizationId], map: "tr_kbs_settings_organization_idx")
+  @@map("tr_kbs_settings")
+}
+
+/// The KBS submission ledger: one row per report of a Guest's check-in,
+/// check-out or room change. Never deleted. The identity number is kept
+/// masked and the payload hash is of the payload as sent; the full number is
+/// read when the report is built, by `app.tr_kbs_identity_for_stay`, and is
+/// not kept here (ADR 0083). Written by `app.tr_kbs_record_dispatch` and moved
+/// by `app.tr_kbs_mark_dispatch`.
+model TrKbsDispatch {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String    @map("organization_id") @db.Uuid
+  propertyId           String    @map("property_id") @db.Uuid
+  stayId               String    @map("stay_id") @db.Uuid
+  guestId              String    @map("guest_id") @db.Uuid
+  /// `check_in`, `check_out` or `room_change`.
+  eventKind            String    @map("event_kind")
+  /// `tc_kimlik`, `passport` or `foreign_id`.
+  documentType         String    @map("document_type")
+  documentNumberMasked String    @map("document_number_masked")
+  payloadSha256        String    @map("payload_sha256")
+  payloadXml           String    @map("payload_xml")
+  /// `pending`, `submitted`, `acknowledged` or `failed`.
+  status               String    @default("pending")
+  externalReference    String?   @map("external_reference")
+  errorMessage         String?   @map("error_message")
+  attemptCount         Int       @default(0) @map("attempt_count")
+  idempotencyKey       String    @map("idempotency_key")
+  createdBy            String    @map("created_by") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  submittedAt          DateTime? @map("submitted_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_kbs_dispatches_property_fkey")
+  stay     Stay     @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_kbs_dispatches_stay_fkey")
+  guest    Guest    @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_kbs_dispatches_guest_fkey")
+  author   User     @relation("TrKbsDispatchAuthor", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, idempotencyKey], map: "tr_kbs_dispatches_key_unique")
+  @@index([propertyId, createdAt(sort: Desc)], map: "tr_kbs_dispatches_property_idx")
+  @@index([stayId, eventKind], map: "tr_kbs_dispatches_stay_idx")
+  @@index([propertyId, status], map: "tr_kbs_dispatches_open_idx", where: raw("status = ANY (ARRAY['pending'::text, 'failed'::text])"))
+  @@map("tr_kbs_dispatches")
+}
+
+/// The numbering of one kind of GIB document at a Property in a fiscal year,
+/// with its issuer. `lastSequence` moves only inside
+/// `app.tr_gib_issue_document`, under this row's lock (ADR 0083).
+model TrGibSeries {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  propertyId      String   @map("property_id") @db.Uuid
+  fiscalYear      Int      @map("fiscal_year")
+  /// `e_arsiv`, `e_fatura` or `e_mustahsil`.
+  documentKind    String   @map("document_kind")
+  seriesPrefix    String   @map("series_prefix")
+  lastSequence    Int      @default(0) @map("last_sequence")
+  issuerVkn       String   @map("issuer_vkn")
+  issuerTitle     String   @map("issuer_title")
+  issuerTaxOffice String   @map("issuer_tax_office")
+  createdBy       String?  @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  property  Property        @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_series_property_fkey")
+  author    User?           @relation("TrGibSeriesAuthor", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  documents TrGibDocument[]
+
+  @@unique([id, organizationId, propertyId], map: "tr_gib_series_id_scope_key")
+  @@unique([organizationId, propertyId, fiscalYear, documentKind, seriesPrefix], map: "tr_gib_series_unique")
+  @@map("tr_gib_series")
+}
+
+/// The fiscal record: an e-Arsiv or e-Fatura document with the UBL-TR XML it
+/// says, its hash and its number. Never changed and never deleted; its status
+/// moves and a cancellation keeps the number (ADR 0083).
+model TrGibDocument {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  seriesId       String    @map("series_id") @db.Uuid
+  folioId        String    @map("folio_id") @db.Uuid
+  documentKind   String    @map("document_kind")
+  sequenceNumber Int       @map("sequence_number")
+  /// Prefix, four-digit year and nine digits: `RNZ2026000000001`.
+  documentNumber String    @map("document_number")
+  ettn           String    @unique(map: "tr_gib_documents_ettn_key") @db.Uuid
+  buyerName      String    @map("buyer_name")
+  buyerTaxId     String?   @map("buyer_tax_id")
+  buyerTaxOffice String?   @map("buyer_tax_office")
+  currency       String    @db.Char(3)
+  subtotalMinor  BigInt    @map("subtotal_minor")
+  taxMinor       BigInt    @map("tax_minor")
+  totalMinor     BigInt    @map("total_minor")
+  ublTrXml       String    @map("ubl_tr_xml")
+  xmlSha256      String    @map("xml_sha256")
+  /// `issued`, `submitted`, `accepted` or `cancelled`.
+  status         String    @default("issued")
+  cancelledAt    DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelReason   String?   @map("cancel_reason")
+  idempotencyKey String?   @map("idempotency_key")
+  issuedBy       String    @map("issued_by") @db.Uuid
+  issuedAt       DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  series   TrGibSeries         @relation(fields: [seriesId, organizationId, propertyId], references: [id, organizationId, propertyId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_series_fkey")
+  folio    Folio               @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_folio_fkey")
+  issuer   User                @relation("TrGibDocumentIssuer", fields: [issuedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  events   TrGibDocumentEvent[]
+
+  @@unique([id, organizationId, propertyId], map: "tr_gib_documents_id_scope_key")
+  @@unique([organizationId, documentNumber], map: "tr_gib_documents_number_key")
+  @@unique([seriesId, sequenceNumber], map: "tr_gib_documents_sequence_key")
+  @@unique([folioId], map: "tr_gib_documents_one_live_per_folio_idx", where: raw("status <> 'cancelled'"))
+  @@unique([organizationId, idempotencyKey], map: "tr_gib_documents_key_idx", where: raw("idempotency_key IS NOT NULL"))
+  @@index([propertyId, issuedAt(sort: Desc)], map: "tr_gib_documents_property_idx")
+  @@map("tr_gib_documents")
+}
+
+/// What happened to a fiscal document: issued, sent, accepted, cancelled.
+/// Append-only (ADR 0083).
+model TrGibDocumentEvent {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  propertyId        String   @map("property_id") @db.Uuid
+  documentId        String   @map("document_id") @db.Uuid
+  eventKind         String   @map("event_kind")
+  reason            String?
+  externalReference String?  @map("external_reference")
+  createdBy         String   @map("created_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  document TrGibDocument @relation(fields: [documentId, organizationId, propertyId], references: [id, organizationId, propertyId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_document_events_document_fkey")
+  author   User          @relation("TrGibDocumentEventAuthor", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([documentId, createdAt], map: "tr_gib_document_events_document_idx")
+  @@map("tr_gib_document_events")
+}
+
+/// How long an Organization keeps each category of record, and why. Written
+/// only by `app.tr_kvkk_set_retention` (ADR 0083).
+model TrKvkkRetentionPolicy {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  recordCategory String   @map("record_category")
+  retentionDays  Int      @map("retention_days")
+  legalBasis     String   @map("legal_basis")
+  updatedBy      String?  @map("updated_by") @db.Uuid
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  author       User?        @relation("TrKvkkRetentionAuthor", fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([organizationId, recordCategory], map: "tr_kvkk_retention_unique")
+  @@map("tr_kvkk_retention_policies")
+}
+
+/// The register of requests under KVKK article 11, each with its statutory
+/// thirty days. Never deleted; only its answer moves (ADR 0083).
+model TrKvkkRequest {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String    @map("organization_id") @db.Uuid
+  guestId               String    @map("guest_id") @db.Uuid
+  /// `access`, `rectification`, `erasure`, `objection` or `portability`.
+  requestType           String    @map("request_type")
+  /// `open`, `in_review`, `fulfilled` or `rejected_legal_hold`.
+  status                String    @default("open")
+  receivedOn            DateTime  @map("received_on") @db.Date
+  dueOn                 DateTime  @map("due_on") @db.Date
+  requestNote           String?   @map("request_note")
+  resolutionNote        String?   @map("resolution_note")
+  linkedAnonymizationAt DateTime? @map("linked_anonymization_at") @db.Timestamptz(6)
+  openedBy              String    @map("opened_by") @db.Uuid
+  closedBy              String?   @map("closed_by") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedAt              DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  guest        Guest        @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_kvkk_requests_guest_fkey")
+  opener       User         @relation("TrKvkkRequestOpener", fields: [openedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  closer       User?        @relation("TrKvkkRequestCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organizationId, dueOn], map: "tr_kvkk_requests_open_idx", where: raw("status = ANY (ARRAY['open'::text, 'in_review'::text])"))
+  @@index([guestId], map: "tr_kvkk_requests_guest_idx")
+  @@map("tr_kvkk_requests")
 }

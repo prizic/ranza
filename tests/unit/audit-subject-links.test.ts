@@ -28,6 +28,7 @@ const ALL: SubjectReach = {
   guests: true,
   ledger: true,
   inventory: true,
+  compliance: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -71,6 +72,11 @@ const OPENS: Record<string, string> = {
   inventory_item: "/en/inventory?property=p1",
   inventory_movement: "/en/inventory?property=p1",
   inventory_stock_count: "/en/inventory?property=p1",
+  kbs_dispatch: "/en/compliance?property=p1&tab=kbs",
+  gib_series: "/en/compliance?property=p1&tab=gib",
+  gib_document: "/en/compliance?property=p1&tab=gib",
+  kvkk_retention_policy: "/en/compliance?property=p1&tab=kvkk",
+  kvkk_request: "/en/compliance?property=p1&tab=kvkk",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [
