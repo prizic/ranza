@@ -100,8 +100,10 @@ two thousand rows does not fit in one request.
   line.** A plan is a Resident's and runs until the day they leave
   (IMP-S3-04). Without a first date it is due on the day of the month they
   moved in, from the Property's today on, so somebody who moved in on the 1st
-  keeps paying on the 1st and the worker charges nothing on the day of the
-  import on top of the balance (IMP-S3-01, IMP-S3-02). Without a number of
+  keeps paying on the 1st. The worker's pass on the day of the import charges
+  an instalment only when that is the day of the month they moved in, and
+  then it is that month's share of what is still to pay, not a charge on top
+  of the balance (IMP-S3-01, IMP-S3-02). Without a number of
   instalments it is the booking dialog's split. A schedule that does not fit
   between today and the leaving day is wrong at the preview, never trimmed
   (IMP-S3-05). A balance is carried only for somebody the import checks in,
@@ -143,8 +145,9 @@ two thousand rows does not fit in one request.
   carry what they owe, and nothing to say what is missing. A refused row
   that names its step is put right and imported again from the same file.
 - **The first instalment on the day of the import**, the booking dialog's
-  default for a new arrival. For somebody already living there it charges a
-  month on import day on top of the balance carried over from before.
+  default for a new arrival. For somebody already living there it moves the
+  day they pay to whichever day the import happened to run, and charges a
+  month that day whatever day of the month they pay on.
 - **Reading an amount in the importer's screen language.** The person
   uploading is not always the person who typed the file, and `1.250` is 1,250
   in one and 1.25 in the other: a wrong amount that looks right.

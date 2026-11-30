@@ -154,6 +154,12 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
             "Taksitle yalnızca öğrenciler öder. Misafir gecelik öder.",
         },
       },
+      outcomes: {
+        people: {
+          not_permitted:
+            "Bu tesiste kayıt oluşturma yetkiniz yok. Rolünüze eklemesi için sahibe başvurun.",
+        },
+      },
       detail: { openReservations: "Kayıtlar'ı aç" },
     },
   },
@@ -280,6 +286,12 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
             "Only a Student pays by instalments. A Guest pays by the night.",
         },
       },
+      outcomes: {
+        people: {
+          not_permitted:
+            "You do not have the permission to take registrations at this Property. Ask an owner to add it to your role.",
+        },
+      },
       detail: { openReservations: "Open Registrations" },
     },
   },
@@ -397,6 +409,12 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
           unknown_stay_type: "اكتب طالب أو ضيف.",
           plan_needs_resident:
             "يدفع الطالب وحده بالأقساط، والضيف يدفع بالليلة.",
+        },
+      },
+      outcomes: {
+        people: {
+          not_permitted:
+            "ليست لديك صلاحية التسجيل في هذه المنشأة. اطلب من المالك إضافتها إلى دورك.",
         },
       },
       detail: { openReservations: "فتح التسجيلات" },

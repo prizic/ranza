@@ -17,7 +17,11 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { nextMonthlyDay } from "../../apps/operator-workspace/src/features/front-office/payment-plan-split";
+import {
+  addMonths,
+  nextMonthlyDay,
+  nightsBetween,
+} from "../../apps/operator-workspace/src/features/front-office/payment-plan-split";
 import {
   createImportRun,
   type ImportRunDeps,
@@ -98,9 +102,15 @@ async function staged(
   return preview.importId;
 }
 
-async function runToTheEnd(userId: string, importId: string): Promise<number> {
+async function runToTheEnd(
+  userId: string,
+  importId: string,
+  runner = run,
+): Promise<number> {
   let passes = 0;
-  while ((await run.importNext(userId, importId)) === "importing") passes += 1;
+  while ((await runner.importNext(userId, importId)) === "importing") {
+    passes += 1;
+  }
   return passes + 1;
 }
 
@@ -952,7 +962,7 @@ describe("a file of people", () => {
         propertyId: billing,
         fileName: "odalar.csv",
         bytes: csv(
-          ...[201, 202, 203, 204].map((number) => `;2;${number};1;Hayır;`),
+          ...[201, 202, 203, 204, 205].map((number) => `;2;${number};1;Hayır;`),
         ),
       });
       if (rooms.status !== "staged") throw new Error(rooms.status);
@@ -1026,6 +1036,73 @@ describe("a file of people", () => {
       expect(unreported).toEqual([]);
     });
 
+    it("IMP-S3-02: on the day of the month they moved in, that month's instalment is charged and nothing more", async () => {
+      // A year ago to the day, so this month's instalment falls due today.
+      // On a 29 February a year back has no such day, and this says so.
+      const movedIn = addMonths(today, -12);
+      expect(nextMonthlyDay(movedIn, today), "no anniversary today").toBe(
+        today,
+      );
+      await imported(
+        MANAGER,
+        money(
+          `Deniz Er;203;${typed(-nightsBetween(movedIn, today))};${typed(150)};;30.000,00;;;4.500,00`,
+        ),
+        run,
+        billing,
+      );
+      const plan = await planOn(room["203"]!);
+      expect(plan[0]?.dueOn).toBe(today);
+
+      await poster.postDueInstalments();
+      const lines = await linesOn(room["203"]!);
+      expect(lines).toHaveLength(2);
+      expect(lines[0]).toMatchObject({
+        description: "Balance carried over",
+        amountMinor: 450_000,
+      });
+      expect(lines[1]).toMatchObject({
+        amountMinor: plan[0]!.amountMinor,
+        currency: "TRY",
+      });
+      // What was charged is the balance and this month's share, no more.
+      expect(lines.reduce((sum, line) => sum + line.amountMinor, 0)).toBe(
+        450_000 + plan[0]!.amountMinor,
+      );
+      expect(unreported).toEqual([]);
+    });
+
+    it("IMP-S3-05: a schedule that fitted at the preview and no longer fits is refused at the import", async () => {
+      // Previewed with the first instalment due today, and imported once the
+      // Property's day has moved on: the import judges it against its own day.
+      const staged = await stagedPeople(
+        MANAGER,
+        money(
+          `Cem Ok;205;${typed(-40)};${typed(150)};;30.000,00;3;${typed(0)};`,
+        ),
+        run,
+        billing,
+      );
+      expect((await imports.getImport(MANAGER, staged))?.counts).toMatchObject({
+        ready: 1,
+      });
+      const tomorrow = runWith({
+        imports: {
+          ...imports,
+          propertyDay: async (userId, propertyId) => {
+            const day = await imports.propertyDay(userId, propertyId);
+            return day && { ...day, today: shifted(1) };
+          },
+        },
+      });
+      await imports.startImport(MANAGER, staged);
+      await runToTheEnd(MANAGER, staged, tomorrow);
+      expect((await imports.getImport(MANAGER, staged))?.rows[0]).toMatchObject(
+        { state: "refused", outcome: "first_due_before_today" },
+      );
+      expect(await bookingsOn(room["205"]!)).toEqual([]);
+    });
+
     it("IMP-S3-07: a person whose balance is refused is not booked and the row names the permission", async () => {
       const row = `Nur Ay;204;${typed(-40)};${typed(150)};;;;;4.500,00`;
       const refused = await imported(IMPORT_DESK, money(row), run, billing);
@@ -1073,6 +1150,18 @@ describe("a file of people", () => {
       const importId = await imported(MANAGER, money(row), staleOffer);
       expect(
         (await imports.getImport(MANAGER, importId))?.rows[0],
+      ).toMatchObject({ state: "refused", outcome: "no_billing" });
+      expect(await bookingsOn(room["unbilled/111"]!)).toEqual([]);
+
+      // A balance alone has no plan to refuse it: the check-in opens no Folio
+      // to carry it, and the row is refused for that.
+      const balanceOnly = await imported(
+        MANAGER,
+        money(`Kerem Ak;111;${typed(-40)};${typed(100)};;;;;500`),
+        staleOffer,
+      );
+      expect(
+        (await imports.getImport(MANAGER, balanceOnly))?.rows[0],
       ).toMatchObject({ state: "refused", outcome: "no_billing" });
       expect(await bookingsOn(room["unbilled/111"]!)).toEqual([]);
     });

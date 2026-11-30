@@ -118,8 +118,8 @@ function spread(
 /**
  * The first day from `today` on that falls on `firstNight`'s day of the
  * month, or `firstNight` itself when it is later (IMP-S3-01). Somebody who
- * moved in on the 1st keeps paying on the 1st, so an import does not charge a
- * month on the day it runs on top of the balance carried over from before.
+ * moved in on the 1st keeps paying on the 1st, so an import does not move the
+ * day they pay to the day it runs. On that day itself the month is due today.
  */
 export function nextMonthlyDay(firstNight: string, today: string): string {
   let months = 0;

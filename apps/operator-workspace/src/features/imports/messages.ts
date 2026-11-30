@@ -234,32 +234,34 @@ const en = {
         "You do not have the permission to book at this Property. Ask an owner to add it to your role.",
       invalid:
         "The Property refused this person's details as they are written.",
-      failed: "Something went wrong on this row. Nobody was booked.",
-      bed_taken: "This bed was booked for somebody else since the preview.",
+      failed: "Something went wrong on this row. This person was not added.",
+      bed_taken: "Somebody else took this bed since the preview.",
       not_admitted: "This room admits the other gender.",
       price_changed:
-        "This bed's price changed while importing. Upload this row again to book it at the new price.",
+        "This bed's price changed while importing. Upload this row again to import it at the new price.",
       not_in_service: "This room or bed is out of service over these nights.",
       already_left: "They had left by the time the import ran.",
       no_such_place: "This room or bed is no longer at the Property.",
       no_billing:
-        "This Property keeps no accounts, so the plan or the balance could not be made. Nobody was booked.",
+        "This Property keeps no accounts, so the plan or the balance could not be made. This person was not added.",
       check_in_not_permitted:
-        "Somebody who already lives here is checked in, and you do not have the permission to check in. Ask an owner to add it to your role. Nobody was booked.",
-      check_in_refused: "They could not be checked in. Nobody was booked.",
-      occupied: "Somebody is in this room or bed already. Nobody was booked.",
+        "Somebody who already lives here is checked in, and you do not have the permission to check in. Ask an owner to add it to your role. This person was not added.",
+      check_in_refused:
+        "They could not be checked in. This person was not added.",
+      occupied:
+        "Somebody is in this room or bed already. This person was not added.",
       balance_not_permitted:
-        "Carrying a balance over needs the permission to post charges. Ask an owner to add it to your role. Nobody was booked.",
+        "Carrying a balance over needs the permission to post charges. Ask an owner to add it to your role. This person was not added.",
       instalments_after_leaving:
-        "The plan's instalments ran past the day they leave. Nobody was booked.",
+        "The plan's instalments ran past the day they leave. This person was not added.",
       first_due_before_today:
-        "The first instalment fell before today by the time the import ran. Nobody was booked.",
+        "The first instalment fell before today by the time the import ran. This person was not added.",
       first_due_after_leaving:
-        "The first instalment fell after the day they leave. Nobody was booked.",
+        "The first instalment fell after the day they leave. This person was not added.",
       more_instalments_than_amount:
-        "The amount was too small to share into this many instalments. Nobody was booked.",
+        "The amount was too small to share into this many instalments. This person was not added.",
       balance_before_moving_in:
-        "Only somebody who already lives here owes from before. Nobody was booked.",
+        "Only somebody who already lives here owes from before. This person was not added.",
     },
   },
   failed: {
@@ -496,7 +498,7 @@ const tr: ImportsMessages = {
       not_permitted:
         "Bu tesiste rezervasyon yapma yetkiniz yok. Rolünüze eklemesi için sahibe başvurun.",
       invalid: "Tesis bu kişinin bilgilerini yazıldığı haliyle kabul etmedi.",
-      failed: "Bu satırda bir sorun oluştu. Kimse için rezervasyon yapılmadı.",
+      failed: "Bu satırda bir sorun oluştu. Bu kişi eklenmedi.",
       bed_taken: "Bu yatak önizlemeden sonra başka biri için ayrıldı.",
       not_admitted: "Bu oda diğer cinsiyete açık.",
       price_changed:
@@ -505,25 +507,23 @@ const tr: ImportsMessages = {
       already_left: "Aktarım çalıştığında bu kişi ayrılmıştı.",
       no_such_place: "Bu oda ya da yatak artık tesiste yok.",
       no_billing:
-        "Bu tesis hesap tutmuyor; plan ya da devreden borç oluşturulamadı. Kimse için rezervasyon yapılmadı.",
+        "Bu tesis hesap tutmuyor; plan ya da devreden borç oluşturulamadı. Bu kişi eklenmedi.",
       check_in_not_permitted:
-        "Zaten burada kalan birinin girişi yapılır ve sizin giriş yapma yetkiniz yok. Rolünüze eklemesi için sahibe başvurun. Kimse için rezervasyon yapılmadı.",
-      check_in_refused:
-        "Bu kişinin girişi yapılamadı. Kimse için rezervasyon yapılmadı.",
-      occupied:
-        "Bu oda ya da yatakta zaten biri var. Kimse için rezervasyon yapılmadı.",
+        "Zaten burada kalan birinin girişi yapılır ve sizin giriş yapma yetkiniz yok. Rolünüze eklemesi için sahibe başvurun. Bu kişi eklenmedi.",
+      check_in_refused: "Bu kişinin girişi yapılamadı. Bu kişi eklenmedi.",
+      occupied: "Bu oda ya da yatakta zaten biri var. Bu kişi eklenmedi.",
       balance_not_permitted:
-        "Borcu devretmek ücret işleme yetkisi ister. Rolünüze eklemesi için sahibe başvurun. Kimse için rezervasyon yapılmadı.",
+        "Borcu devretmek ücret işleme yetkisi ister. Rolünüze eklemesi için sahibe başvurun. Bu kişi eklenmedi.",
       instalments_after_leaving:
-        "Planın taksitleri kişinin ayrılacağı günü aştı. Kimse için rezervasyon yapılmadı.",
+        "Planın taksitleri kişinin ayrılacağı günü aştı. Bu kişi eklenmedi.",
       first_due_before_today:
-        "Aktarım çalıştığında ilk taksit bugünden önceye düşmüştü. Kimse için rezervasyon yapılmadı.",
+        "Aktarım çalıştığında ilk taksit bugünden önceye düşmüştü. Bu kişi eklenmedi.",
       first_due_after_leaving:
-        "İlk taksit kişinin ayrılacağı günden sonraya düştü. Kimse için rezervasyon yapılmadı.",
+        "İlk taksit kişinin ayrılacağı günden sonraya düştü. Bu kişi eklenmedi.",
       more_instalments_than_amount:
-        "Tutar bu kadar taksite bölünemeyecek kadar küçüktü. Kimse için rezervasyon yapılmadı.",
+        "Tutar bu kadar taksite bölünemeyecek kadar küçüktü. Bu kişi eklenmedi.",
       balance_before_moving_in:
-        "Önceden borç yalnızca zaten burada kalan birinde olur. Kimse için rezervasyon yapılmadı.",
+        "Önceden borç yalnızca zaten burada kalan birinde olur. Bu kişi eklenmedi.",
     },
   },
   failed: {
@@ -743,32 +743,32 @@ const ar: ImportsMessages = {
       not_permitted:
         "ليست لديك صلاحية الحجز في هذه المنشأة. اطلب من المالك إضافتها إلى دورك.",
       invalid: "رفضت المنشأة بيانات هذا الشخص كما كُتبت.",
-      failed: "حدث خطأ في هذا الصف. لم يُحجز لأحد.",
-      bed_taken: "حُجز هذا السرير لشخص آخر بعد المعاينة.",
+      failed: "حدث خطأ في هذا الصف. لم يُضَف هذا الشخص.",
+      bed_taken: "أخذ شخص آخر هذا السرير بعد المعاينة.",
       not_admitted: "هذه الغرفة للجنس الآخر.",
       price_changed:
-        "تغيّر سعر هذا السرير أثناء الاستيراد. ارفع هذا الصف مجددًا ليُحجز بالسعر الجديد.",
+        "تغيّر سعر هذا السرير أثناء الاستيراد. ارفع هذا الصف مجددًا ليُستورد بالسعر الجديد.",
       not_in_service: "هذه الغرفة أو هذا السرير خارج الخدمة في هذه الليالي.",
       already_left: "كان هذا الشخص قد غادر عندما جرى الاستيراد.",
       no_such_place: "لم تعد هذه الغرفة أو هذا السرير في المنشأة.",
       no_billing:
-        "لا تمسك هذه المنشأة حسابات، فتعذّر إنشاء الخطة أو الرصيد. لم يُحجز لأحد.",
+        "لا تمسك هذه المنشأة حسابات، فتعذّر إنشاء الخطة أو الرصيد. لم يُضَف هذا الشخص.",
       check_in_not_permitted:
-        "من يقيم هنا من قبل يُسجَّل دخوله، وليست لديك صلاحية تسجيل الدخول. اطلب من المالك إضافتها إلى دورك. لم يُحجز لأحد.",
-      check_in_refused: "تعذّر تسجيل دخوله. لم يُحجز لأحد.",
-      occupied: "في هذه الغرفة أو هذا السرير أحد بالفعل. لم يُحجز لأحد.",
+        "من يقيم هنا من قبل يُسجَّل دخوله، وليست لديك صلاحية تسجيل الدخول. اطلب من المالك إضافتها إلى دورك. لم يُضَف هذا الشخص.",
+      check_in_refused: "تعذّر تسجيل دخوله. لم يُضَف هذا الشخص.",
+      occupied: "في هذه الغرفة أو هذا السرير أحد بالفعل. لم يُضَف هذا الشخص.",
       balance_not_permitted:
-        "ترحيل الرصيد يحتاج إلى صلاحية تسجيل الرسوم. اطلب من المالك إضافتها إلى دورك. لم يُحجز لأحد.",
+        "ترحيل الرصيد يحتاج إلى صلاحية تسجيل الرسوم. اطلب من المالك إضافتها إلى دورك. لم يُضَف هذا الشخص.",
       instalments_after_leaving:
-        "تجاوزت أقساط الخطة يوم المغادرة. لم يُحجز لأحد.",
+        "تجاوزت أقساط الخطة يوم المغادرة. لم يُضَف هذا الشخص.",
       first_due_before_today:
-        "صار القسط الأول قبل اليوم حين جرى الاستيراد. لم يُحجز لأحد.",
+        "صار القسط الأول قبل اليوم حين جرى الاستيراد. لم يُضَف هذا الشخص.",
       first_due_after_leaving:
-        "وقع القسط الأول بعد يوم المغادرة. لم يُحجز لأحد.",
+        "وقع القسط الأول بعد يوم المغادرة. لم يُضَف هذا الشخص.",
       more_instalments_than_amount:
-        "كان المبلغ أصغر من أن يُقسَّم على هذا العدد من الأقساط. لم يُحجز لأحد.",
+        "كان المبلغ أصغر من أن يُقسَّم على هذا العدد من الأقساط. لم يُضَف هذا الشخص.",
       balance_before_moving_in:
-        "لا يكون على أحد مبلغ من قبل إلا إن كان يقيم هنا. لم يُحجز لأحد.",
+        "لا يكون على أحد مبلغ من قبل إلا إن كان يقيم هنا. لم يُضَف هذا الشخص.",
     },
   },
   failed: {
