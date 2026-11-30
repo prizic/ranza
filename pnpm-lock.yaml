@@ -83,6 +83,9 @@ importers:
       '@ranza/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@ranza/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ranza/stays':
         specifier: workspace:*
         version: link:../../packages/ranza/stays
@@ -168,6 +171,9 @@ importers:
       '@ranza/maintenance':
         specifier: workspace:*
         version: link:../../packages/ranza/maintenance
+      '@ranza/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ranza/payment-plans':
         specifier: workspace:*
         version: link:../../packages/ranza/payment-plans
@@ -256,6 +262,9 @@ importers:
       '@ranza/integrations':
         specifier: workspace:*
         version: link:../../packages/ranza/integrations
+      '@ranza/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@ranza/payment-plans':
         specifier: workspace:*
         version: link:../../packages/ranza/payment-plans

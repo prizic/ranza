@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { DayCloser } from "@ranza/business-day";
+import { observePass, type WorkerTelemetry } from "../telemetry";
+import { TELEMETRY } from "../tokens";
 import { DAY_CLOSER } from "./tokens";
 
 /**
@@ -23,11 +20,13 @@ import { DAY_CLOSER } from "./tokens";
  */
 @Injectable()
 export class BusinessDayCloserService implements OnApplicationShutdown {
-  private readonly logger = new Logger(BusinessDayCloserService.name);
   private stopping = false;
   private pass: Promise<void> | null = null;
 
-  constructor(@Inject(DAY_CLOSER) private readonly closer: DayCloser) {}
+  constructor(
+    @Inject(DAY_CLOSER) private readonly closer: DayCloser,
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
+  ) {}
 
   /** One pass at a time in a process, for the dispatcher's reason. */
   @Interval("business_day.close", 60_000)
@@ -40,27 +39,37 @@ export class BusinessDayCloserService implements OnApplicationShutdown {
   }
 
   private async run(): Promise<void> {
-    try {
+    // The pass could not even ask what is due — the database is unreachable, or
+    // a grant has gone. `observePass` logs it rather than throwing, for the
+    // dispatcher's reason: a rejection in a scheduled callback takes the
+    // process down.
+    await observePass(this.telemetry, "business_day.close", async (log) => {
       const report = await this.closer.closeDueDays();
+      this.telemetry.metrics.incCounter(
+        "worker.business_day.closed",
+        {},
+        report.closed,
+      );
       // Quiet when nothing happened: a Property waiting on its desk is asked
       // every minute, and a line a minute about it would bury the ones that
       // matter.
       if (report.closed > 0 || report.failures.length > 0) {
-        this.logger.log(
-          `due ${report.due}, closed ${report.closed}, waiting on their desk ${report.open}, failed ${report.failures.length}`,
-        );
+        log.info("business_day.pass_completed", {
+          meta: {
+            due: report.due,
+            closed: report.closed,
+            waitingOnDesk: report.open,
+            failed: report.failures.length,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `closing the business day at Property ${failure.propertyId} failed: ${describe(failure.error)}`,
-        );
+        log.error("business_day.close_failed", {
+          meta: { propertyId: failure.propertyId },
+          error: failure.error,
+        });
       }
-    } catch (error) {
-      // The pass could not even ask what is due — the database is unreachable,
-      // or a grant has gone. Logged rather than thrown, for the dispatcher's
-      // reason: a rejection in a scheduled callback takes the process down.
-      this.logger.error(`close pass failed: ${describe(error)}`);
-    }
+    });
   }
 
   /** Stop starting passes, and let the current one finish. */
@@ -68,8 +77,4 @@ export class BusinessDayCloserService implements OnApplicationShutdown {
     this.stopping = true;
     await this.pass;
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

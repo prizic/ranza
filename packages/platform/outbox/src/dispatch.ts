@@ -57,6 +57,26 @@ export interface DispatchReport {
   dead: number;
 }
 
+/**
+ * An event that was given up on, as an operator reads it.
+ *
+ * Deliberately without the payload: this is what a triage screen or a log line
+ * shows, and the payload is the part of an event that was never meant to leave
+ * the process that delivers it.
+ */
+export interface DeadLetter {
+  eventId: string;
+  organizationId: string;
+  eventType: string;
+  attempts: number;
+  lastError: string | null;
+  occurredAt: Date;
+  deadAt: Date;
+}
+
+/** The most dead letters one listing returns, whatever was asked for. */
+const MAX_LISTED_DEAD_LETTERS = 500;
+
 /** How many events one pass claims. */
 const BATCH_SIZE = 20;
 /** How long a claim is held before another worker may take it. */
@@ -178,6 +198,10 @@ export function createOutboxDispatcher(deps: OutboxDeps) {
    * `attempts` on the right of the assignment is the value before this failure,
    * which is what makes the backoff double each time without the caller
    * tracking anything.
+   *
+   * The delay is spread by up to a quarter either way. Events that failed
+   * together, because a downstream was down, would otherwise all come due in the
+   * same second and fail together again — the retry becomes the load.
    */
   async function recordFailure(
     eventId: string,
@@ -190,7 +214,7 @@ export function createOutboxDispatcher(deps: OutboxDeps) {
               last_error = $2,
               claimed_until = null,
               available_at = now() + make_interval(
-                secs => least(power(2, attempts)::int, 3600)
+                secs => least(power(2, attempts), 3600) * (0.75 + random() * 0.5)
               ),
               dead_at = case when attempts + 1 >= $3::int then now() else null end
         where id = $1::uuid
@@ -210,6 +234,73 @@ export function createOutboxDispatcher(deps: OutboxDeps) {
         where id = $1::uuid`,
       eventId,
     );
+  }
+
+  /**
+   * How many events have been given up on and not yet replayed or settled.
+   *
+   * A dead letter is never deleted and nothing else reads it, so this number is
+   * the only thing that says a queue is quietly losing work. A host reports it
+   * on a schedule and treats anything above zero as an alert.
+   */
+  async function countDeadLetters(): Promise<number> {
+    const rows = await deps.db.$queryRawUnsafe<{ count: bigint }[]>(
+      `select count(*) as count
+         from outbox.events
+        where dead_at is not null and published_at is null`,
+    );
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  /** The oldest dead letters first, capped, without their payloads. */
+  async function listDeadLetters(limit = 50): Promise<DeadLetter[]> {
+    const bounded = Math.min(
+      Math.max(Math.trunc(Number.isFinite(limit) ? limit : 50), 1),
+      MAX_LISTED_DEAD_LETTERS,
+    );
+    return deps.db.$queryRawUnsafe<DeadLetter[]>(
+      `select id              as "eventId",
+              organization_id as "organizationId",
+              event_type      as "eventType",
+              attempts,
+              last_error      as "lastError",
+              occurred_at     as "occurredAt",
+              dead_at         as "deadAt"
+         from outbox.events
+        where dead_at is not null and published_at is null
+        order by dead_at, id
+        limit $1::int`,
+      bounded,
+    );
+  }
+
+  /**
+   * Puts one dead letter back in the queue as if it had just been published.
+   *
+   * For an operator, after the cause is fixed. It touches only the dispatch
+   * columns the worker already holds a grant on, and only an event that is dead
+   * and was never delivered: replaying a delivered event would run its
+   * consumers a second time, and a live one is already scheduled. Consumers are
+   * idempotent on `(consumer, event_id)`, so a consumer that did succeed before
+   * the event died is skipped rather than repeated.
+   *
+   * Returns whether anything was replayed; false means the id named no dead
+   * letter, which is not an error.
+   */
+  async function replayDeadLetter(eventId: string): Promise<boolean> {
+    const rows = await deps.db.$queryRawUnsafe<{ id: string }[]>(
+      `update outbox.events
+          set dead_at = null,
+              attempts = 0,
+              available_at = now(),
+              claimed_until = null
+        where id = $1::uuid
+          and dead_at is not null
+          and published_at is null
+       returning id`,
+      eventId,
+    );
+    return rows.length === 1;
   }
 
   /**
@@ -272,7 +363,7 @@ export function createOutboxDispatcher(deps: OutboxDeps) {
     return report;
   }
 
-  return { dispatch };
+  return { dispatch, countDeadLetters, listDeadLetters, replayDeadLetter };
 }
 
 export type OutboxDispatcher = ReturnType<typeof createOutboxDispatcher>;

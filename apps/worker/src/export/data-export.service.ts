@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { ExportRunner } from "@ranza/data-export";
+import { observePass, type WorkerTelemetry } from "../telemetry";
+import { TELEMETRY } from "../tokens";
 import { DATA_EXPORT } from "./tokens";
 
 /**
@@ -24,13 +21,15 @@ import { DATA_EXPORT } from "./tokens";
  */
 @Injectable()
 export class DataExportService implements OnApplicationShutdown {
-  private readonly logger = new Logger(DataExportService.name);
   private stopping = false;
   private pendingPass: Promise<void> | null = null;
   private schedulePass: Promise<void> | null = null;
   private sweepPass: Promise<void> | null = null;
 
-  constructor(@Inject(DATA_EXPORT) private readonly runner: ExportRunner) {}
+  constructor(
+    @Inject(DATA_EXPORT) private readonly runner: ExportRunner,
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
+  ) {}
 
   /** Produce the exports waiting, oldest first. */
   @Interval("data_export.pending", 15_000)
@@ -62,74 +61,90 @@ export class DataExportService implements OnApplicationShutdown {
     await this.sweepPass;
   }
 
+  // Each pass below could fail before it can even ask what is waiting — the
+  // database is unreachable, or a grant has gone. `observePass` logs that
+  // rather than throwing: a rejection in a scheduled callback takes the process
+  // down.
   private async runPending(): Promise<void> {
-    try {
+    await observePass(this.telemetry, "data_export.pending", async (log) => {
       const report = await this.runner.processPendingExports();
+      this.telemetry.metrics.incCounter(
+        "worker.exports",
+        { outcome: "finished" },
+        report.succeeded,
+      );
+      this.telemetry.metrics.incCounter(
+        "worker.exports",
+        { outcome: "failed" },
+        report.failures.length,
+      );
       if (report.processed > 0) {
-        this.logger.log(
-          `data_export.pass: ${report.processed} waiting, ${report.succeeded} finished, ${report.failures.length} failed`,
-        );
+        log.info("data_export.pass_completed", {
+          meta: {
+            waiting: report.processed,
+            finished: report.succeeded,
+            failed: report.failures.length,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `data_export.failed: export ${failure.exportId} as ${failure.reason}: ${describe(failure.error)}`,
-        );
+        log.error("data_export.failed", {
+          meta: { exportId: failure.exportId, reason: failure.reason },
+          error: failure.error,
+        });
       }
       for (const lost of report.unrecorded) {
-        this.logger.error(
-          `data_export.failure_unrecorded: export ${lost.exportId} is still not marked failed and will be swept: ${describe(lost.error)}`,
-        );
+        // Still not marked failed; the sweep will settle it.
+        log.error("data_export.failure_unrecorded", {
+          meta: { exportId: lost.exportId },
+          error: lost.error,
+        });
       }
-    } catch (error) {
-      // The pass could not even ask what is waiting — the database is
-      // unreachable, or a grant has gone. Logged rather than thrown: a
-      // rejection in a scheduled callback takes the process down.
-      this.logger.error(`data_export.pass_failed: ${describe(error)}`);
-    }
+    });
   }
 
   private async runSchedules(): Promise<void> {
-    try {
+    await observePass(this.telemetry, "data_export.schedules", async (log) => {
       const report = await this.runner.processDueSchedules();
       if (report.exportsTriggered > 0) {
-        this.logger.log(
-          `data_export.schedules: ${report.schedulesEvaluated} due, ${report.exportsTriggered} started`,
-        );
+        log.info("data_export.schedules_started", {
+          meta: {
+            due: report.schedulesEvaluated,
+            started: report.exportsTriggered,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `data_export.schedule_failed: schedule ${failure.scheduleId}: ${describe(failure.error)}`,
-        );
+        log.error("data_export.schedule_failed", {
+          meta: { scheduleId: failure.scheduleId },
+          error: failure.error,
+        });
       }
-    } catch (error) {
-      this.logger.error(`data_export.schedules_failed: ${describe(error)}`);
-    }
+    });
   }
 
   private async runSweep(): Promise<void> {
-    try {
+    await observePass(this.telemetry, "data_export.sweep", async (log) => {
       const report = await this.runner.sweepExports();
       if (report.stalled > 0 || report.expired > 0) {
-        this.logger.log(
-          `data_export.sweep: ${report.stalled} abandoned failed, ${report.expired} expired`,
-        );
+        log.info("data_export.sweep_completed", {
+          meta: {
+            abandonedFailed: report.stalled,
+            expired: report.expired,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `data_export.sweep_failed: export ${failure.exportId}: ${describe(failure.error)}`,
-        );
+        log.error("data_export.sweep_failed", {
+          meta: { exportId: failure.exportId },
+          error: failure.error,
+        });
       }
-    } catch (error) {
-      this.logger.error(`data_export.sweep_pass_failed: ${describe(error)}`);
-    }
+    });
   }
 
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
     await Promise.all([this.pendingPass, this.schedulePass, this.sweepPass]);
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

@@ -364,3 +364,154 @@ describe("two workers at once", () => {
     expect(left.failed + right.failed).toBe(0);
   });
 });
+
+describe("a dead letter", () => {
+  /** Fails an event until it is dead, bringing each retry forward. */
+  async function killed(eventType: string, consumer: string): Promise<string> {
+    const eventId = await publish(eventType, { note: "kept out of listings" });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await owner.$executeRawUnsafe(
+        `update outbox.events set available_at = now() where id = $1::uuid`,
+        eventId,
+      );
+      await dispatcher.dispatch([alwaysFails(consumer, eventType)], {
+        maxAttempts: 2,
+      });
+    }
+    expect((await eventRow(eventId))?.deadAt).not.toBeNull();
+    return eventId;
+  }
+
+  it("is counted, listed without its payload, and not claimed again", async () => {
+    const before = await dispatcher.countDeadLetters();
+    const eventId = await killed("test.dead_listed", "test.onDeadListed");
+
+    expect(await dispatcher.countDeadLetters()).toBe(before + 1);
+
+    const listed = (await dispatcher.listDeadLetters(500)).find(
+      (letter) => letter.eventId === eventId,
+    );
+    expect(listed).toMatchObject({
+      eventId,
+      organizationId: ORG,
+      eventType: "test.dead_listed",
+      attempts: 2,
+    });
+    expect(listed?.lastError).toContain("could not finish");
+    expect(listed?.deadAt).toBeInstanceOf(Date);
+    expect(Object.keys(listed ?? {})).not.toContain("payload");
+
+    // Dead means nobody claims it: a pass over the queue finds nothing here.
+    const pass = await dispatcher.dispatch([
+      records("test.onDeadListed", "test.dead_listed"),
+    ]);
+    expect(pass.claimed).toBe(0);
+    expect(await effects(eventId)).toBe(0);
+  });
+
+  it("bounds a listing to the limit it was given", async () => {
+    await killed("test.dead_limit_a", "test.onDeadLimitA");
+    await killed("test.dead_limit_b", "test.onDeadLimitB");
+
+    expect(await dispatcher.listDeadLetters(1)).toHaveLength(1);
+    expect(await dispatcher.listDeadLetters(0)).toHaveLength(1);
+    expect(await dispatcher.listDeadLetters(Number.NaN)).not.toHaveLength(0);
+  });
+
+  it("replays: back in the queue at once with a clean slate, then delivered", async () => {
+    const eventId = await killed("test.dead_replayed", "test.onDeadReplayed");
+    const before = await dispatcher.countDeadLetters();
+
+    expect(await dispatcher.replayDeadLetter(eventId)).toBe(true);
+
+    const row = await eventRow(eventId);
+    expect(row).toMatchObject({
+      attempts: 0,
+      deadAt: null,
+      claimedUntil: null,
+      publishedAt: null,
+    });
+    expect(row?.availableAt.getTime()).toBeLessThanOrEqual(Date.now() + 1_000);
+    expect(await dispatcher.countDeadLetters()).toBe(before - 1);
+
+    // The cause is fixed — the same consumer now succeeds — and the event
+    // completes through the ordinary path, with one effect.
+    await dispatcher.dispatch([
+      records("test.onDeadReplayed", "test.dead_replayed"),
+    ]);
+    expect((await eventRow(eventId))?.publishedAt).not.toBeNull();
+    expect(await effects(eventId)).toBe(1);
+  });
+
+  it("is replayed once: a second replay and an unknown id change nothing", async () => {
+    const eventId = await killed("test.dead_twice", "test.onDeadTwice");
+
+    expect(await dispatcher.replayDeadLetter(eventId)).toBe(true);
+    expect(await dispatcher.replayDeadLetter(eventId)).toBe(false);
+    expect(await dispatcher.replayDeadLetter(randomUUID())).toBe(false);
+  });
+
+  // Sabotaged: dropping `published_at is null` from the replay statement leaves
+  // this green. A delivered event is never dead (events_outcome_check), so
+  // `dead_at is not null` already refuses it and the second clause is
+  // redundant today; it stays so that a later change to that constraint cannot
+  // put a delivered event back in the queue. The two never diverge, so this
+  // asserts the observable refusal and no more.
+  it("refuses to replay an event that was delivered", async () => {
+    const eventId = await publish("test.delivered_not_dead", {});
+    await dispatcher.dispatch([
+      records("test.onDelivered", "test.delivered_not_dead"),
+    ]);
+    expect((await eventRow(eventId))?.publishedAt).not.toBeNull();
+
+    expect(await dispatcher.replayDeadLetter(eventId)).toBe(false);
+    expect(await effects(eventId)).toBe(1);
+  });
+
+  it("is replayed by the worker's grants alone, rewriting nothing else", async () => {
+    const eventId = await killed("test.dead_untouched", "test.onDeadUntouched");
+    const before = await owner.$queryRawUnsafe<
+      { payload: unknown; organizationId: string; eventType: string }[]
+    >(
+      `select payload, organization_id as "organizationId", event_type as "eventType"
+         from outbox.events where id = $1::uuid`,
+      eventId,
+    );
+
+    await dispatcher.replayDeadLetter(eventId);
+
+    const after = await owner.$queryRawUnsafe<typeof before>(
+      `select payload, organization_id as "organizationId", event_type as "eventType"
+         from outbox.events where id = $1::uuid`,
+      eventId,
+    );
+    expect(after).toEqual(before);
+  });
+});
+
+describe("the retry backoff", () => {
+  it("is spread within a quarter of its schedule so retries do not arrive together", async () => {
+    const delays: number[] = [];
+    for (let n = 0; n < 12; n += 1) {
+      const eventId = await publish("test.jitter", {});
+      const startedAt = Date.now();
+      await dispatcher.dispatch([alwaysFails("test.onJitter", "test.jitter")]);
+      const row = await eventRow(eventId);
+      // First failure: attempts was 0, so the schedule is 2^0 = 1 second.
+      delays.push((row?.availableAt.getTime() ?? 0) - startedAt);
+      // Bring it forward and finish it, so it does not stay in the queue.
+      await owner.$executeRawUnsafe(
+        `update outbox.events set dead_at = now() where id = $1::uuid`,
+        eventId,
+      );
+    }
+
+    for (const delay of delays) {
+      expect(delay).toBeGreaterThan(500);
+      expect(delay).toBeLessThan(1_500);
+    }
+    expect(
+      new Set(delays.map((delay) => Math.round(delay / 10))).size,
+    ).toBeGreaterThan(1);
+  });
+});

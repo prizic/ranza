@@ -80,7 +80,10 @@ export async function generateMetadata({
           ? navigation(segment)
           : null;
 
-  return { title: page ? `${page} · ${t("productName")}` : t("productName") };
+  return {
+    title: page ? `${page} · ${t("productName")}` : t("productName"),
+    manifest: "/manifest.webmanifest",
+  };
 }
 
 export default async function LocaleLayout({

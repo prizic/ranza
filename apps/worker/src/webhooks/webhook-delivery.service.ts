@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { WebhookDelivery } from "@ranza/integrations";
+import { observePass, type WorkerTelemetry } from "../telemetry";
+import { TELEMETRY } from "../tokens";
 import { WEBHOOK_DELIVERY } from "./tokens";
 
 /**
@@ -25,12 +22,12 @@ import { WEBHOOK_DELIVERY } from "./tokens";
  */
 @Injectable()
 export class WebhookDeliveryService implements OnApplicationShutdown {
-  private readonly logger = new Logger(WebhookDeliveryService.name);
   private stopping = false;
   private pass: Promise<void> | null = null;
 
   constructor(
     @Inject(WEBHOOK_DELIVERY) private readonly delivery: WebhookDelivery,
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
   ) {}
 
   @Interval("webhooks.deliver", 3_000)
@@ -43,50 +40,46 @@ export class WebhookDeliveryService implements OnApplicationShutdown {
   }
 
   private async run(): Promise<void> {
-    try {
+    // The pass could not even ask what is due — the database is unreachable, or
+    // a grant has gone. `observePass` logs it rather than throwing: a rejection
+    // in a scheduled callback takes the process down.
+    await observePass(this.telemetry, "webhooks.deliver", async (log) => {
       const report = await this.delivery.processDueDeliveries();
       for (const outcome of report.outcomes) {
+        const meta = {
+          deliveryId: outcome.deliveryId,
+          eventType: outcome.eventType,
+          attempt: outcome.attempt,
+          failure: outcome.failure ?? null,
+          statusCode: outcome.statusCode,
+        };
+        this.telemetry.metrics.incCounter("worker.webhooks", {
+          outcome: outcome.status ?? "discarded",
+        });
         if (outcome.status === null) {
-          this.logger.warn(
-            `webhook.attempt_discarded: delivery ${outcome.deliveryId} was closed while its request was in flight`,
-          );
+          log.warn("webhook.attempt_discarded", {
+            meta: { deliveryId: outcome.deliveryId },
+          });
         } else if (outcome.status === "retrying") {
-          this.logger.warn(
-            `webhook.attempt_failed: delivery ${outcome.deliveryId} of ${outcome.eventType} attempt ${outcome.attempt} as ${outcome.failure ?? "unknown"}${statusSuffix(outcome.statusCode)}, will retry`,
-          );
+          log.warn("webhook.attempt_failed", { meta });
         } else if (outcome.status === "failed") {
-          this.logger.error(
-            `webhook.delivery_failed: delivery ${outcome.deliveryId} of ${outcome.eventType} stopped after attempt ${outcome.attempt} as ${outcome.failure ?? "unknown"}${statusSuffix(outcome.statusCode)}`,
-          );
+          log.error("webhook.delivery_failed", { meta });
         } else {
-          this.logger.log(
-            `webhook.delivered: delivery ${outcome.deliveryId} of ${outcome.eventType} on attempt ${outcome.attempt}`,
-          );
+          log.info("webhook.delivered", { meta });
         }
       }
       for (const lost of report.unrecorded) {
-        this.logger.error(
-          `webhook.outcome_unrecorded: delivery ${lost.deliveryId} will be leased again and sent with the same Idempotency-Key: ${describe(lost.error)}`,
-        );
+        // Will be leased again and sent with the same Idempotency-Key.
+        log.error("webhook.outcome_unrecorded", {
+          meta: { deliveryId: lost.deliveryId },
+          error: lost.error,
+        });
       }
-    } catch (error) {
-      // The pass could not even ask what is due — the database is unreachable,
-      // or a grant has gone. Logged rather than thrown: a rejection in a
-      // scheduled callback takes the process down.
-      this.logger.error(`webhook.pass_failed: ${describe(error)}`);
-    }
+    });
   }
 
   async onApplicationShutdown(): Promise<void> {
     this.stopping = true;
     await this.pass;
   }
-}
-
-function statusSuffix(statusCode: number | null): string {
-  return statusCode === null ? "" : ` (HTTP ${statusCode})`;
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

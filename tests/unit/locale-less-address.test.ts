@@ -40,13 +40,18 @@ describe("an address with no language", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
-  it("SHELL-03: the proxy is not asked about the API, the framework's files or the icon", () => {
+  it("SHELL-03: the proxy is not asked about the framework's files or the icon, and an API route is only named, never redirected", () => {
     const [matcher] = config.matcher;
     const matches = (path: string) => new RegExp(`^${matcher!}$`).test(path);
     expect(matches("/today")).toBe(true);
     expect(matches("/en/today")).toBe(true);
-    expect(matches("/api/auth/sign-in/email")).toBe(false);
     expect(matches("/_next/static/chunk.js")).toBe(false);
     expect(matches("/icon.svg")).toBe(false);
+    expect(matches("/manifest.webmanifest")).toBe(false);
+
+    expect(matches("/api/auth/sign-in/email")).toBe(true);
+    const api = ask("/api/auth/sign-in/email");
+    expect(api.status).toBe(200);
+    expect(api.headers.get("location")).toBeNull();
   });
 });

@@ -28,6 +28,7 @@
     "@ranza/imports": "workspace:*",
     "@ranza/integrations": "workspace:*",
     "@ranza/maintenance": "workspace:*",
+    "@ranza/observability": "workspace:*",
     "@ranza/payment-plans": "workspace:*",
     "@ranza/platform-finance": "workspace:*",
     "@ranza/rates": "workspace:*",

@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { OutboxDispatcher } from "@ranza/platform-outbox";
+import { TELEMETRY } from "../tokens";
+import { observePass, type WorkerTelemetry } from "../telemetry";
 import { OUTBOX_DISPATCHER, SUBSCRIPTIONS } from "./tokens";
 import type { OutboxSubscription } from "@ranza/platform-outbox";
 
@@ -20,7 +17,6 @@ import type { OutboxSubscription } from "@ranza/platform-outbox";
  */
 @Injectable()
 export class OutboxDispatcherService implements OnApplicationShutdown {
-  private readonly logger = new Logger(OutboxDispatcherService.name);
   private stopping = false;
   private pass: Promise<void> | null = null;
 
@@ -28,6 +24,7 @@ export class OutboxDispatcherService implements OnApplicationShutdown {
     @Inject(OUTBOX_DISPATCHER) private readonly outbox: OutboxDispatcher,
     @Inject(SUBSCRIPTIONS)
     private readonly subscriptions: readonly OutboxSubscription[],
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
   ) {}
 
   /**
@@ -46,31 +43,23 @@ export class OutboxDispatcherService implements OnApplicationShutdown {
   }
 
   private async run(): Promise<void> {
-    try {
+    // A pass that could not even claim — the database is unreachable, or a
+    // grant has gone — is logged and counted by `observePass` and not thrown.
+    await observePass(this.telemetry, "outbox.dispatch", async (log) => {
       const report = await this.outbox.dispatch(this.subscriptions);
-      if (report.claimed > 0) {
-        this.logger.log(
-          `claimed ${report.claimed}, published ${report.published}, failed ${report.failed}, dead ${report.dead}`,
-        );
+      const { metrics } = this.telemetry;
+      for (const result of ["published", "failed", "dead"] as const) {
+        metrics.incCounter("worker.outbox.events", { result }, report[result]);
       }
+      if (report.claimed > 0)
+        log.info("outbox.dispatched", { meta: { ...report } });
       if (report.dead > 0) {
         // An event nobody will retry again. Loud, because nothing else will
         // ever mention it: a dead letter is not deleted, and is also not read
         // by anything that would notice.
-        this.logger.error(
-          `${report.dead} event(s) left dead after the attempt cap`,
-        );
+        log.error("outbox.events_dead", { meta: { dead: report.dead } });
       }
-    } catch (error) {
-      // A pass that could not even claim — the database is unreachable, or a
-      // grant has gone. Logged rather than thrown: an unhandled rejection in a
-      // scheduled callback takes the process down, and a worker that exits on a
-      // transient failure is a worker that is down for as long as the failure
-      // lasts plus however long it takes somebody to notice.
-      this.logger.error(
-        `dispatch pass failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
+    });
   }
 
   /**

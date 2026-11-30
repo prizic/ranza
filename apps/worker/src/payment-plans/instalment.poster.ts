@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { InstalmentPoster } from "@ranza/payment-plans";
+import { observePass, type WorkerTelemetry } from "../telemetry";
+import { TELEMETRY } from "../tokens";
 import { INSTALMENT_POSTER } from "./tokens";
 
 /**
@@ -24,12 +21,12 @@ import { INSTALMENT_POSTER } from "./tokens";
  */
 @Injectable()
 export class InstalmentPosterService implements OnApplicationShutdown {
-  private readonly logger = new Logger(InstalmentPosterService.name);
   private stopping = false;
   private pass: Promise<void> | null = null;
 
   constructor(
     @Inject(INSTALMENT_POSTER) private readonly poster: InstalmentPoster,
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
   ) {}
 
   /** One pass at a time in a process, for the dispatcher's reason. */
@@ -43,28 +40,36 @@ export class InstalmentPosterService implements OnApplicationShutdown {
   }
 
   private async run(): Promise<void> {
-    try {
+    // The pass could not even ask what is ready — the database is unreachable,
+    // or a grant has gone. `observePass` logs it rather than throwing, for the
+    // dispatcher's reason.
+    await observePass(this.telemetry, "payment_plans.post", async (log) => {
       const report = await this.poster.postDueInstalments();
+      this.telemetry.metrics.incCounter(
+        "worker.instalments.charged",
+        {},
+        report.posted,
+      );
       // Quiet when nothing happened: an instalment waiting for a Resident who
       // has not arrived is asked about every minute, and a line a minute about
       // it would bury the ones that matter.
       if (report.posted > 0 || report.failures.length > 0) {
-        this.logger.log(
-          `Properties ${report.due}, charged ${report.posted}, waiting ${report.waiting}, failed ${report.failures.length}`,
-        );
+        log.info("instalments.pass_completed", {
+          meta: {
+            properties: report.due,
+            charged: report.posted,
+            waiting: report.waiting,
+            failed: report.failures.length,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `charging instalments at Property ${failure.propertyId} failed: ${describe(failure.error)}`,
-        );
+        log.error("instalments.charge_failed", {
+          meta: { propertyId: failure.propertyId },
+          error: failure.error,
+        });
       }
-    } catch (error) {
-      // The pass could not even ask what is ready — the database is
-      // unreachable, or a grant has gone. Logged rather than thrown, for the
-      // dispatcher's reason: a rejection in a scheduled callback takes the
-      // process down.
-      this.logger.error(`instalment pass failed: ${describe(error)}`);
-    }
+    });
   }
 
   /** Stop starting passes, and let the current one finish. */
@@ -72,8 +77,4 @@ export class InstalmentPosterService implements OnApplicationShutdown {
     this.stopping = true;
     await this.pass;
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

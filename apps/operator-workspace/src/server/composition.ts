@@ -102,6 +102,15 @@ function compose() {
     auth,
     linkRanzaUser,
     linkInvitedUser,
+    // What readiness asks, as closures and not as clients: the probe needs to
+    // know a role answers, and handing it the raw client would be handing the
+    // route a way past the modules.
+    probes: {
+      tenantDb: () => tenantDb.$queryRaw`SELECT 1`,
+      authDb: () => authDb.$queryRaw`SELECT 1`,
+    },
+    disconnect: () =>
+      Promise.all([tenantDb.$disconnect(), authDb.$disconnect()]),
     core: createCoreModule({ db: tenantDb }),
     // The same RLS-subject client. This module writes, so the guard above stops
     // mattering only for reads: pointing DATABASE_URL at the migration role
@@ -169,4 +178,30 @@ const globalForComposition = globalThis as typeof globalThis & {
 /** Built on first use, so a build never needs a reachable database. */
 export function getComposition(): Composition {
   return (globalForComposition.ranzaComposition ??= compose());
+}
+
+/**
+ * What `/api/ready` asks of the database, one question per role.
+ *
+ * Each runs `getComposition()` itself, so a Workspace whose configuration is
+ * wrong reports that as a failed check rather than the probe throwing.
+ */
+export function readinessChecks(): Record<string, () => Promise<unknown>> {
+  return {
+    tenantDb: () => getComposition().probes.tenantDb(),
+    authDb: () => getComposition().probes.authDb(),
+  };
+}
+
+/**
+ * Releases the connection pools, for a process that has been asked to stop.
+ * Does nothing when nothing was ever composed: a Workspace that never served a
+ * request holds no connections, and asking would open some in order to close
+ * them.
+ */
+export async function disconnectComposition(): Promise<void> {
+  const composition = globalForComposition.ranzaComposition;
+  if (!composition) return;
+  delete globalForComposition.ranzaComposition;
+  await composition.disconnect();
 }

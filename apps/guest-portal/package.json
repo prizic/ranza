@@ -15,6 +15,7 @@
     "@ranza/branding": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/i18n": "workspace:*",
+    "@ranza/observability": "workspace:*",
     "@ranza/stays": "workspace:*",
     "@ranza/ui": "workspace:*",
     "lucide-react": "^1.46.0",

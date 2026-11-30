@@ -2,6 +2,7 @@ export { publishWithin } from "./publish";
 export type { OutboxWriteClient } from "./publish";
 export { createOutboxDispatcher } from "./dispatch";
 export type {
+  DeadLetter,
   DeliveredEvent,
   DispatchOptions,
   DispatchReport,

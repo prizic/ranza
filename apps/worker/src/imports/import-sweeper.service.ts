@@ -1,11 +1,8 @@
-import {
-  Inject,
-  Injectable,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Inject, Injectable, type OnApplicationShutdown } from "@nestjs/common";
 import { Interval } from "@nestjs/schedule";
 import type { ImportSweeper } from "@ranza/imports";
+import { observePass, type WorkerTelemetry } from "../telemetry";
+import { TELEMETRY } from "../tokens";
 import { IMPORT_SWEEPER } from "./tokens";
 
 /**
@@ -22,12 +19,12 @@ import { IMPORT_SWEEPER } from "./tokens";
  */
 @Injectable()
 export class ImportSweeperService implements OnApplicationShutdown {
-  private readonly logger = new Logger(ImportSweeperService.name);
   private stopping = false;
   private pass: Promise<void> | null = null;
 
   constructor(
     @Inject(IMPORT_SWEEPER) private readonly sweeper: ImportSweeper,
+    @Inject(TELEMETRY) private readonly telemetry: WorkerTelemetry,
   ) {}
 
   /** One pass at a time in a process, for the dispatcher's reason. */
@@ -41,23 +38,26 @@ export class ImportSweeperService implements OnApplicationShutdown {
   }
 
   private async run(): Promise<void> {
-    try {
+    // The pass could not even ask what is due. `observePass` logs it rather
+    // than throwing: a rejection in a scheduled callback takes the process down.
+    await observePass(this.telemetry, "imports.sweep", async (log) => {
       const report = await this.sweeper.sweep();
       if (report.due > 0) {
-        this.logger.log(
-          `imports past retention ${report.due}, forgotten ${report.forgotten}, failed ${report.failures.length}`,
-        );
+        log.info("imports.sweep_completed", {
+          meta: {
+            pastRetention: report.due,
+            forgotten: report.forgotten,
+            failed: report.failures.length,
+          },
+        });
       }
       for (const failure of report.failures) {
-        this.logger.error(
-          `forgetting the rows of import ${failure.importId} failed: ${describe(failure.error)}`,
-        );
+        log.error("imports.forget_failed", {
+          meta: { importId: failure.importId },
+          error: failure.error,
+        });
       }
-    } catch (error) {
-      // The pass could not even ask what is due. Logged rather than thrown: a
-      // rejection in a scheduled callback takes the process down.
-      this.logger.error(`import sweep failed: ${describe(error)}`);
-    }
+    });
   }
 
   /** Stop starting passes, and let the current one finish. */
@@ -65,8 +65,4 @@ export class ImportSweeperService implements OnApplicationShutdown {
     this.stopping = true;
     await this.pass;
   }
-}
-
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

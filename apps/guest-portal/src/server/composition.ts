@@ -92,6 +92,15 @@ function compose() {
   return {
     auth,
     linkRanzaUser,
+    // What readiness asks, as closures and not as clients: the probe needs to
+    // know a role answers, and handing it the raw client would be handing the
+    // route a way past the modules.
+    probes: {
+      tenantDb: () => tenantDb.$queryRaw`SELECT 1`,
+      authDb: () => authDb.$queryRaw`SELECT 1`,
+    },
+    disconnect: () =>
+      Promise.all([tenantDb.$disconnect(), authDb.$disconnect()]),
     branding: createBrandingModule({ db: tenantDb }),
     stays: createStaysModule({ db: tenantDb }),
   };
@@ -110,4 +119,30 @@ const globalForComposition = globalThis as typeof globalThis & {
 /** Built on first use, so a build never needs a reachable database. */
 export function getComposition(): Composition {
   return (globalForComposition.ranzaPortalComposition ??= compose());
+}
+
+/**
+ * What `/api/ready` asks of the database, one question per role.
+ *
+ * Each runs `getComposition()` itself, so a Portal whose configuration is wrong
+ * reports that as a failed check rather than the probe throwing.
+ */
+export function readinessChecks(): Record<string, () => Promise<unknown>> {
+  return {
+    tenantDb: () => getComposition().probes.tenantDb(),
+    authDb: () => getComposition().probes.authDb(),
+  };
+}
+
+/**
+ * Releases the connection pools, for a process that has been asked to stop.
+ * Does nothing when nothing was ever composed: a Portal that never served a
+ * request holds no connections, and asking would open some in order to close
+ * them.
+ */
+export async function disconnectComposition(): Promise<void> {
+  const composition = globalForComposition.ranzaPortalComposition;
+  if (!composition) return;
+  delete globalForComposition.ranzaPortalComposition;
+  await composition.disconnect();
 }

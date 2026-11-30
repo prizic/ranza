@@ -1,4 +1,6 @@
 import type { Instrumentation } from "next";
+import { REQUEST_ID_HEADER } from "@ranza/observability";
+import { telemetry } from "./server/telemetry";
 
 /**
  * Runs once when a server instance starts, before it takes a request.
@@ -7,9 +9,14 @@ import type { Instrumentation } from "next";
  * edge runtime cannot, and the import is dynamic so the edge bundle never
  * reaches for it. `next build` does not call `register()`, so a build still
  * needs no reachable database.
+ *
+ * The process hooks go first, so that a refusal to start is still recorded by
+ * the same logger as everything after it.
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { registerProcessHooks } = await import("./server/process-hooks");
+  registerProcessHooks();
   const { refuseAPrivilegedConnection } = await import("./server/startup");
   await refuseAPrivilegedConnection();
 }
@@ -21,7 +28,10 @@ export async function register(): Promise<void> {
  * reference finds: the same digest, with where the request was going and what
  * Next was doing for it. Next calls it for rendering, route handlers, server
  * actions and the proxy, so a failure that reaches a boundary or a bare 500
- * leaves a record either way. The error itself goes last, whole, for its stack.
+ * leaves a record either way. The error itself is attached whole, for its stack.
+ *
+ * The request id is the one the proxy gave the request, so this line and any
+ * other the same request wrote can be read together.
  *
  * The path is logged without its query: a query can carry a credential (an
  * invitation link is `?token=`), and a log is not a place for one.
@@ -31,9 +41,13 @@ export const onRequestError: Instrumentation.onRequestError = async (
   request,
   context,
 ) => {
-  console.error(
-    "request.failed",
-    {
+  const { logger, metrics } = telemetry();
+  const requestId = request.headers[REQUEST_ID_HEADER];
+  metrics.incCounter("http.request_errors", { routeType: context.routeType });
+  logger.error("request.failed", {
+    ...(typeof requestId === "string" ? { requestId } : {}),
+    operation: `${request.method} ${context.routePath}`,
+    meta: {
       digest:
         typeof error === "object" && error !== null && "digest" in error
           ? String(error.digest)
@@ -45,5 +59,5 @@ export const onRequestError: Instrumentation.onRequestError = async (
       renderSource: context.renderSource,
     },
     error,
-  );
+  });
 };

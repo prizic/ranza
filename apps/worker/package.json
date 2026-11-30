@@ -20,6 +20,7 @@
     "@ranza/db": "workspace:*",
     "@ranza/imports": "workspace:*",
     "@ranza/integrations": "workspace:*",
+    "@ranza/observability": "workspace:*",
     "@ranza/payment-plans": "workspace:*",
     "@ranza/platform-outbox": "workspace:*",
     "reflect-metadata": "0.2.2",

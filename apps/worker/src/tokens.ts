@@ -6,3 +6,6 @@
  * role twice.
  */
 export const COMPOSITION = Symbol("worker.composition");
+
+/** The logger and metrics every job reports through. */
+export const TELEMETRY = Symbol("worker.telemetry");

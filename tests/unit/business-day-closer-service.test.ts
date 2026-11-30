@@ -12,25 +12,16 @@ import type {
   DayCloserReport,
 } from "../../packages/ranza/business-day/src";
 import { BusinessDayCloserService } from "../../apps/worker/src/business-day/business-day.closer";
-
-/** The service's own Nest logger, which this test can watch but not import. */
-function loggerOf(service: BusinessDayCloserService) {
-  const { logger } = service as unknown as {
-    logger: {
-      log: (message: string) => void;
-      error: (message: string) => void;
-    };
-  };
-  return {
-    log: vi.spyOn(logger, "log").mockImplementation(() => {}),
-    error: vi.spyOn(logger, "error").mockImplementation(() => {}),
-  };
-}
+import { capturingTelemetry } from "./worker-telemetry";
 
 function serviceReturning(report: Promise<DayCloserReport>) {
   const closeDueDays = vi.fn(() => report);
-  const service = new BusinessDayCloserService({ closeDueDays } as DayCloser);
-  return { service, closeDueDays, ...loggerOf(service) };
+  const { telemetry, records, events } = capturingTelemetry();
+  const service = new BusinessDayCloserService(
+    { closeDueDays } as DayCloser,
+    telemetry,
+  );
+  return { service, closeDueDays, telemetry, records, events };
 }
 
 /** A report that arrives when the test says so, for a pass that is running. */
@@ -51,18 +42,17 @@ afterEach(() => {
 
 describe("the pass reports what it did", () => {
   it("says nothing when nothing closed and nothing failed", async () => {
-    const { service, log, error } = serviceReturning(
+    const { service, events } = serviceReturning(
       Promise.resolve({ due: 3, closed: 0, open: 3, failures: [] }),
     );
 
     await service.tick();
 
-    expect(log).not.toHaveBeenCalled();
-    expect(error).not.toHaveBeenCalled();
+    expect(events()).toEqual([]);
   });
 
   it("logs what it closed, and every failure with its Property", async () => {
-    const { service, log, error } = serviceReturning(
+    const { service, records } = serviceReturning(
       Promise.resolve({
         due: 3,
         closed: 1,
@@ -73,21 +63,43 @@ describe("the pass reports what it did", () => {
 
     await service.tick();
 
-    expect(log).toHaveBeenCalledWith(
-      "due 3, closed 1, waiting on their desk 1, failed 1",
-    );
-    expect(error).toHaveBeenCalledWith(
-      "closing the business day at Property p-broken failed: boom",
-    );
+    const [completed, failed] = records();
+    expect(completed).toMatchObject({
+      level: "info",
+      event: "business_day.pass_completed",
+      operation: "business_day.close",
+      meta: { due: 3, closed: 1, waitingOnDesk: 1, failed: 1 },
+    });
+    expect(failed).toMatchObject({
+      level: "error",
+      event: "business_day.close_failed",
+      meta: { propertyId: "p-broken" },
+      error: { message: "boom" },
+    });
+    // One pass, one correlation id, on every line it wrote.
+    expect(completed?.requestId).toBeDefined();
+    expect(failed?.requestId).toBe(completed?.requestId);
   });
 
   it("logs a pass that could not start, and does not throw it", async () => {
-    const { service, error } = serviceReturning(
+    const { service, records, telemetry } = serviceReturning(
       Promise.reject(new Error("no database")),
     );
 
     await expect(service.tick()).resolves.toBeUndefined();
-    expect(error).toHaveBeenCalledWith("close pass failed: no database");
+    expect(records()).toEqual([
+      expect.objectContaining({
+        level: "error",
+        event: "worker.pass_failed",
+        operation: "business_day.close",
+        error: expect.objectContaining({ message: "no database" }),
+      }),
+    ]);
+    expect(telemetry.metrics.snapshot().counters).toContainEqual({
+      name: "worker.passes",
+      labels: { operation: "business_day.close", outcome: "failed" },
+      value: 1,
+    });
   });
 });
 

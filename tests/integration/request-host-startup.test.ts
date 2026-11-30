@@ -114,10 +114,18 @@ describe.each([
     });
 
     expect(exit).toHaveBeenCalledWith(1);
-    expect(logged).toHaveBeenCalledWith(
-      expect.stringMatching(
-        new RegExp(`^The ${label} will not start\\. DATABASE_URL connects as`),
-      ),
-    );
+    const [line] = logged.mock.calls.at(-1) ?? [];
+    const record = JSON.parse(String(line)) as {
+      level: string;
+      event: string;
+      meta: { message: string };
+      error: { message: string };
+    };
+    expect(record).toMatchObject({
+      level: "error",
+      event: "startup.refused",
+      meta: { message: `The ${label} will not start` },
+    });
+    expect(record.error.message).toMatch(/^DATABASE_URL connects as/);
   });
 });

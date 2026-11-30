@@ -59,6 +59,7 @@ export async function generateMetadata({
       default: t("productName"),
       template: `%s · ${t("productName")}`,
     },
+    manifest: "/manifest.webmanifest",
   };
 }
 

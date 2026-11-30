@@ -11,6 +11,11 @@ import {
 import { createExportRunner, type ExportRunner } from "@ranza/data-export";
 import { createImportSweeper, type ImportSweeper } from "@ranza/imports";
 import {
+  createLogger,
+  createMetricsRegistry,
+  parseLogLevel,
+} from "@ranza/observability";
+import {
   createInstalmentPoster,
   type InstalmentPoster,
 } from "@ranza/payment-plans";
@@ -18,6 +23,7 @@ import {
   createWebhookDelivery,
   type WebhookDelivery,
 } from "@ranza/integrations";
+import type { WorkerTelemetry } from "./telemetry";
 
 /**
  * The composition root, and the only file in this application that reads the
@@ -57,7 +63,28 @@ function allowsLoopbackWebhooks(): boolean {
   return true;
 }
 
+/**
+ * The worker's logger and metrics, built once and shared: `main.ts` needs them
+ * before the composition exists, to report a start-up that was refused, and the
+ * jobs need the very same instances afterwards.
+ */
+let telemetry: WorkerTelemetry | undefined;
+export function workerTelemetry(): WorkerTelemetry {
+  if (!telemetry) {
+    const configured = parseLogLevel(process.env.LOG_LEVEL);
+    telemetry = {
+      logger: createLogger({
+        service: "worker",
+        ...(configured ? { level: configured } : {}),
+      }),
+      metrics: createMetricsRegistry(),
+    };
+  }
+  return telemetry;
+}
+
 export interface Composition {
+  telemetry: WorkerTelemetry;
   db: PrismaClient;
   outbox: OutboxDispatcher;
   closer: DayCloser;
@@ -100,6 +127,7 @@ export async function createComposition(): Promise<Composition> {
   }
 
   return {
+    telemetry: workerTelemetry(),
     db,
     outbox: createOutboxDispatcher({ db }),
     closer: createDayCloser({ db }),
