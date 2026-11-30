@@ -55,6 +55,7 @@ const en = {
       food_and_beverage: "Food and beverage",
       inventory: "Inventory",
       turkey_pack: "Turkey regional pack",
+      crm: "Customers (CRM)",
     },
     names: {
       today: "Today",
@@ -72,6 +73,7 @@ const en = {
       food_and_beverage: "Food and beverage",
       inventory: "Inventory",
       turkey_pack: "Turkey compliance (KBS, GIB, KVKK)",
+      crm: "Customers and campaigns",
     },
   },
   settings: {
@@ -162,6 +164,7 @@ const tr: FeatureConfigMessages = {
       food_and_beverage: "Yiyecek ve içecek",
       inventory: "Envanter",
       turkey_pack: "Türkiye mevzuat paketi",
+      crm: "Müşteriler (CRM)",
     },
     names: {
       today: "Bugün",
@@ -179,6 +182,7 @@ const tr: FeatureConfigMessages = {
       food_and_beverage: "Yiyecek ve içecek",
       inventory: "Envanter",
       turkey_pack: "Türkiye uyumluluk (KBS, GİB, KVKK)",
+      crm: "Müşteriler ve kampanyalar",
     },
   },
   settings: {
@@ -266,6 +270,7 @@ const ar: FeatureConfigMessages = {
       food_and_beverage: "الأغذية والمشروبات",
       inventory: "المخزون",
       turkey_pack: "حزمة الامتثال التركية",
+      crm: "العملاء (CRM)",
     },
     names: {
       today: "اليوم",
@@ -283,6 +288,7 @@ const ar: FeatureConfigMessages = {
       food_and_beverage: "الأغذية والمشروبات",
       inventory: "المخزون",
       turkey_pack: "الامتثال التركي (KBS وGİB وKVKK)",
+      crm: "العملاء والحملات",
     },
   },
   settings: {
