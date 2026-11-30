@@ -211,10 +211,12 @@ select throws_ok(
 -- in slice 2 is asked about the Organization the row claims and the actor holds
 -- nothing there.
 select throws_ok(
-  $$insert into public.folios (organization_id, property_id, stay_id, currency)
+  $$insert into public.folios (organization_id, property_id, stay_id, currency,
+                               folio_label, billing_party_name, is_primary)
     values ('4b111111-1111-4111-8111-111111111111',
             '4c111111-1111-4111-8111-111111111111',
-            '4f444444-4444-4444-8444-444444444444', 'TRY')$$,
+            '4f444444-4444-4444-8444-444444444444', 'TRY',
+            'Probe', 'Probe', false)$$,
   '42501', NULL,
   'a Property cannot be relabelled into another Organization');
 
@@ -229,10 +231,12 @@ select throws_ok(
 -- the superuser locally, `postgres` carries BYPASSRLS on Supabase.
 set local role none;
 select throws_ok(
-  $$insert into public.folios (organization_id, property_id, stay_id, currency)
+  $$insert into public.folios (organization_id, property_id, stay_id, currency,
+                               folio_label, billing_party_name, is_primary)
     values ('4b111111-1111-4111-8111-111111111111',
             '4c111111-1111-4111-8111-111111111111',
-            '4f444444-4444-4444-8444-444444444444', 'TRY')$$,
+            '4f444444-4444-4444-8444-444444444444', 'TRY',
+            'Probe', 'Probe', false)$$,
   '23503', NULL,
   'and is unrepresentable even with no policy in the way');
 set local role ranza_app;
@@ -252,7 +256,7 @@ select throws_ok(
             '4c111111-1111-4111-8111-111111111111',
             '4f111111-1111-4111-8111-111111111111', 'TRY')$$,
   '23505', NULL,
-  'a Stay has at most one Folio: split folios are not built');
+  'a Stay has at most one PRIMARY Folio; a secondary one is opened by app.open_split_folio (ADR 0072)');
 
 select throws_ok(
   $$insert into public.folios (organization_id, property_id, stay_id, currency)

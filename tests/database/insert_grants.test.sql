@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  150,
-  'the definer sweep looked at 150 functions; change this number deliberately');
+  162,
+  'the definer sweep looked at 162 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,10 +579,24 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  60,
-  'sixty of them write, which is what makes the assertion above a test');
+  71,
+  'seventy-one of them write, which is what makes the assertion above a test');
 
--- Part B: the inventory itself, so a hundred-and-twenty-eighth definer is a red test
+-- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
+-- write, and every writer asks its caller first. line_is_corrected_elsewhere()
+-- only answers whether a line may be reversed by a Staff Member's own
+-- connection, because the policy that asks cannot read its own table. Seven are
+-- the commands whose rule a policy cannot hold: post_taxed_charge() (the charge
+-- and its tax are one act), post_folio_adjustment() (a discount is bounded by
+-- what is owed), refund_payment() (by what was paid), open_split_folio(),
+-- transfer_folio_charge() and reverse_folio_transfer() (a transfer is two lines
+-- or none) and issue_folio_receipt() (the next number, with no gap).
+-- record_deposit_event() writes the deposit's events, open_cashier_shift() and
+-- close_cashier_shift() the drawer; post_deposit_event_to_ledger() is the
+-- worker's, naming worker_organization_id() first, like
+-- post_folio_line_to_ledger().
+--
+-- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
 -- four are housekeeping; two are maintenance; five are the audit log's reach;
@@ -844,8 +858,12 @@ select set_eq(
         'update_guest', 'guest_privacy_status', 'set_guest_legal_hold',
         'anonymize_guest', 'find_guest_duplicate_candidates',
         'preview_guest_merge', 'merge_guests',
-        'confirm_tentative_reservation', 'release_expired_holds'],
-  'and they are exactly the hundred and fifty the design gives a reason for');
+        'confirm_tentative_reservation', 'release_expired_holds',
+        'line_is_corrected_elsewhere', 'post_taxed_charge', 'post_folio_adjustment',
+        'refund_payment', 'open_split_folio', 'transfer_folio_charge',
+        'reverse_folio_transfer', 'issue_folio_receipt', 'record_deposit_event',
+        'post_deposit_event_to_ledger', 'open_cashier_shift', 'close_cashier_shift'],
+  'and they are exactly the hundred and sixty-two the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

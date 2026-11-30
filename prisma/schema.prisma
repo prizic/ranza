@@ -144,6 +144,11 @@ model Property {
   guestNotes           GuestNote[]
   bookingGroups        BookingGroup[]
   folios               Folio[]
+  taxRules             PropertyTaxRule[]
+  chargeItems          PropertyChargeItem[]
+  receiptCounters      PropertyReceiptCounter[]
+  cashierShifts        CashierShift[]
+  onboardingItems      OnboardingChecklistItem[]
   housekeepingSettings HousekeepingSetting[]
   stayoverSettings     HousekeepingStayoverSetting[]
   closes               BusinessDayClose[]
@@ -1051,7 +1056,8 @@ model Stay {
   unit            AccommodationUnit   @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   user            User?               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reservation     Reservation?        @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  folio           Folio?
+  folios          Folio[]
+  depositEvents   SecurityDepositEvent[]
   statusHistory   StayStatusHistory[]
   changes         ReservationChange[]
   leaves          AttendanceLeave[]
@@ -1148,6 +1154,15 @@ model Folio {
   currency       String    @db.Char(3)
   status         String    @default("open")
   closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
+  /// `Primary` for the Folio opened with the Stay; a split Folio is named by
+  /// whoever opens it (`Company Billing`, `Incidentals`).
+  folioLabel       String   @default("Primary") @map("folio_label")
+  /// Who a secondary Folio bills; required when `isPrimary` is false.
+  billingPartyName String?  @map("billing_party_name")
+  billingTaxId     String?  @map("billing_tax_id")
+  /// Exactly one Folio per Stay is primary; every lookup of "the Stay's Folio"
+  /// means that one (ADR 0072).
+  isPrimary        Boolean  @default(true) @map("is_primary")
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1155,14 +1170,12 @@ model Folio {
   stay               Stay                       @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   lines              FolioLine[]
   maintenanceCharges MaintenanceRequestCharge[]
+  receipts           FolioReceipt[]
+  depositEvents      SecurityDepositEvent[]
 
   @@unique([id, propertyId, organizationId])
-  /// One Folio per Stay in this slice. Split folios are blueprint 5.9 and are
-  /// not built, so this states that rather than leaving the question open.
-  /// Because the composite foreign key above forces property and organization
-  /// to be the Stay's own, uniqueness across the three is uniqueness on
-  /// stay_id alone — the same argument `stays_reservation_id_...` already makes.
-  @@unique([stayId, propertyId, organizationId])
+  /// One PRIMARY Folio per Stay. Split Folios (blueprint 5.9) are secondary.
+  @@unique([stayId, propertyId, organizationId], map: "folios_stay_id_property_id_organization_id_key", where: raw("is_primary"))
   @@index([propertyId, status], map: "folios_property_status_idx")
   @@map("folios")
 }
@@ -1199,11 +1212,26 @@ model FolioLine {
   /// The instalment this line charges, when `source` is `instalment`; null on
   /// everything else. Unique, so an instalment is charged once.
   instalmentId   String?   @unique(map: "folio_lines_instalment_key") @map("instalment_id") @db.Uuid
+  /// Nine line types now exist: `charge`, `tax`, `discount`, `credit`,
+  /// `payment`, `refund`, `reversal`, `transfer_out` and `transfer_in` (ADR 0072).
+  chargeCategory String?   @map("charge_category")
+  taxRuleId      String?   @map("tax_rule_id") @db.Uuid
+  /// The line this one hangs off, on the same Folio.
+  parentLineId   String?   @map("parent_line_id") @db.Uuid
+  idempotencyKey String?   @map("idempotency_key")
+  /// Stamped by trigger from the request context; never supplied.
+  postedBy       String?   @map("posted_by") @db.Uuid
+  transferPairId String?   @map("transfer_pair_id") @db.Uuid
 
   folio             Folio                     @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   reverses          FolioLine?                @relation("FolioLineReversal", fields: [reversesLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction)
   maintenanceCharge MaintenanceRequestCharge?
   reversal          FolioLine?                @relation("FolioLineReversal")
+  parent            FolioLine?                @relation("FolioLineParent", fields: [parentLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_parent_fkey")
+  children          FolioLine[]               @relation("FolioLineParent")
+  taxRule           PropertyTaxRule?          @relation(fields: [taxRuleId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_tax_rule_fkey")
+  receiptsEndingHere FolioReceipt[]
+  depositEvents     SecurityDepositEvent[]
   instalment        PlanInstalment?           @relation(fields: [instalmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_instalment_fkey")
 
   /// What the reversal's composite foreign key resolves against, so a reversal
@@ -1216,7 +1244,10 @@ model FolioLine {
   /// A night is charged once: one room night per Folio and business date,
   /// whoever posts it — the close, a retried close or a check-out (ADR 0038).
   @@unique([folioId, businessDate], map: "folio_lines_room_night_key", where: raw("source = 'room_night'::text"))
+  @@unique([folioId, idempotencyKey], map: "folio_lines_idempotency_key", where: raw("idempotency_key IS NOT NULL"))
   @@index([folioId, postedAt], map: "folio_lines_folio_idx")
+  @@index([parentLineId], map: "folio_lines_parent_idx", where: raw("parent_line_id IS NOT NULL"))
+  @@index([transferPairId], map: "folio_lines_transfer_pair_idx", where: raw("transfer_pair_id IS NOT NULL"))
   @@map("folio_lines")
 }
 
@@ -1277,6 +1308,175 @@ model PlanInstalment {
   @@unique([planId, ordinal], map: "plan_instalments_ordinal_key")
   @@index([propertyId, dueOn], map: "plan_instalments_property_due_idx")
   @@map("plan_instalments")
+}
+
+/// A tax a Property charges, in basis points (10% is 1000): an integer, never a
+/// fraction. Deactivated, never deleted, because the lines it produced keep
+/// pointing at it (ADR 0072).
+model PropertyTaxRule {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String   @map("organization_id") @db.Uuid
+  propertyId        String   @map("property_id") @db.Uuid
+  code              String
+  name              String
+  /// `vat`, `accommodation_tax`, `city_tax` or `other`.
+  taxType           String   @map("tax_type")
+  rateBps           Int      @map("rate_bps")
+  isInclusive       Boolean  @default(false) @map("is_inclusive")
+  /// `room`, `incidental` or `all`.
+  appliesToCategory String   @default("all") @map("applies_to_category")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  property    Property             @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_tax_rules_property_fkey")
+  lines       FolioLine[]
+  chargeItems PropertyChargeItem[]
+
+  @@unique([id, propertyId, organizationId], map: "property_tax_rules_id_property_id_organization_id_key")
+  @@unique([propertyId, code], map: "property_tax_rules_property_code_key")
+  @@map("property_tax_rules")
+}
+
+/// What a Property sells at the desk, with a default price and tax rule, so an
+/// incidental is one click (RANZ-80).
+model PropertyChargeItem {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String   @map("organization_id") @db.Uuid
+  propertyId         String   @map("property_id") @db.Uuid
+  code               String
+  name               String
+  /// `minibar`, `laundry`, `parking`, `extra_bed`, `key_card`, `dining` or `other`.
+  category           String
+  defaultAmountMinor BigInt   @map("default_amount_minor")
+  /// Set by trigger to the Property's currency.
+  currency           String   @db.Char(3)
+  taxRuleId          String?  @map("tax_rule_id") @db.Uuid
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  property Property         @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_charge_items_property_fkey")
+  taxRule  PropertyTaxRule? @relation(fields: [taxRuleId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_charge_items_tax_rule_fkey")
+
+  @@unique([id, propertyId, organizationId], map: "property_charge_items_id_property_id_organization_id_key")
+  @@unique([propertyId, code], map: "property_charge_items_property_code_key")
+  @@map("property_charge_items")
+}
+
+/// The next receipt number of a Property in a year. Moves only inside
+/// `app.issue_folio_receipt()`; no grant names it.
+model PropertyReceiptCounter {
+  organizationId String @map("organization_id") @db.Uuid
+  propertyId     String @map("property_id") @db.Uuid
+  sequenceYear   Int    @map("sequence_year")
+  lastNumber     Int    @default(0) @map("last_number")
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_receipt_counters_property_fkey")
+
+  @@id([propertyId, sequenceYear], map: "property_receipt_counters_pkey")
+  @@map("property_receipt_counters")
+}
+
+/// An issued, numbered statement of a Folio. Append-only.
+model FolioReceipt {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  folioId        String   @map("folio_id") @db.Uuid
+  receiptNumber  String   @map("receipt_number")
+  sequenceYear   Int      @map("sequence_year")
+  sequenceNumber Int      @map("sequence_number")
+  lastLineId     String   @map("last_line_id") @db.Uuid
+  balanceMinor   BigInt   @map("balance_minor")
+  issuedBy       String?  @map("issued_by") @db.Uuid
+  issuedAt       DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+
+  folio    Folio     @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_receipts_folio_fkey")
+  lastLine FolioLine @relation(fields: [lastLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "folio_receipts_last_line_fkey")
+
+  @@unique([propertyId, receiptNumber], map: "folio_receipts_number_key")
+  @@unique([propertyId, sequenceYear, sequenceNumber], map: "folio_receipts_sequence_key")
+  @@unique([folioId, lastLineId], map: "folio_receipts_folio_line_key")
+  @@map("folio_receipts")
+}
+
+/// What happened to the deposit a Guest left: `captured`, `deducted`, `refunded`
+/// or `applied_to_folio`. Append-only; the amount held is derived (ADR 0072).
+model SecurityDepositEvent {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  stayId         String   @map("stay_id") @db.Uuid
+  folioId        String   @map("folio_id") @db.Uuid
+  eventType      String   @map("event_type")
+  amountMinor    BigInt   @map("amount_minor")
+  currency       String   @db.Char(3)
+  paymentMethod  String?  @map("payment_method")
+  reason         String?
+  idempotencyKey String?  @map("idempotency_key")
+  folioLineId    String?  @map("folio_line_id") @db.Uuid
+  recordedBy     String?  @map("recorded_by") @db.Uuid
+  recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  stay     Stay       @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_stay_fkey")
+  folio    Folio      @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_folio_fkey")
+  line     FolioLine? @relation(fields: [folioLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_line_fkey")
+
+  @@unique([folioLineId], map: "security_deposit_events_line_key", where: raw("folio_line_id IS NOT NULL"))
+  @@unique([stayId, idempotencyKey], map: "security_deposit_events_idempotency_key", where: raw("idempotency_key IS NOT NULL"))
+  @@index([stayId, recordedAt], map: "security_deposit_events_stay_idx")
+  @@map("security_deposit_events")
+}
+
+/// A cashier's drawer from float to count. Written only by
+/// `app.open_cashier_shift()` and `app.close_cashier_shift()`.
+model CashierShift {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  propertyId        String    @map("property_id") @db.Uuid
+  cashierUserId     String    @map("cashier_user_id") @db.Uuid
+  currency          String    @db.Char(3)
+  /// `open` or `closed`.
+  status            String    @default("open")
+  openedAt          DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  openingFloatMinor BigInt    @map("opening_float_minor")
+  closedAt          DateTime? @map("closed_at") @db.Timestamptz(6)
+  expectedCashMinor BigInt?   @map("expected_cash_minor")
+  countedCashMinor  BigInt?   @map("counted_cash_minor")
+  varianceMinor     BigInt?   @map("variance_minor")
+  closeNote         String?   @map("close_note")
+  closedBy          String?   @map("closed_by") @db.Uuid
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "cashier_shifts_property_fkey")
+
+  @@unique([id, propertyId, organizationId], map: "cashier_shifts_id_property_id_organization_id_key")
+  @@unique([propertyId, cashierUserId, currency], map: "cashier_shifts_one_open_key", where: raw("status = 'open'::text"))
+  @@index([propertyId, openedAt(sort: Desc)], map: "cashier_shifts_property_opened_idx")
+  @@map("cashier_shifts")
+}
+
+/// The person-attested half of the readiness checklist (blueprint 19.2). What
+/// the system can detect for itself is computed when read and stored nowhere.
+model OnboardingChecklistItem {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  stepKey        String    @map("step_key")
+  ownerUserId    String?   @map("owner_user_id") @db.Uuid
+  /// `not_started`, `in_progress`, `blocked` or `completed`.
+  status         String    @default("not_started")
+  blockerNote    String?   @map("blocker_note")
+  evidenceNote   String?   @map("evidence_note")
+  completedBy    String?   @map("completed_by") @db.Uuid
+  completedAt    DateTime? @map("completed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "onboarding_checklist_items_property_fkey")
+
+  @@unique([propertyId, stepKey], map: "onboarding_checklist_items_property_step_key")
+  @@map("onboarding_checklist_items")
 }
 
 // --- Better Auth -----------------------------------------------------------

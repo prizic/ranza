@@ -273,8 +273,8 @@ select lives_ok(
 
 select results_eq(
   $$select count(*)::integer from finance.accounts where organization_id = 'e2000002-0000-4000-8000-000000000001'$$,
-  $$values (6)$$,
-  'standard chart of accounts has 6 accounts'
+  $$values (10)$$,
+  'standard chart of accounts has 10 accounts'
 );
 
 select finance.ensure_default_accounts('e2000002-0000-4000-8000-000000000002');
@@ -823,7 +823,7 @@ select is(
 
 select is(
   (select count(*)::int from finance.accounts),
-  6,
+  10,
   'ACC-S2-03: an Owner reads the chart of accounts, and only their own Organization''s'
 );
 
