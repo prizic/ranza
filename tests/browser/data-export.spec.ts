@@ -321,9 +321,13 @@ test("an export whose requester lost the right before the worker came fails, and
     ),
   ).toBe("true");
   // The worker said which export and why, in its own log.
-  expect(worker.output()).toContain(
-    `data_export.failed: export ${exportId} as requester_not_permitted`,
-  );
+  const failed = worker
+    .output()
+    .split("\n")
+    .find((line) => line.includes('"event":"data_export.failed"'));
+  expect(failed).toBeDefined();
+  expect(failed).toContain(`"exportId":"${exportId}"`);
+  expect(failed).toContain('"reason":"requester_not_permitted"');
   await page.screenshot({ path: path.join(EVIDENCE, "export-failed.png") });
 
   // The Owner sees the same failure on the same record, by the same name.
