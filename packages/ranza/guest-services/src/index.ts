@@ -21,3 +21,16 @@ export {
 export { createGuestServicesModule } from "./module";
 export type { GuestServicesModule } from "./module";
 export type { GuestServicesDeps } from "./ports";
+export {
+  ANNOUNCEMENT_BODY,
+  ANNOUNCEMENT_TITLE,
+  NOTICE_SEVERITIES,
+  PORTAL_INFO_LIMITS,
+  PortalNoticeInputError,
+} from "./portal-notices";
+export type {
+  NewAnnouncement,
+  NoticeSeverity,
+  PortalInfoFields,
+  StaffAnnouncement,
+} from "./portal-notices";

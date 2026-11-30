@@ -25,3 +25,26 @@ export {
 } from "./write";
 export type { OpenStay, StayWriteClient } from "./write";
 export type { StayStatus, StayType } from "./contracts";
+export {
+  LEAVE_REASON,
+  REQUEST_DETAILS,
+  REQUEST_TITLE,
+  ResidentInputError,
+  ResidentRefusedError,
+  SERVICE_CATEGORIES,
+} from "./self-service";
+export type {
+  Announcement,
+  AnnouncementSeverity,
+  InstalmentRow,
+  LeaveRequestStanding,
+  OwnFault,
+  OwnLeaveRequest,
+  OwnServiceRequest,
+  PortalInfo,
+  ResidentRefusal,
+  ResidentSelfService,
+  ServiceCategory,
+  ServiceRequestStanding,
+  StatementLine,
+} from "./self-service";

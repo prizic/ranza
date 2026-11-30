@@ -3321,6 +3321,8 @@ export interface Messages {
       "added" | "changed" | "retired" | "restored" | "serviced",
       string
     >;
+    announcement: Record<"published" | "ended", string>;
+    portal_info: Record<"changed", string>;
     maintenance_setting: Record<"changed", string>;
     employee: Record<
       "registered" | "updated" | "wage_changed" | "terminated",
@@ -3331,7 +3333,10 @@ export interface Messages {
     branding: Record<"changed" | "reset", string>;
     webhook_endpoint: Record<"registered" | "removed" | "test_sent", string>;
     failed_operation: Record<"retried" | "cancelled" | "resolved", string>;
-    resident_leave: Record<"granted" | "ended" | "cancelled", string>;
+    resident_leave: Record<
+      "granted" | "ended" | "cancelled" | "request_declined",
+      string
+    >;
     roll_call: Record<"recorded" | "corrected", string>;
     attendance_setting: Record<"changed", string>;
     payment_plan: Record<"created" | "revised", string>;
@@ -3348,6 +3353,7 @@ export interface Messages {
     | "maintenance_request"
     | "maintenance_equipment"
     | "maintenance_vendor"
+    | "announcement"
     | "business_day_close"
     | "data_export"
     | "import"
@@ -7358,6 +7364,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       equipmentId: "Ekipman",
       source: "Kaynak",
       trade: "Uzmanlık",
+      severity: "Önem derecesi",
+      requiresAcknowledgment: "Onay istendi",
       quantity: "Adet",
       expectedBackOn: "Dönmesi beklenen gün",
       fields: "Değişen alanlar",
@@ -7496,6 +7504,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         vendor_assigned: "İş emri bir tedarikçiye verildi",
         part_recorded: "Parça kaydedildi",
       },
+      announcement: {
+        published: "Duyuru yayımlandı",
+        ended: "Duyuru sonlandırıldı",
+      },
+      portal_info: {
+        changed: "Konuk portalı bilgileri değişti",
+      },
       maintenance_vendor: {
         added: "Tedarikçi eklendi",
         changed: "Tedarikçi değiştirildi",
@@ -7543,6 +7558,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         granted: "İzin verildi",
         ended: "İzin erken sona erdi",
         cancelled: "İzin iptal edildi",
+        request_declined: "İzin talebi reddedildi",
       },
       roll_call: {
         recorded: "Yoklama alındı",
@@ -7575,6 +7591,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_request: "Bakım talebi",
       maintenance_equipment: "Ekipman",
       maintenance_vendor: "Tedarikçi",
+      announcement: "Duyuru",
       business_day_close: "İş günü",
       data_export: "Veri dışa aktarma",
       import: "İçe aktarma",
@@ -11652,6 +11669,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       equipmentId: "Equipment",
       source: "Where it came from",
       trade: "Trade",
+      severity: "Severity",
+      requiresAcknowledgment: "Asked for an answer",
       quantity: "Quantity",
       expectedBackOn: "Expected back",
       fields: "Fields changed",
@@ -11790,6 +11809,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         vendor_assigned: "Work order sent to a vendor",
         part_recorded: "Part recorded",
       },
+      announcement: {
+        published: "Notice published",
+        ended: "Notice ended",
+      },
+      portal_info: {
+        changed: "Portal information changed",
+      },
       maintenance_vendor: {
         added: "Vendor added",
         changed: "Vendor changed",
@@ -11837,6 +11863,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         granted: "Leave given",
         ended: "Leave ended early",
         cancelled: "Leave cancelled",
+        request_declined: "Leave request declined",
       },
       roll_call: {
         recorded: "Roll call taken",
@@ -11869,6 +11896,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_request: "Maintenance request",
       maintenance_equipment: "Equipment",
       maintenance_vendor: "Vendor",
+      announcement: "Notice",
       data_export: "Data export",
       import: "Import",
       business_day_close: "Business day",
@@ -15853,6 +15881,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       equipmentId: "المعدات",
       source: "مصدره",
       trade: "التخصص",
+      severity: "درجة الأهمية",
+      requiresAcknowledgment: "طُلب إقرار",
       quantity: "الكمية",
       expectedBackOn: "العودة المتوقعة",
       fields: "الحقول المتغيرة",
@@ -15991,6 +16021,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         vendor_assigned: "أُسند أمر العمل إلى مورّد",
         part_recorded: "سُجّلت قطعة غيار",
       },
+      announcement: {
+        published: "نُشر إعلان",
+        ended: "أُنهي إعلان",
+      },
+      portal_info: {
+        changed: "تغيّرت معلومات البوابة",
+      },
       maintenance_vendor: {
         added: "أُضيف مورّد",
         changed: "عُدّل مورّد",
@@ -16038,6 +16075,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         granted: "مُنحت إجازة",
         ended: "انتهت الإجازة مبكرًا",
         cancelled: "أُلغيت الإجازة",
+        request_declined: "رُفض طلب الإجازة",
       },
       roll_call: {
         recorded: "أُخذ التحضير",
@@ -16070,6 +16108,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance_request: "طلب صيانة",
       maintenance_equipment: "المعدات",
       maintenance_vendor: "المورّد",
+      announcement: "إعلان",
       data_export: "تصدير البيانات",
       import: "الاستيراد",
       business_day_close: "يوم العمل",

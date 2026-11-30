@@ -41,6 +41,7 @@ const OPENS: Record<string, string> = {
   business_day_close: "/en/close-day?property=p1",
   maintenance_request: "/en/maintenance?property=p1",
   maintenance_equipment: "/en/maintenance?property=p1",
+  maintenance_vendor: "/en/maintenance?property=p1",
   employee: "/en/hr?property=p1",
   leave_request: "/en/hr?property=p1",
   payroll_run: "/en/hr?property=p1",
@@ -51,7 +52,12 @@ const OPENS: Record<string, string> = {
   failed_operation: "/en/integrations?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
-const OPENS_NOWHERE = ["stay", "attendance_leave", "payment_plan"];
+const OPENS_NOWHERE = [
+  "stay",
+  "attendance_leave",
+  "payment_plan",
+  "announcement",
+];
 
 describe("a record's subject opens where it lives", () => {
   it("C-03: every known subject either opens a screen or is listed as opening none", () => {

@@ -17,6 +17,7 @@ import type {
   ServiceRequestStatus,
   UpdateServiceRequestInput,
 } from "./contracts";
+import { createPortalNotices } from "./portal-notices";
 import type { GuestServicesDeps } from "./ports";
 
 async function readRequest(
@@ -112,8 +113,10 @@ function refusal(error: unknown): unknown {
   return error;
 }
 
-export function createGuestServicesModule({ db }: GuestServicesDeps) {
+export function createGuestServicesModule(deps: GuestServicesDeps) {
+  const { db } = deps;
   return {
+    ...createPortalNotices(deps),
     /**
      * Lists all service requests at a Property.
      * Filtered by RLS to properties the viewer reaches.

@@ -97,6 +97,8 @@ export const CONTEXT_KEYS = [
   "assigneeId",
   "equipmentId",
   "source",
+  "severity",
+  "requiresAcknowledgment",
   "trade",
   "quantity",
   "servicedOn",

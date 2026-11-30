@@ -17,6 +17,7 @@ import {
   type RollCallRow,
   type TonightFigures,
 } from "./contracts";
+import { createLeaveRequests } from "./leave-requests";
 import { figuresOf, inWalkingOrder, statusOf } from "./figures";
 import type { AttendanceDeps } from "./ports";
 
@@ -759,6 +760,7 @@ export function createAttendanceModule(deps: AttendanceDeps) {
     returnFromLeave,
     cancelLeave,
     setCurfew,
+    ...createLeaveRequests(deps),
   };
 }
 

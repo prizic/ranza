@@ -1,6 +1,7 @@
 import { withOrganizationContext } from "@ranza/db";
 import { PORTAL_STAY_CAPABILITY, type OwnStay } from "./contracts";
 import { createPortalInvitations } from "./portal-invitation";
+import { createResidentSelfService } from "./self-service";
 import type { StaysDeps } from "./ports";
 
 /** A row as the read returns it, before the balance and instalment columns become one value each. */
@@ -159,7 +160,11 @@ export function createStaysModule(deps: StaysDeps) {
     );
   }
 
-  return { listOwnStays, ...createPortalInvitations(deps) };
+  return {
+    listOwnStays,
+    ...createPortalInvitations(deps),
+    ...createResidentSelfService(deps),
+  };
 }
 
 export type StaysModule = ReturnType<typeof createStaysModule>;

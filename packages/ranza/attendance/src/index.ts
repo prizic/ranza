@@ -27,3 +27,5 @@ export type {
   TonightFigures,
 } from "./contracts";
 export { figuresOf, inWalkingOrder, statusOf } from "./figures";
+export { DECISION_NOTE } from "./leave-requests";
+export type { LeaveRequestState, StaffLeaveRequest } from "./leave-requests";
