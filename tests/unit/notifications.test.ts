@@ -25,7 +25,7 @@ const MESSAGE = "a4000000-0000-4000-8000-000000000001";
 const LEASE = "a6000000-0000-4000-8000-000000000001";
 
 describe("retryDelaySeconds", () => {
-  it("doubles from thirty seconds and is jittered between half and all of it", () => {
+  it("NT-S1-35: doubles from thirty seconds and is jittered between half and all of it", () => {
     expect(retryDelaySeconds(1, () => 0)).toBe(15);
     expect(retryDelaySeconds(1, () => 0.999999)).toBe(30);
     expect(retryDelaySeconds(2, () => 0.999999)).toBe(60);
@@ -33,20 +33,20 @@ describe("retryDelaySeconds", () => {
     expect(retryDelaySeconds(4, () => 0)).toBe(120);
   });
 
-  it("never exceeds six hours however many attempts have failed", () => {
+  it("NT-S1-35: never exceeds six hours however many attempts have failed", () => {
     expect(retryDelaySeconds(50, () => 0.999999)).toBe(6 * 60 * 60);
     expect(retryDelaySeconds(Number.MAX_SAFE_INTEGER, () => 1)).toBe(
       6 * 60 * 60,
     );
   });
 
-  it("spreads: two draws on the same attempt differ, so a recovery is not a burst", () => {
+  it("NT-S1-35: spreads: two draws on the same attempt differ, so a recovery is not a burst", () => {
     expect(retryDelaySeconds(5, () => 0.1)).not.toBe(
       retryDelaySeconds(5, () => 0.9),
     );
   });
 
-  it("is at least a second, even for an attempt that is zero or negative", () => {
+  it("NT-S1-35: is at least a second, even for an attempt that is zero or negative", () => {
     expect(retryDelaySeconds(0, () => 0)).toBeGreaterThanOrEqual(1);
     expect(retryDelaySeconds(-3, () => 0)).toBeGreaterThanOrEqual(1);
   });
@@ -68,7 +68,7 @@ describe("createCircuitBreaker", () => {
     };
   }
 
-  it("stays closed below the threshold and a success forgets the failures", () => {
+  it("NT-S1-36: stays closed below the threshold and a success forgets the failures", () => {
     const { instance } = breaker();
     instance.recordFailure();
     instance.recordFailure();
@@ -79,7 +79,7 @@ describe("createCircuitBreaker", () => {
     expect(instance.state()).toBe("closed");
   });
 
-  it("opens on the run of failures and refuses attempts for the cooldown", () => {
+  it("NT-S1-36: opens on the run of failures and refuses attempts for the cooldown", () => {
     const { instance, advance } = breaker();
     for (let i = 0; i < 3; i += 1) instance.recordFailure();
     expect(instance.state()).toBe("open");
@@ -88,7 +88,7 @@ describe("createCircuitBreaker", () => {
     expect(instance.allows()).toBe(false);
   });
 
-  it("lets exactly one probe through once the cooldown has passed", () => {
+  it("NT-S1-36: lets exactly one probe through once the cooldown has passed", () => {
     const { instance, advance } = breaker();
     for (let i = 0; i < 3; i += 1) instance.recordFailure();
     advance(60_000);
@@ -97,7 +97,7 @@ describe("createCircuitBreaker", () => {
     expect(instance.allows()).toBe(false);
   });
 
-  it("closes when the probe succeeds", () => {
+  it("NT-S1-36: closes when the probe succeeds", () => {
     const { instance, advance } = breaker();
     for (let i = 0; i < 3; i += 1) instance.recordFailure();
     advance(60_000);
@@ -107,7 +107,7 @@ describe("createCircuitBreaker", () => {
     expect(instance.allows()).toBe(true);
   });
 
-  it("opens again for a whole new cooldown when the probe fails", () => {
+  it("NT-S1-36: opens again for a whole new cooldown when the probe fails", () => {
     const { instance, advance } = breaker();
     for (let i = 0; i < 3; i += 1) instance.recordFailure();
     advance(60_000);
@@ -120,7 +120,7 @@ describe("createCircuitBreaker", () => {
     expect(instance.state()).toBe("half_open");
   });
 
-  it("gives back a probe that was taken and never used", () => {
+  it("NT-S1-36: gives back a probe that was taken and never used", () => {
     const { instance, advance } = breaker();
     for (let i = 0; i < 3; i += 1) instance.recordFailure();
     advance(60_000);
@@ -158,7 +158,7 @@ describe("createResendEmailTransport", () => {
     });
   }
 
-  it("posts the message once, with the key, the sender and the idempotency key", async () => {
+  it("NT-S1-37: posts the message once, with the key, the sender and the idempotency key", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ id: "re_123" }));
     const outcome = await transport(fetchImpl).send(EMAIL);
 
@@ -186,7 +186,7 @@ describe("createResendEmailTransport", () => {
     });
   });
 
-  it("omits html when there is none", async () => {
+  it("NT-S1-37: omits html when there is none", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ id: "x" }));
     await transport(fetchImpl).send({ ...EMAIL, html: null });
     const init = (
@@ -195,7 +195,7 @@ describe("createResendEmailTransport", () => {
     expect(JSON.parse(String(init.body))).not.toHaveProperty("html");
   });
 
-  it("asks to wait, and says for how long, when it is rate limited", async () => {
+  it("NT-S1-37: asks to wait, and says for how long, when it is rate limited", async () => {
     const outcome = await transport(async () =>
       jsonResponse({}, 429, { "retry-after": "17" }),
     ).send(EMAIL);
@@ -206,7 +206,7 @@ describe("createResendEmailTransport", () => {
     });
   });
 
-  it("retries a provider fault, and gives up on a message it will never accept", async () => {
+  it("NT-S1-37: retries a provider fault, and gives up on a message it will never accept", async () => {
     expect(
       await transport(async () => jsonResponse({}, 503)).send(EMAIL),
     ).toMatchObject({
@@ -220,7 +220,7 @@ describe("createResendEmailTransport", () => {
     });
   });
 
-  it("does not dead-letter a message because the key is wrong", async () => {
+  it("NT-S1-37: does not dead-letter a message because the key is wrong", async () => {
     expect(
       await transport(async () => jsonResponse({}, 401)).send(EMAIL),
     ).toMatchObject({
@@ -229,7 +229,7 @@ describe("createResendEmailTransport", () => {
     });
   });
 
-  it("never puts the recipient or the body in what it reports", async () => {
+  it("NT-S1-37: never puts the recipient or the body in what it reports", async () => {
     const outcome = await transport(async () =>
       jsonResponse({ message: "someone@example.test is not valid, Body" }, 422),
     ).send(EMAIL);
@@ -237,7 +237,7 @@ describe("createResendEmailTransport", () => {
     expect(JSON.stringify(outcome)).not.toContain("Body");
   });
 
-  it("gives up waiting after its timeout and says the provider did not answer", async () => {
+  it("NT-S1-37: gives up waiting after its timeout and says the provider did not answer", async () => {
     const hang = (_url: string, init: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         init.signal?.addEventListener("abort", () =>
@@ -253,7 +253,7 @@ describe("createResendEmailTransport", () => {
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
-  it("reports an unreachable provider as retryable", async () => {
+  it("NT-S1-37: reports an unreachable provider as retryable", async () => {
     const outcome = await transport(async () => {
       throw new TypeError("fetch failed");
     }).send(EMAIL);
@@ -263,7 +263,7 @@ describe("createResendEmailTransport", () => {
     });
   });
 
-  it("bounds every request with a signal, so the default is ten seconds and not unbounded", async () => {
+  it("NT-S1-37: bounds every request with a signal, so the default is ten seconds and not unbounded", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ id: "x" }));
     await createResendEmailTransport({
       apiKey: "k",
@@ -285,7 +285,7 @@ describe("sms transports", () => {
     idempotencyKey: MESSAGE,
   };
 
-  it("sends through Twilio as a form under basic auth", async () => {
+  it("NT-S1-38: sends through Twilio as a form under basic auth", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({ sid: "SM1" }, 201));
     const outcome = await createTwilioSmsTransport({
       accountSid: "AC1",
@@ -312,7 +312,7 @@ describe("sms transports", () => {
     expect(String(init.body)).toContain("Body=Your+instalment+is+overdue");
   });
 
-  it("treats a Twilio refusal of the number as permanent", async () => {
+  it("NT-S1-38: treats a Twilio refusal of the number as permanent", async () => {
     const outcome = await createTwilioSmsTransport({
       accountSid: "AC1",
       authToken: "t",
@@ -334,7 +334,7 @@ describe("sms transports", () => {
     });
   }
 
-  it("treats only a 00, 01 or 02 answer from Netgsm as accepted", async () => {
+  it("NT-S1-38: treats only a 00, 01 or 02 answer from Netgsm as accepted", async () => {
     expect(await netgsm("00 123456789").send(SMS)).toEqual({
       outcome: "sent",
       providerStatus: "00",
@@ -343,7 +343,7 @@ describe("sms transports", () => {
     expect(await netgsm("01").send(SMS)).toMatchObject({ outcome: "sent" });
   });
 
-  it("dead-letters a Netgsm code it does not know instead of retrying it or calling it sent", async () => {
+  it("NT-S1-38: dead-letters a Netgsm code it does not know instead of retrying it or calling it sent", async () => {
     expect(await netgsm("30").send(SMS)).toMatchObject({
       outcome: "permanent",
       providerStatus: "30",
@@ -354,7 +354,7 @@ describe("sms transports", () => {
     });
   });
 
-  it("retries a Netgsm outage", async () => {
+  it("NT-S1-38: retries a Netgsm outage", async () => {
     expect(await netgsm("busy", 503).send(SMS)).toMatchObject({
       outcome: "retryable",
     });
@@ -362,7 +362,7 @@ describe("sms transports", () => {
 });
 
 describe("sinks", () => {
-  it("the memory sink records what it was handed and can be told to fail", async () => {
+  it("NT-S1-39: the memory sink records what it was handed and can be told to fail", async () => {
     const sink = createMemorySinkEmailTransport();
     expect((await sink.send(EMAIL)).outcome).toBe("sent");
     expect(sink.sent).toEqual([EMAIL]);
@@ -379,7 +379,7 @@ describe("sinks", () => {
     expect((await sink.send(EMAIL)).outcome).toBe("sent");
   });
 
-  it("the log sink says a message would have gone and keeps the recipient and body out of the log", async () => {
+  it("NT-S1-39: the log sink says a message would have gone and keeps the recipient and body out of the log", async () => {
     const log = vi.fn();
     await createLogSinkEmailTransport({ log }).send(EMAIL);
     const entry = JSON.stringify(log.mock.calls[0]?.[0]);
@@ -388,7 +388,7 @@ describe("sinks", () => {
     expect(entry).not.toContain('"Body"');
   });
 
-  it("the log sink writes the body only when asked to", async () => {
+  it("NT-S1-39: the log sink writes the body only when asked to", async () => {
     const log = vi.fn();
     await createLogSinkEmailTransport({ log, includeBody: true }).send(EMAIL);
     expect(JSON.stringify(log.mock.calls[0]?.[0])).toContain("Body");
@@ -407,7 +407,7 @@ const MESSAGE_INPUT: EnqueueMessage = {
 };
 
 describe("enqueueMessageWithin", () => {
-  it("writes one row, idempotently, and says it did", async () => {
+  it("NT-S1-47: writes one row, idempotently, and says it did", async () => {
     const tx = { $executeRawUnsafe: vi.fn(async () => 1) };
     expect(await enqueueMessageWithin(tx, MESSAGE_INPUT)).toEqual({
       enqueued: true,
@@ -432,7 +432,7 @@ describe("enqueueMessageWithin", () => {
     ]);
   });
 
-  it("says it queued nothing when the key was already there, and does not throw", async () => {
+  it("NT-S1-47: says it queued nothing when the key was already there, and does not throw", async () => {
     const tx = { $executeRawUnsafe: vi.fn(async () => 0) };
     expect(await enqueueMessageWithin(tx, MESSAGE_INPUT)).toEqual({
       enqueued: false,
@@ -448,15 +448,18 @@ describe("enqueueMessageWithin", () => {
     ["no recipient", { recipient: "" }],
     ["an email with no subject", { subject: "" }],
     ["no idempotency key", { idempotencyKey: "" }],
-  ])("refuses %s before the database is asked", async (_name, patch) => {
-    const tx = { $executeRawUnsafe: vi.fn(async () => 1) };
-    await expect(
-      enqueueMessageWithin(tx, { ...MESSAGE_INPUT, ...patch }),
-    ).rejects.toBeInstanceOf(NotificationInputError);
-    expect(tx.$executeRawUnsafe).not.toHaveBeenCalled();
-  });
+  ])(
+    "NT-S1-47: refuses %s before the database is asked",
+    async (_name, patch) => {
+      const tx = { $executeRawUnsafe: vi.fn(async () => 1) };
+      await expect(
+        enqueueMessageWithin(tx, { ...MESSAGE_INPUT, ...patch }),
+      ).rejects.toBeInstanceOf(NotificationInputError);
+      expect(tx.$executeRawUnsafe).not.toHaveBeenCalled();
+    },
+  );
 
-  it("lets an sms go without a subject", async () => {
+  it("NT-S1-47: lets an sms go without a subject", async () => {
     const tx = { $executeRawUnsafe: vi.fn(async () => 1) };
     await enqueueMessageWithin(tx, {
       ...MESSAGE_INPUT,
@@ -469,7 +472,7 @@ describe("enqueueMessageWithin", () => {
 });
 
 describe("listMessages", () => {
-  it("maps rows to summaries that carry no body", async () => {
+  it("NT-S1-48: maps rows to summaries that carry no body", async () => {
     const created = new Date("2026-11-30T10:00:00Z");
     const tx: NotificationReadClient = {
       $executeRawUnsafe: vi.fn(),
@@ -501,14 +504,14 @@ describe("listMessages", () => {
     expect(summary).not.toHaveProperty("bodyText");
   });
 
-  it("bounds the page", async () => {
+  it("NT-S1-48: bounds the page", async () => {
     const query = vi.fn(async () => []);
     const tx = { $executeRawUnsafe: vi.fn(), $queryRawUnsafe: query as never };
     await listMessages(tx, { organizationId: ORG, limit: 99_999 });
     expect(query.mock.calls[0]?.slice(1)).toEqual([ORG, null, 200]);
   });
 
-  it("refuses a status that is not one", async () => {
+  it("NT-S1-48: refuses a status that is not one", async () => {
     const tx = {
       $executeRawUnsafe: vi.fn(),
       $queryRawUnsafe: vi.fn() as never,
@@ -595,7 +598,7 @@ function due(id: string, channel: "email" | "sms" = "email"): FakeDue {
 }
 
 describe("createNotificationDispatcher", () => {
-  it("leases under the Organization's context, sends outside any transaction, and records by the lease", async () => {
+  it("NT-S1-49: leases under the Organization's context, sends outside any transaction, and records by the lease", async () => {
     const sink = createMemorySinkEmailTransport();
     const { db, log, recorded } = fakeDatabase({ due: [due(MESSAGE)] });
 
@@ -635,7 +638,7 @@ describe("createNotificationDispatcher", () => {
     ]);
   });
 
-  it("asks only for the channels it has a way to send", async () => {
+  it("NT-S1-49: asks only for the channels it has a way to send", async () => {
     const { db, dueCalls } = fakeDatabase({});
     await createNotificationDispatcher({
       db,
@@ -644,14 +647,14 @@ describe("createNotificationDispatcher", () => {
     expect(dueCalls[0]?.[1]).toEqual(["email"]);
   });
 
-  it("does not even ask what is due when no channel has a transport", async () => {
+  it("NT-S1-49: does not even ask what is due when no channel has a transport", async () => {
     const { db, log } = fakeDatabase({ due: [due(MESSAGE)] });
     const report = await createNotificationDispatcher({ db }).dispatch();
     expect(log).toEqual([]);
     expect(report.claimed).toBe(0);
   });
 
-  it("schedules a retry with jitter, honouring the provider's longer advice", async () => {
+  it("NT-S1-49: schedules a retry with jitter, honouring the provider's longer advice", async () => {
     const failing: EmailTransport = {
       send: async (): Promise<TransportOutcome> => ({
         outcome: "retryable",
@@ -681,7 +684,7 @@ describe("createNotificationDispatcher", () => {
     expect(recorded[0]?.[7]).toBe(600);
   });
 
-  it("uses its own backoff when the provider gave none", async () => {
+  it("NT-S1-49: uses its own backoff when the provider gave none", async () => {
     const failing: EmailTransport = {
       send: async (): Promise<TransportOutcome> => ({
         outcome: "retryable",
@@ -703,7 +706,7 @@ describe("createNotificationDispatcher", () => {
     expect(recorded[0]?.[7]).toBe(60);
   });
 
-  it("records a permanent refusal without a retry", async () => {
+  it("NT-S1-49: records a permanent refusal without a retry", async () => {
     const refusing: EmailTransport = {
       send: async (): Promise<TransportOutcome> => ({
         outcome: "permanent",
@@ -724,7 +727,23 @@ describe("createNotificationDispatcher", () => {
     expect(recorded[0]?.[7]).toBeNull();
   });
 
-  it("treats a transport that throws as a retryable failure and keeps its message out of the record", async () => {
+  it("NT-S1-49: a failure that carries no reason is recorded with one, because the database refuses a failure that does not say why", async () => {
+    const mute: EmailTransport = {
+      send: async (): Promise<TransportOutcome> =>
+        ({
+          outcome: "permanent",
+          providerStatus: "422",
+        }) as unknown as TransportOutcome,
+    };
+    const { db, recorded } = fakeDatabase({
+      due: [due(MESSAGE)],
+      recordStatus: "dead_letter",
+    });
+    await createNotificationDispatcher({ db, emailTransport: mute }).dispatch();
+    expect(recorded[0]?.[5]).toBe("the transport gave no reason");
+  });
+
+  it("NT-S1-49: treats a transport that throws as a retryable failure and keeps its message out of the record", async () => {
     const broken: EmailTransport = {
       send: async () => {
         throw new Error("could not parse someone@example.test");
@@ -743,7 +762,7 @@ describe("createNotificationDispatcher", () => {
     expect(JSON.stringify(recorded[0])).not.toContain("someone@example.test");
   });
 
-  it("does not report a message whose lease ended while it was being sent", async () => {
+  it("NT-S1-49: does not report a message whose lease ended while it was being sent", async () => {
     const sink = createMemorySinkEmailTransport();
     const { db } = fakeDatabase({ due: [due(MESSAGE)], recordStatus: null });
     const report = await createNotificationDispatcher({
@@ -754,7 +773,7 @@ describe("createNotificationDispatcher", () => {
     expect(report.sent).toBe(0);
   });
 
-  it("reports an outcome it could not write down, and carries on", async () => {
+  it("NT-S1-49: reports an outcome it could not write down, and carries on", async () => {
     const sink = createMemorySinkEmailTransport();
     const { db } = fakeDatabase({
       due: [due(MESSAGE), due("a4000000-0000-4000-8000-000000000002")],
@@ -768,7 +787,7 @@ describe("createNotificationDispatcher", () => {
     expect(sink.sent).toHaveLength(2);
   });
 
-  it("skips a message another worker already took", async () => {
+  it("NT-S1-49: skips a message another worker already took", async () => {
     const sink = createMemorySinkEmailTransport();
     const { db } = fakeDatabase({ due: [due(MESSAGE)], claim: () => null });
     const report = await createNotificationDispatcher({
@@ -788,7 +807,7 @@ describe("createNotificationDispatcher", () => {
       }),
     };
 
-    it("stops leasing a channel mid-pass once it has failed enough, without spending the rest", async () => {
+    it("NT-S1-50: stops leasing a channel mid-pass once it has failed enough, without spending the rest", async () => {
       const ids = [1, 2, 3, 4].map(
         (n) => `a4000000-0000-4000-8000-00000000000${n}`,
       );
@@ -807,7 +826,7 @@ describe("createNotificationDispatcher", () => {
       expect(report.pausedChannels).toEqual(["email"]);
     });
 
-    it("does not ask what is due while the only channel is paused, and probes again after the cooldown", async () => {
+    it("NT-S1-50: does not ask what is due while the only channel is paused, and probes again after the cooldown", async () => {
       let now = 0;
       const sink = createMemorySinkEmailTransport();
       sink.failWith({
@@ -846,7 +865,7 @@ describe("createNotificationDispatcher", () => {
       expect(log.filter((entry) => entry === "due")).toHaveLength(3);
     });
 
-    it("is per channel: a down email provider does not stop sms", async () => {
+    it("NT-S1-50: is per channel: a down email provider does not stop sms", async () => {
       const sms = {
         send: vi.fn(async (): Promise<TransportOutcome> => ({
           outcome: "sent",
@@ -872,7 +891,7 @@ describe("createNotificationDispatcher", () => {
       expect(sms.send).toHaveBeenCalledTimes(1);
     });
 
-    it("does not count a message's own refusal against the provider", async () => {
+    it("NT-S1-50: does not count a message's own refusal against the provider", async () => {
       const refusing: EmailTransport = {
         send: async (): Promise<TransportOutcome> => ({
           outcome: "permanent",
@@ -901,7 +920,7 @@ describe("createNotificationDispatcher", () => {
 describe("resolving a transport from what a deployment was given", () => {
   const log = vi.fn();
 
-  it("uses the provider when it is configured, and says nothing", () => {
+  it("NT-S1-51: uses the provider when it is configured, and says nothing", () => {
     const resolved = resolveEmailTransport({
       production: true,
       log,
@@ -912,7 +931,7 @@ describe("resolving a transport from what a deployment was given", () => {
     expect(resolved.transport).toBeDefined();
   });
 
-  it("logs and carries on when nothing is configured outside production", async () => {
+  it("NT-S1-51: logs and carries on when nothing is configured outside production", async () => {
     const resolved = resolveEmailTransport({ production: false, log });
     expect(resolved.mode).toBe("log_only");
     expect(resolved.notice).toContain("RESEND_API_KEY and EMAIL_FROM not set");
@@ -922,19 +941,19 @@ describe("resolving a transport from what a deployment was given", () => {
     });
   });
 
-  it("has no transport at all in production with nothing configured, so nothing is marked sent that was not", () => {
+  it("NT-S1-51: has no transport at all in production with nothing configured, so nothing is marked sent that was not", () => {
     const resolved = resolveEmailTransport({ production: true, log });
     expect(resolved).toMatchObject({ mode: "disabled", transport: undefined });
     expect(resolved.notice).toContain("held in the queue");
   });
 
-  it("names the one variable that is missing when the other is set", () => {
+  it("NT-S1-51: names the one variable that is missing when the other is set", () => {
     expect(
       resolveEmailTransport({ production: true, log, apiKey: "k" }).notice,
     ).toContain("EMAIL_FROM not set");
   });
 
-  it("refuses to write message bodies into a production log", () => {
+  it("NT-S1-51: refuses to write message bodies into a production log", () => {
     expect(() =>
       resolveEmailTransport({ production: true, log, includeBody: true }),
     ).toThrow(/must not be logged in production/);
@@ -943,7 +962,7 @@ describe("resolving a transport from what a deployment was given", () => {
     ).toThrow(/must not be logged in production/);
   });
 
-  it("chooses the sms provider by name and says which of its settings is absent", () => {
+  it("NT-S1-51: chooses the sms provider by name and says which of its settings is absent", () => {
     expect(
       resolveSmsTransport({
         production: true,

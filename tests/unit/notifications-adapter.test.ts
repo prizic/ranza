@@ -59,7 +59,7 @@ describe("every template in every language", () => {
   );
 
   it.each(cases)(
-    "%s in %s says something, in a document that knows its direction",
+    "NT-S1-52: %s in %s says something, in a document that knows its direction",
     (key, locale) => {
       const message = renderMessage(key, locale, DATA[key] as never);
 
@@ -80,7 +80,7 @@ describe("every template in every language", () => {
   );
 
   it.each(LOCALES)(
-    "the three languages do not say the same thing: %s differs from English",
+    "NT-S1-52: the three languages do not say the same thing: %s differs from English",
     (locale) => {
       if (locale === "en") return;
       for (const key of TEMPLATE_KEYS) {
@@ -91,7 +91,7 @@ describe("every template in every language", () => {
     },
   );
 
-  it("carries the action link in the text and in the html, for the templates that have one", () => {
+  it("NT-S1-52: carries the action link in the text and in the html, for the templates that have one", () => {
     for (const key of [
       "staff_invitation",
       "portal_invitation",
@@ -109,7 +109,7 @@ describe("every template in every language", () => {
     }
   });
 
-  it("names the expiry of a password reset in minutes, in each language", () => {
+  it("NT-S1-52: names the expiry of a password reset in minutes, in each language", () => {
     for (const locale of LOCALES) {
       expect(
         renderMessage("password_reset", locale, DATA.password_reset).bodyText,
@@ -121,7 +121,7 @@ describe("every template in every language", () => {
 describe("what a person's words can do to a message", () => {
   const hostile = '<script>alert(1)</script> & "quotes"';
 
-  it("escapes a name in the html and leaves the text as it was typed", () => {
+  it("NT-S1-53: escapes a name in the html and leaves the text as it was typed", () => {
     const message = renderMessage("staff_invitation", "en", {
       ...DATA.staff_invitation,
       recipientName: hostile,
@@ -134,7 +134,7 @@ describe("what a person's words can do to a message", () => {
     expect(message.bodyText).toContain(hostile);
   });
 
-  it("keeps a line break out of the subject, where it would end the header", () => {
+  it("NT-S1-53: keeps a line break out of the subject, where it would end the header", () => {
     const message = renderMessage("staff_invitation", "en", {
       ...DATA.staff_invitation,
       organizationName: "Deniz\r\nBcc: attacker@example.test",
@@ -147,7 +147,7 @@ describe("what a person's words can do to a message", () => {
     "data:text/html,x",
     "not a url",
     "//evil.test",
-  ])("refuses %s as a link", (bad) => {
+  ])("NT-S1-53: refuses %s as a link", (bad) => {
     expect(() =>
       renderMessage("password_reset", "en", {
         ...DATA.password_reset,
@@ -156,7 +156,7 @@ describe("what a person's words can do to a message", () => {
     ).toThrow(RangeError);
   });
 
-  it("escapes a link's own quotes so it cannot leave the attribute", () => {
+  it("NT-S1-53: escapes a link's own quotes so it cannot leave the attribute", () => {
     const message = renderMessage("password_reset", "en", {
       ...DATA.password_reset,
       resetUrl: 'https://workspace.example.test/reset?token=a"onmouseover="x',
@@ -166,7 +166,7 @@ describe("what a person's words can do to a message", () => {
 });
 
 describe("how dates and money are written", () => {
-  it("writes a date in each language, and Arabic with Western digits on the Gregorian calendar", () => {
+  it("NT-S1-54: writes a date in each language, and Arabic with Western digits on the Gregorian calendar", () => {
     const text = (locale: "tr" | "en" | "ar") =>
       renderMessage("booking_confirmation", locale, DATA.booking_confirmation)
         .bodyText;
@@ -176,7 +176,7 @@ describe("how dates and money are written", () => {
     expect(text("ar")).not.toMatch(/[٠-٩]/);
   });
 
-  it("writes an amount in its currency, from minor units", () => {
+  it("NT-S1-54: writes an amount in its currency, from minor units", () => {
     expect(
       renderMessage(
         "overdue_instalment_alert",
@@ -193,7 +193,7 @@ describe("how dates and money are written", () => {
     ).toContain("TRY");
   });
 
-  it("does not divide a currency with no decimals by a hundred", () => {
+  it("NT-S1-54: does not divide a currency with no decimals by a hundred", () => {
     const message = renderMessage("overdue_instalment_alert", "en", {
       ...DATA.overdue_instalment_alert,
       currency: "JPY",
@@ -204,7 +204,7 @@ describe("how dates and money are written", () => {
 });
 
 describe("overdue instalments", () => {
-  it("writes to a guardian about the Resident, and to the Resident about themselves", () => {
+  it("NT-S1-55: writes to a guardian about the Resident, and to the Resident about themselves", () => {
     const resident = renderMessage(
       "overdue_instalment_alert",
       "tr",
@@ -221,7 +221,7 @@ describe("overdue instalments", () => {
     expect(guardian.subject).toContain("Ece");
   });
 
-  it("is an sms with no subject and no markup when the channel is sms", () => {
+  it("NT-S1-55: is an sms with no subject and no markup when the channel is sms", () => {
     const sms = renderMessage(
       "overdue_instalment_alert",
       "tr",
@@ -235,7 +235,7 @@ describe("overdue instalments", () => {
 });
 
 describe("greeting", () => {
-  it("is used without a name when there is none", () => {
+  it("NT-S1-55: is used without a name when there is none", () => {
     const message = renderMessage("password_reset", "en", {
       ...DATA.password_reset,
       recipientName: undefined,
@@ -255,7 +255,7 @@ describe("queueing", () => {
     return String(call[9]);
   }
 
-  it("keys a staff invitation by a digest of its link, never the link", async () => {
+  it("NT-S1-56: keys a staff invitation by a digest of its link, never the link", async () => {
     const client = tx();
     await queueStaffInvitationEmail(client, {
       ...DATA.staff_invitation,
@@ -271,7 +271,7 @@ describe("queueing", () => {
     );
   });
 
-  it("is one key for one link and another for a renewed one", async () => {
+  it("NT-S1-56: is one key for one link and another for a renewed one", async () => {
     const [a, b, c] = [tx(), tx(), tx()];
     const input = {
       ...DATA.staff_invitation,
@@ -289,7 +289,7 @@ describe("queueing", () => {
     expect(keyOf(a)).not.toBe(keyOf(c));
   });
 
-  it("queues the portal invitation and the booking confirmation under their own names", async () => {
+  it("NT-S1-56: queues the portal invitation and the booking confirmation under their own names", async () => {
     const portal = tx();
     await queuePortalInvitationEmail(portal, {
       ...DATA.portal_invitation,
@@ -310,7 +310,7 @@ describe("queueing", () => {
     expect(keyOf(booking)).toBe("booking_confirmation:res-1");
   });
 
-  it("sends an overdue alert once per instalment, audience, channel and day", async () => {
+  it("NT-S1-56: sends an overdue alert once per instalment, audience, channel and day", async () => {
     const client = tx();
     await queueOverdueInstalmentAlert(client, {
       ...DATA.overdue_instalment_alert,
@@ -365,7 +365,7 @@ describe("the password reset sender", () => {
     url,
   });
 
-  it("builds the link on the configured origin, not the host the request arrived on", async () => {
+  it("NT-S1-57: builds the link on the configured origin, not the host the request arrived on", async () => {
     const { send, run } = sender();
     await run(
       input(provider("/en/reset-password", "https://evil.example.test")),
@@ -381,7 +381,7 @@ describe("the password reset sender", () => {
     expect(sent.text).not.toContain("evil.example.test");
   });
 
-  it("writes in the language the person asked in, and in the fallback when the request named none", async () => {
+  it("NT-S1-57: writes in the language the person asked in, and in the fallback when the request named none", async () => {
     const ar = sender();
     await ar.run(input(provider("/ar/reset-password")));
     expect(
@@ -404,7 +404,7 @@ describe("the password reset sender", () => {
     ).toBe("tr");
   });
 
-  it("keys the send by a digest of the token, never the token", async () => {
+  it("NT-S1-57: keys the send by a digest of the token, never the token", async () => {
     const { send, run } = sender();
     await run(input(provider("/en/reset-password")));
     const key = (
@@ -414,7 +414,7 @@ describe("the password reset sender", () => {
     expect(key).not.toContain("TOKEN123");
   });
 
-  it("refuses to build a link from the request's own host in production", async () => {
+  it("NT-S1-57: refuses to build a link from the request's own host in production", async () => {
     const { send, run } = sender({
       publicOrigin: undefined,
       allowRequestOrigin: false,
@@ -425,7 +425,7 @@ describe("the password reset sender", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("uses the request's host on a developer's machine, where none is configured", async () => {
+  it("NT-S1-57: uses the request's host on a developer's machine, where none is configured", async () => {
     const { send, run } = sender({
       publicOrigin: undefined,
       allowRequestOrigin: true,
@@ -436,7 +436,7 @@ describe("the password reset sender", () => {
     ).toContain("http://localhost:3014/en/reset-password?token=TOKEN123");
   });
 
-  it("fails loudly when there is no transport, or the provider did not send", async () => {
+  it("NT-S1-57: fails loudly when there is no transport, or the provider did not send", async () => {
     await expect(
       sender({ emailTransport: undefined }).run(input(provider("/en/x"))),
     ).rejects.toThrow(/no email transport/);
@@ -445,7 +445,7 @@ describe("the password reset sender", () => {
         send: async () => ({
           outcome: "permanent",
           providerStatus: "422",
-          errorSummary: "bad",
+          summary: "bad",
         }),
       },
     });

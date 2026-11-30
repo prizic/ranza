@@ -216,7 +216,9 @@ export function createNotificationDispatcher(deps: DispatcherDeps) {
           outcome.outcome,
           outcome.providerStatus,
           outcome.outcome === "sent" ? outcome.providerMessageId : null,
-          outcome.outcome === "sent" ? null : outcome.summary,
+          outcome.outcome === "sent"
+            ? null
+            : outcome.summary || "the transport gave no reason",
           Math.round(durationMs),
           retryAfter,
         ),
