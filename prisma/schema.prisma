@@ -154,6 +154,9 @@ model Property {
   bookingChanges       ReservationChange[]
   paymentPlans         PaymentPlan[]
   serviceRequests      ServiceRequest[]
+  /// At most one: `property_portal_info.property_id` is its primary key.
+  portalInfo           PropertyPortalInfo[]
+  announcements        PropertyAnnouncement[]
   webhookDeliveries    WebhookDelivery[]
   failedOperations     FailedOperation[]
   hrEmployees          HrEmployee[]
@@ -343,6 +346,15 @@ model MaintenanceRequest {
   accommodationUnitId String?  @map("accommodation_unit_id") @db.Uuid
   /// The equipment it is about, when it is about equipment (slice 3).
   equipmentId         String?  @map("equipment_id") @db.Uuid
+  /// Where it came from: `manual` (a Staff Member reported it), `portal` (a
+  /// Resident did), `guest_service` (raised from a service request),
+  /// `housekeeping` or `preventive` (the worker). Stamped by the database and
+  /// in no request role's insert grant, so nobody can pose as a Resident or the
+  /// worker.
+  sourceType          String   @default("manual") @map("source_type")
+  /// The Stay of the Resident who reported it, when one did, or the Stay of
+  /// the request it was escalated from.
+  stayId              String?  @map("stay_id") @db.Uuid
   /// A fault somebody found, or a service the plan asked for (slice 4).
   kind                String   @default("fault")
   priority            String   @default("this_week")
@@ -368,6 +380,7 @@ model MaintenanceRequest {
   property  Property                   @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   unit      AccommodationUnit?         @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
   equipment MaintenanceEquipment?      @relation(fields: [equipmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  stay      Stay?                      @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_stay_fkey")
   hold      MaintenanceUnitHold?
   charges   MaintenanceRequestCharge[]
 
@@ -378,6 +391,7 @@ model MaintenanceRequest {
   @@index([propertyId, status])
   @@index([accommodationUnitId])
   @@index([equipmentId])
+  @@index([stayId], map: "maintenance_requests_stay_idx")
   @@map("maintenance_requests")
 }
 
@@ -886,6 +900,9 @@ model Stay {
   leaves          AttendanceLeave[]
   attendanceMarks AttendanceMark[]
   serviceRequests ServiceRequest[]
+  announcementAcknowledgments AnnouncementAcknowledgment[]
+  leaveRequests   AttendanceLeaveRequest[]
+  maintenanceRequests MaintenanceRequest[]
 
   // The composite foreign key above forces property and organization to be the
   // Reservation's own, so uniqueness across the three is uniqueness on
@@ -1345,6 +1362,9 @@ model AttendanceLeave {
   closer  User?                   @relation("LeaveCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
   /// At most one: `attendance_leave_reasons.leave_id` is its primary key.
   reasons AttendanceLeaveReason[]
+  /// The Resident's request this leave came from, when it came from one: at
+  /// most one, by the unique key on `attendance_leave_requests.leave_id`.
+  requests AttendanceLeaveRequest[]
 
   @@unique([id, propertyId, organizationId], map: "attendance_leaves_id_property_key")
   @@index([propertyId, fromNight, toNight], map: "attendance_leaves_property_nights_idx")
@@ -1383,6 +1403,103 @@ model AttendanceMark {
   @@index([stayId, night, id(sort: Desc)], map: "attendance_marks_current_idx")
   @@index([propertyId, night], map: "attendance_marks_night_idx")
   @@map("attendance_marks")
+}
+
+/// What a Resident at a Property is told on arrival: the Wi-Fi, the desk's and
+/// the emergency number, how to check in and the house rules (blueprint 4.3,
+/// RANZ-97). One row per Property, written by whoever holds
+/// `configuration.manage` and read by a Resident only through
+/// `app.resident_property_portal_info()`.
+model PropertyPortalInfo {
+  propertyId          String   @id @map("property_id") @db.Uuid
+  organizationId      String   @map("organization_id") @db.Uuid
+  wifiSsid            String?  @map("wifi_ssid")
+  wifiPassword        String?  @map("wifi_password")
+  frontDeskPhone      String?  @map("front_desk_phone")
+  emergencyPhone      String?  @map("emergency_phone")
+  checkInInstructions String?  @map("check_in_instructions")
+  houseRules          String?  @map("house_rules")
+  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  /// Who last wrote it, stamped by the database. History, not a live reference.
+  updatedBy           String?  @map("updated_by") @db.Uuid
+
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_portal_info_property_fkey")
+
+  @@map("property_portal_info")
+}
+
+/// A notice to the Residents of a Property (RANZ-97). Never rewritten: a
+/// correction is a new announcement, and one that is wrong is ended early by
+/// moving `expires_at`. One that `requires_acknowledgment` is answered once per
+/// Stay in `announcement_acknowledgments`.
+model PropertyAnnouncement {
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId          String    @map("organization_id") @db.Uuid
+  propertyId              String    @map("property_id") @db.Uuid
+  title                   String
+  body                    String
+  severity                String    @default("info")
+  requiresAcknowledgment  Boolean   @default(false) @map("requires_acknowledgment")
+  publishedAt             DateTime  @default(now()) @map("published_at") @db.Timestamptz(6)
+  expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
+  /// Who published it, stamped by the database. History, not a live reference.
+  createdBy               String    @map("created_by") @db.Uuid
+
+  property        Property                      @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_announcements_property_fkey")
+  acknowledgments AnnouncementAcknowledgment[]
+
+  @@unique([id, propertyId, organizationId], map: "property_announcements_id_property_key")
+  @@index([propertyId, publishedAt(sort: Desc)], map: "property_announcements_property_idx")
+  @@map("property_announcements")
+}
+
+/// One Stay's answer to one announcement. Append-only for every role, the
+/// owner included; written only by `app.resident_acknowledge_announcement()`.
+model AnnouncementAcknowledgment {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String   @map("organization_id") @db.Uuid
+  propertyId       String   @map("property_id") @db.Uuid
+  announcementId   String   @map("announcement_id") @db.Uuid
+  stayId           String   @map("stay_id") @db.Uuid
+  residentUserId   String   @map("resident_user_id") @db.Uuid
+  acknowledgedAt   DateTime @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+
+  announcement PropertyAnnouncement @relation(fields: [announcementId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "announcement_acknowledgments_announcement_fkey")
+  stay         Stay                 @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "announcement_acknowledgments_stay_fkey")
+
+  @@unique([announcementId, stayId], map: "announcement_acknowledgments_one_per_stay")
+  @@index([propertyId], map: "announcement_acknowledgments_property_idx")
+  @@map("announcement_acknowledgments")
+}
+
+/// A Resident's request for nights away (izin), made in the Portal and decided
+/// by whoever holds `leave.grant`. Approving it records an immutable
+/// `attendance_leaves` row (ADR 0064); this table is the request and its
+/// outcome and is never deleted.
+model AttendanceLeaveRequest {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  stayId         String    @map("stay_id") @db.Uuid
+  fromNight      DateTime  @map("from_night") @db.Date
+  toNight        DateTime  @map("to_night") @db.Date
+  reason         String
+  status         String    @default("requested")
+  requestedBy    String    @map("requested_by") @db.Uuid
+  requestedAt    DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  decidedBy      String?   @map("decided_by") @db.Uuid
+  decidedAt      DateTime? @map("decided_at") @db.Timestamptz(6)
+  /// What the Staff Member wrote back; the Resident reads it.
+  decisionNote   String?   @map("decision_note")
+  leaveId        String?   @unique @map("leave_id") @db.Uuid
+
+  stay  Stay             @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "attendance_leave_requests_stay_fkey")
+  leave AttendanceLeave? @relation(fields: [leaveId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "attendance_leave_requests_leave_fkey")
+
+  @@unique([id, propertyId, organizationId], map: "attendance_leave_requests_id_property_key")
+  @@index([propertyId, status], map: "attendance_leave_requests_property_status_idx")
+  @@index([stayId], map: "attendance_leave_requests_stay_idx")
+  @@map("attendance_leave_requests")
 }
 
 /// One change to a booking or a Stay's dates or Unit (ADR 0039): what it was,
@@ -1451,6 +1568,9 @@ model ServiceRequest {
   accommodationUnitId String?   @map("accommodation_unit_id") @db.Uuid
   stayId              String?   @map("stay_id") @db.Uuid
   guestId             String?   @map("guest_id") @db.Uuid
+  /// `staff` or `portal`: who raised it. Stamped by the database and in no
+  /// request role's insert grant, so a Staff Member cannot pose as a Resident.
+  source              String    @default("staff")
   assignedToUserId    String?   @map("assigned_to_user_id") @db.Uuid
   reportedByUserId    String?   @map("reported_by_user_id") @db.Uuid
   reportedAt          DateTime  @default(now()) @map("reported_at") @db.Timestamptz(6)
