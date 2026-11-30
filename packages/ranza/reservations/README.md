@@ -191,9 +191,12 @@ it, says somebody else changed the booking after the dialog read it.
 
 ## What is deliberately not here
 
-Blueprint 5.3 also lists group reservations, quotations, deposits, availability
-search, extensions and room moves. Group reservations, quotations, deposits and
-availability search are not in this module.
+Blueprint 5.3 also lists deposits and availability search, which are not in
+this module. A booking carries its party, one of six sources and a note, can be
+a quote (`requested` with `hold_expires_at`, holding no Unit, confirmed by
+`confirmQuote` and released by `releaseExpiredHolds`) and can belong to a group
+(`createBookingGroup`), all by the commands of
+[ADR 0071](../../../docs/adr/0071-guest-360-profile-editing-manual-merge-kvkk-and-group-bookings.md).
 
 A booking that has not arrived is changed — its nights, its Unit — only through
 `app.amend_reservation()`, the time its Guest expects to arrive only through

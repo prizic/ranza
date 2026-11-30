@@ -358,6 +358,27 @@ describe("notes", () => {
     expect(housekeeperView?.notes ?? []).toEqual([]);
   });
 
+  it("still lists a note whose author the reader cannot see", async () => {
+    const id = await aGuest(`Stranger note ${SUFFIX}`, null, null);
+    // The author belongs to another Organization, so `users_read_self_and_colleagues`
+    // hides their row from the reader: an inner join on it would drop the note.
+    await owner.$executeRawUnsafe(
+      `insert into public.guest_notes
+         (organization_id, property_id, guest_id, visibility, body, author_user_id)
+       values ($1, $2, $3, 'front_desk', 'written by somebody who has since left', $4)`,
+      ORG,
+      PROPERTY,
+      id,
+      OUTSIDER,
+    );
+    const view = await guests.profile(DESK, id);
+    expect(view?.notes.map((note) => note.body)).toEqual([
+      "written by somebody who has since left",
+    ]);
+    expect(view?.notes[0]?.authorLabel).toBe("");
+    expect(view?.notes[0]?.writtenByViewer).toBe(false);
+  });
+
   it("refuses a note the writer could not read back, and an empty one", async () => {
     const id = await aGuest(`Refused note ${SUFFIX}`, null, null);
     expect(

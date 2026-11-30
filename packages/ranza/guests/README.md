@@ -56,14 +56,21 @@ fate.
 
 ## What is deliberately not here
 
-Documents, guardians, emergency contacts, preferences, consent and retention
-state, duplicate review and the Guest 360 workspace are all blueprint 18.7.
-There is no screen for any of them, and blueprint section 13 forbids building
-the table ahead of the workflow (see
-[`../../../docs/handover/operator-workspace-screens.md`](../../../docs/handover/operator-workspace-screens.md)).
-Nothing edits a Guest either: `ranza_app` is granted `update (updated_at)` and
-no other column, so editing one is a deliberate act rather than a side effect of
-this grant.
+Guardians, emergency contacts, a retention schedule that anonymizes on a timer
+and unmerging are blueprint 18.7 and are not built; each is a `deferred` row in
+[`guests-360`](../../../docs/features/guests-360/edge-cases.csv).
+
+Nothing edits a Guest by a statement: `ranza_app` is granted `update (gender,
+updated_at)` and no other column, and has no table-level `SELECT`
+([ADR 0071](../../../docs/adr/0071-guest-360-profile-editing-manual-merge-kvkk-and-group-bookings.md)).
+Every change goes through a command the module exposes —
+`update`, `addNote`, `setLegalHold`, `setConsent`, `anonymize`, `previewMerge`
+and `merge` — which asks the five gates in the database, records its audit row
+in the same transaction and refuses with a `GuestCommandError` whose `refusal`
+a form can name. The reads are `search`, `duplicateCandidates` and `profile` (which carries the
+notes, the privacy state and the history); a note, a folio list or a legal-hold reason the caller may not read
+is absent rather than refused.
 
 Verified against a real database by
-[`tests/database/guests_and_reservation_creation.test.sql`](../../../tests/database/guests_and_reservation_creation.test.sql).
+[`tests/database/guests_and_reservation_creation.test.sql`](../../../tests/database/guests_and_reservation_creation.test.sql)
+and [`tests/database/guest_360_and_bookings.test.sql`](../../../tests/database/guest_360_and_bookings.test.sql).
