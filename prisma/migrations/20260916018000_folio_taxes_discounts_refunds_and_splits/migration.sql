@@ -1554,3 +1554,29 @@ begin
   execute patched;
 end;
 $$;
+
+-- The postable trigger only knew a reversal of a charge or a payment. Patched in
+-- place for the same reason as above: it carries the Stay lock and the
+-- withdrawn-Stay check, which belong to other migrations.
+do $$
+declare
+  definition text := pg_get_functiondef('public.folio_line_is_postable()'::regprocedure);
+  patched text := definition;
+begin
+  patched := replace(patched,
+    'and original.line_type in (''charge'', ''payment'')',
+    'and original.line_type <> ''reversal''');
+  patched := replace(patched,
+    'if target_line_type = ''payment'' and not app.has_organization_permission(new.organization_id, ''finance.reverse_payment'') then',
+    'if target_line_type in (''payment'', ''refund'') and not app.has_organization_permission(new.organization_id, ''finance.reverse_payment'') then');
+  patched := replace(patched,
+    'elsif target_line_type = ''charge'' and not app.has_organization_permission(new.organization_id, ''finance.reverse_charge'') then',
+    'elsif target_line_type in (''charge'', ''tax'', ''discount'', ''credit'') and not app.has_organization_permission(new.organization_id, ''finance.reverse_charge'') then');
+  if position('original.line_type <> ''reversal''' in patched) = 0
+     or position('(''payment'', ''refund'')' in patched) = 0
+     or position('(''charge'', ''tax'', ''discount'', ''credit'')' in patched) = 0 then
+    raise exception 'could not patch public.folio_line_is_postable() for the new line types';
+  end if;
+  execute patched;
+end;
+$$;
