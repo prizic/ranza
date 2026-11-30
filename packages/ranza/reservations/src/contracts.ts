@@ -734,6 +734,22 @@ export interface ReservationRow {
   stayNights: number | null;
   /** `stayNights` at the rate the booking was taken at; null when either is. */
   totalMinor: number | null;
+  adults: number;
+  children: number;
+  /** What was asked for when the booking was taken; null when nothing was. */
+  notes: string | null;
+  bookingSource: BookingSource;
+  /**
+   * The last day a quote is good, on the Property's calendar, `YYYY-MM-DD`;
+   * null for anything that is not a live quote (ADR 0071).
+   */
+  holdExpiresOn: string | null;
+  /** True when this is a quote whose day has passed and nobody has released it yet. */
+  holdLapsed: boolean;
+  /** Whether the viewer may turn a live quote into a booking: `front_desk.book`. */
+  mayConfirmQuote: boolean;
+  /** The group this room was taken with, when it was. */
+  group: { groupId: string; code: string; name: string } | null;
 }
 
 /**
@@ -808,6 +824,155 @@ export interface NewReservation {
    * clock. Omitted or null when nobody said, which is the common case.
    */
   expectedArrival?: string | null;
+  /** Adults in the party, 1 to 50; one when omitted. */
+  adults?: number;
+  /** Children in the party, 0 to 50; none when omitted. */
+  children?: number;
+  /** What the Guest asked for, at most 2000 characters; blank is none. */
+  notes?: string | null;
+  /** How the booking reached the desk; `direct` when omitted. */
+  bookingSource?: BookingSource;
+  /**
+   * Makes this a quote rather than a booking: the last day, `YYYY-MM-DD`, it
+   * is good, between today and the day the Guest arrives. A quote is
+   * `requested` and does not hold its Unit; confirming it does, after asking
+   * whether the Unit is still free (ADR 0071).
+   */
+  holdExpiresOn?: string | null;
+}
+
+/** How a booking reached the desk (`reservations_booking_source_check`). */
+export const BOOKING_SOURCES = [
+  "direct",
+  "walk_in",
+  "phone",
+  "ota",
+  "corporate",
+  "agency",
+] as const;
+export type BookingSource = (typeof BOOKING_SOURCES)[number];
+
+/** The table's own bounds on a party and a note, published for the form. */
+export const BOOKING_PARTY = {
+  adults: { min: 1, max: 50 },
+  children: { min: 0, max: 50 },
+  notes: { max: 2000 },
+} as const;
+
+/** The field a refused booking detail was in, so a form can say which. */
+export type BookingDetailField =
+  | "adults"
+  | "children"
+  | "notes"
+  | "bookingSource"
+  | "holdExpiresOn"
+  | "groupName"
+  | "companyName"
+  | "rooms";
+
+/**
+ * The Guest an email already names, when the rest of what was typed differs.
+ *
+ * Matching on an exact email is how a returning person is recognised; doing it
+ * silently threw away the name and telephone the desk had just typed and
+ * booked the stay against a profile that disagreed with them. Now the desk is
+ * shown both and decides (blueprint 18.7): book it for this Guest by resending
+ * with `existingGuestId`, or correct the address.
+ */
+export interface ExistingGuestMatch {
+  guestId: string;
+  fullName: string;
+  email: string;
+  phone: string | null;
+  /** Which of what was typed disagrees with the profile on file. */
+  differs: ("name" | "phone")[];
+}
+
+/** A booking that was not taken until the desk answers `existingGuestMatch`. */
+export class ExistingGuestMatchError extends Error {
+  constructor(readonly existingGuestMatch: ExistingGuestMatch) {
+    super("that email address belongs to a Guest on file");
+    this.name = "ExistingGuestMatchError";
+  }
+}
+
+/** One room of a group: the Unit, the price quoted, and who is in it. */
+export interface NewGroupRoom {
+  accommodationUnitId: string;
+  quotedRateMinor: number | null;
+  quotedCurrency: string | null;
+  adults?: number;
+  children?: number;
+  /** Who is in this room; the group's contact when omitted. */
+  guest?: {
+    existingGuestId?: string | null;
+    guestName: string;
+    guestEmail: string | null;
+    guestPhone: string | null;
+  } | null;
+}
+
+/** Several rooms taken together for one contact, on the same nights. */
+export interface NewBookingGroup {
+  propertyId: string;
+  groupName: string;
+  companyName?: string | null;
+  notes?: string | null;
+  contact: {
+    existingGuestId?: string | null;
+    guestName: string;
+    guestEmail: string | null;
+    guestPhone: string | null;
+  };
+  startsOn: string;
+  endsOn: string;
+  bookingSource?: BookingSource;
+  rooms: NewGroupRoom[];
+}
+
+/** Most rooms one group may take, the form's bound and the loop's. */
+export const BOOKING_GROUP_MAX_ROOMS = 30;
+export const BOOKING_GROUP_NAME = { min: 2, max: 120 } as const;
+
+export interface CreatedBookingGroup {
+  groupId: string;
+  code: string;
+  contactGuestId: string;
+  reservations: CreatedReservation[];
+}
+
+/**
+ * A room that stopped a group booking. The whole group is rolled back with it:
+ * `room` is the line, from zero, so the form can mark it. `refusal` is the
+ * refusal that room would have given alone.
+ */
+export class BookingGroupRoomError extends Error {
+  constructor(
+    readonly room: number,
+    readonly refusal: Error,
+  ) {
+    super(refusal.message);
+    this.name = "BookingGroupRoomError";
+  }
+}
+
+/** A quote that could not be confirmed, or a lapsed one that could not be released. */
+export type QuoteRefusal =
+  | "not_permitted"
+  | "not_a_quote"
+  | "lapsed"
+  | "unit_taken"
+  | "nights_passed"
+  | "unit_not_in_service";
+
+export class QuoteError extends Error {
+  constructor(
+    message: string,
+    readonly reason: QuoteRefusal = "not_permitted",
+  ) {
+    super(message);
+    this.name = "QuoteError";
+  }
 }
 
 /**
@@ -862,6 +1027,21 @@ export class ReservationPeriodError extends ReservationRefusedError {
   constructor(message: string) {
     super(message);
     this.name = "ReservationPeriodError";
+  }
+}
+
+/**
+ * A party, a note, a source, a hold or a group detail the database would not
+ * hold. Like `ReservationPeriodError` it hides nothing: the person typing can
+ * see the field and fix it.
+ */
+export class BookingDetailError extends ReservationRefusedError {
+  constructor(
+    message: string,
+    readonly field: BookingDetailField,
+  ) {
+    super(message);
+    this.name = "BookingDetailError";
   }
 }
 

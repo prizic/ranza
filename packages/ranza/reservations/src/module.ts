@@ -5,6 +5,7 @@ import {
   openFolioWithin,
 } from "@ranza/folios";
 import {
+  GuestDetailsError,
   identifyGuestWithin,
   readParticularsWithin,
   recallGuestWithin,
@@ -14,6 +15,7 @@ import {
   revealIdentityDocumentWithin,
   type GuestDocumentType,
   type StoredGuestParticulars,
+  type GuestWriteClient,
 } from "@ranza/guests";
 import { recordWithin, type AuditClient } from "@ranza/platform-audit";
 import { publishWithin } from "@ranza/platform-outbox";
@@ -59,6 +61,19 @@ import {
   type AmendedBooking,
   type Arrival,
   type BookableUnit,
+  BOOKING_GROUP_MAX_ROOMS,
+  BOOKING_GROUP_NAME,
+  BOOKING_PARTY,
+  BOOKING_SOURCES,
+  BookingDetailError,
+  BookingGroupRoomError,
+  type BookingSource,
+  ExistingGuestMatchError,
+  type ExistingGuestMatch,
+  type CreatedBookingGroup,
+  type NewBookingGroup,
+  QuoteError,
+  type QuoteRefusal,
   type BookingChange,
   type ChangedDeparture,
   type ChangeOption,
@@ -257,6 +272,135 @@ function expectedArrivalOf(value: string | null): string | null {
     throw new ExpectedArrivalError("that is not a time of day");
   }
   return value;
+}
+
+/** What a booking's own fields said, once measured (`planBooking`). */
+interface BookingPlan {
+  startsOn: string;
+  endsOn: string | null;
+  expectedArrival: string | null;
+  adults: number;
+  children: number;
+  notes: string | null;
+  source: BookingSource;
+  /** The last day a quote is good; null for a booking taken outright. */
+  holdExpiresOn: string | null;
+}
+
+/** The transaction a booking is written in: audit, the Guest writes and raw SQL. */
+type BookingClient = AuditClient & GuestWriteClient;
+
+/**
+ * The Guest an exact email names, when what was typed beside it disagrees with
+ * the profile on file; null when nobody has the address, or when the profile
+ * already says what was typed.
+ *
+ * Compared with the search's own folding, so "AYŞE yılmaz" and "Ayse Yilmaz"
+ * are one name, and a telephone by its last digits, so a number written with
+ * or without the country code is one number. A blank telephone typed is not a
+ * disagreement: nothing was said.
+ */
+async function existingGuestByEmailWithin(
+  tx: BookingClient,
+  organizationId: string,
+  typed: {
+    fullName: string;
+    email: string | null;
+    phone: string | null;
+  },
+): Promise<ExistingGuestMatch | null> {
+  const email = (typed.email ?? "").trim().toLowerCase();
+  if (email === "") return null;
+  const name = typed.fullName.trim();
+  const phone = (typed.phone ?? "").trim();
+
+  const [match] = await tx.$queryRaw<
+    {
+      guestId: string;
+      fullName: string;
+      email: string;
+      phone: string | null;
+      nameDiffers: boolean;
+      phoneDiffers: boolean;
+    }[]
+  >`
+    select guest.id        as "guestId",
+           guest.full_name as "fullName",
+           guest.email     as "email",
+           guest.phone     as "phone",
+           lower(translate(normalize(btrim(guest.full_name), NFC),
+                           ${FOLD_FROM}::text, ${FOLD_TO}::text))
+             <> lower(translate(normalize(${name}::text, NFC),
+                                ${FOLD_FROM}::text, ${FOLD_TO}::text))
+                         as "nameDiffers",
+           (${phone}::text <> ''
+            and right(regexp_replace(coalesce(guest.phone, ''), '[^0-9]', '', 'g'),
+                      ${PHONE_TAIL_DIGITS}::int)
+                <> right(regexp_replace(${phone}::text, '[^0-9]', '', 'g'),
+                         ${PHONE_TAIL_DIGITS}::int))
+                         as "phoneDiffers"
+      from public.guests as guest
+     where guest.organization_id = ${organizationId}::uuid
+       and guest.email = ${email}
+       and guest.anonymized_at is null
+       and guest.merged_into_guest_id is null
+  `;
+  if (!match || (!match.nameDiffers && !match.phoneDiffers)) return null;
+  return {
+    guestId: match.guestId,
+    fullName: match.fullName,
+    email: match.email,
+    phone: match.phone,
+    differs: [
+      ...(match.nameDiffers ? (["name"] as const) : []),
+      ...(match.phoneDiffers ? (["phone"] as const) : []),
+    ],
+  };
+}
+
+/** The SQLSTATEs the quote commands raise, and what each means to a desk. */
+const QUOTE_BY_CODE: readonly (readonly [string, QuoteRefusal])[] = [
+  ["RZB01", "not_a_quote"],
+  ["RZB02", "lapsed"],
+  ["RZB03", "unit_taken"],
+  ["55006", "unit_taken"],
+  ["23P01", "unit_taken"],
+  ["RZB04", "nights_passed"],
+  ["RZB05", "unit_not_in_service"],
+  ["42501", "not_permitted"],
+];
+
+function quoteRefusalOf(error: unknown): QuoteRefusal | null {
+  if (typeof error !== "object" || error === null) return null;
+  const { meta, message } = error as {
+    meta?: { driverAdapterError?: { cause?: { code?: unknown } } };
+    message?: unknown;
+  };
+  for (const [code, refusal] of QUOTE_BY_CODE) {
+    if (
+      meta?.driverAdapterError?.cause?.code === code ||
+      (typeof message === "string" && message.includes(code))
+    ) {
+      return refusal;
+    }
+  }
+  return null;
+}
+
+/**
+ * The refusals a room can give that a person can act on, as distinct from a
+ * defect, which travels on as itself instead of being filed under a room.
+ */
+function isRoomRefusal(error: unknown): error is Error {
+  return (
+    error instanceof ReservationRefusedError ||
+    error instanceof UnitUnavailableError ||
+    error instanceof UnitHasOccupantError ||
+    error instanceof GuestNotAdmittedError ||
+    error instanceof PriceChangedError ||
+    error instanceof ExistingGuestMatchError ||
+    error instanceof GuestDetailsError
+  );
 }
 
 /** What the standing of a booking is asked for: each command refuses on its own terms. */
@@ -1802,8 +1946,33 @@ export function createReservationsModule(deps: ReservationsDeps) {
           end                                           as "overdueDays",
           nights.count                                  as "stayNights",
           (nights.count * reservation.nightly_rate_minor)::text
-                                                        as "totalMinor"
+                                                        as "totalMinor",
+          reservation.adults::int                       as "adults",
+          reservation.children::int                     as "children",
+          reservation.notes                             as "notes",
+          reservation.booking_source                    as "bookingSource",
+          case when reservation.status = 'requested'
+                and reservation.hold_expires_at is not null
+               then to_char(
+                 (reservation.hold_expires_at at time zone property.timezone)::date - 1,
+                 'YYYY-MM-DD')
+          end                                           as "holdExpiresOn",
+          (reservation.status = 'requested'
+           and reservation.hold_expires_at <= now())    as "holdLapsed",
+          (reservation.status = 'requested'
+           and app.has_organization_permission(
+                 reservation.organization_id, 'front_desk.book'))
+                                                        as "mayConfirmQuote",
+          case when booking_group.id is not null
+               then jsonb_build_object('groupId', booking_group.id,
+                                       'code', booking_group.group_code,
+                                       'name', booking_group.group_name)
+          end                                           as "group"
         from public.reservations as reservation
+        join public.properties as property
+          on property.id = reservation.property_id
+        left join public.booking_groups as booking_group
+          on booking_group.id = reservation.booking_group_id
         join public.guests as guest
           on guest.id = reservation.guest_id
         join public.accommodation_units as unit
@@ -1900,6 +2069,18 @@ export function createReservationsModule(deps: ReservationsDeps) {
     booking: NewReservation,
     alongside?: AlongsideBooking,
   ): Promise<CreatedReservation> {
+    const plan = planBooking(booking);
+    return withOrganizationContext(deps.db, { userId }, (tx) =>
+      bookWithin(tx, userId, booking, plan, alongside, null),
+    );
+  }
+
+  /**
+   * The booking's own fields, measured before any transaction: dates, party,
+   * note, source and the quote's last day. Every refusal here is one the
+   * person typing can see and fix.
+   */
+  function planBooking(booking: NewReservation): BookingPlan {
     const startsOn = calendarDay(booking.startsOn);
     const endsOn = booking.endsOn === null ? null : calendarDay(booking.endsOn);
 
@@ -1929,17 +2110,96 @@ export function createReservationsModule(deps: ReservationsDeps) {
 
     const expectedArrival = expectedArrivalOf(booking.expectedArrival ?? null);
 
-    return withOrganizationContext(deps.db, { userId }, async (tx) => {
-      // The Unit is the thing the caller is allowed to name, and everything
-      // else is read from the row it returns — the Organization above all
-      // (ADR 0012). A caller supplying a valid-looking organization_id would be
-      // refused by a foreign key, and cannot supply one at all.
-      //
-      // `app.property_today` comes back in the same statement so the day the
-      // booking is measured against is the Property's own, not the server's.
-      const located = await tx.$queryRaw<
-        { organizationId: string; propertyId: string; today: string }[]
-      >`
+    const adults = booking.adults ?? 1;
+    const children = booking.children ?? 0;
+    if (
+      !Number.isInteger(adults) ||
+      adults < BOOKING_PARTY.adults.min ||
+      adults > BOOKING_PARTY.adults.max
+    ) {
+      throw new BookingDetailError(
+        `adults must be between ${BOOKING_PARTY.adults.min} and ${BOOKING_PARTY.adults.max}`,
+        "adults",
+      );
+    }
+    if (
+      !Number.isInteger(children) ||
+      children < BOOKING_PARTY.children.min ||
+      children > BOOKING_PARTY.children.max
+    ) {
+      throw new BookingDetailError(
+        `children must be between ${BOOKING_PARTY.children.min} and ${BOOKING_PARTY.children.max}`,
+        "children",
+      );
+    }
+    const notes = (booking.notes ?? "").trim();
+    if ([...notes].length > BOOKING_PARTY.notes.max) {
+      throw new BookingDetailError(
+        `a note is at most ${BOOKING_PARTY.notes.max} characters`,
+        "notes",
+      );
+    }
+    const source = booking.bookingSource ?? "direct";
+    if (!BOOKING_SOURCES.includes(source)) {
+      throw new BookingDetailError(
+        "that is not a booking source",
+        "bookingSource",
+      );
+    }
+    const holdExpiresOn =
+      booking.holdExpiresOn == null ? null : calendarDay(booking.holdExpiresOn);
+    if (booking.holdExpiresOn != null && holdExpiresOn === null) {
+      throw new BookingDetailError(
+        "that is not a calendar date",
+        "holdExpiresOn",
+      );
+    }
+    // A quote lapses on or before the day the Guest arrives: one that
+    // outlived its own arrival would be a booking nobody confirmed.
+    if (holdExpiresOn !== null && holdExpiresOn > startsOn) {
+      throw new BookingDetailError(
+        "a quote cannot be held past the day the Guest arrives",
+        "holdExpiresOn",
+      );
+    }
+
+    return {
+      startsOn,
+      endsOn,
+      expectedArrival,
+      adults,
+      children,
+      notes: notes === "" ? null : notes,
+      source,
+      holdExpiresOn,
+    };
+  }
+
+  /**
+   * The booking inside a transaction the caller holds, so a group of rooms is
+   * one act. All `createReservation` says applies, and the quote: a booking
+   * given `holdExpiresOn` is written `requested`, which the exclusion
+   * constraint ignores, so it holds no nights until it is confirmed (ADR 0071).
+   */
+  async function bookWithin(
+    tx: BookingClient,
+    userId: string,
+    booking: NewReservation,
+    plan: BookingPlan,
+    alongside: AlongsideBooking | undefined,
+    bookingGroupId: string | null,
+  ): Promise<CreatedReservation> {
+    const { startsOn, endsOn, expectedArrival } = plan;
+    // The Unit is the thing the caller is allowed to name, and everything
+    // else is read from the row it returns — the Organization above all
+    // (ADR 0012). A caller supplying a valid-looking organization_id would be
+    // refused by a foreign key, and cannot supply one at all.
+    //
+    // `app.property_today` comes back in the same statement so the day the
+    // booking is measured against is the Property's own, not the server's.
+    const located = await tx.$queryRaw<
+      { organizationId: string; propertyId: string; today: string }[]
+    >`
         select
           unit.organization_id                             as "organizationId",
           unit.property_id                                 as "propertyId",
@@ -1968,205 +2228,514 @@ export function createReservationsModule(deps: ReservationsDeps) {
           )
       `;
 
-      const [unit] = located;
-      if (!unit) {
-        // Out of reach, unentitled, out of service, let by the bed, in
-        // another Property, or never existed. One message for all six: telling
-        // them apart would confirm that a Unit the caller cannot see is there.
+    const [unit] = located;
+    if (!unit) {
+      // Out of reach, unentitled, out of service, let by the bed, in
+      // another Property, or never existed. One message for all six: telling
+      // them apart would confirm that a Unit the caller cannot see is there.
+      throw new ReservationRefusedError("that booking cannot be taken");
+    }
+
+    if (startsOn < unit.today) {
+      // A booking for a night that has already passed. Not a policy question
+      // and not authorization — there is nothing to allocate.
+      throw new ReservationPeriodError(
+        "a Reservation cannot start before today",
+      );
+    }
+    if (plan.holdExpiresOn !== null && plan.holdExpiresOn < unit.today) {
+      throw new BookingDetailError(
+        "a quote cannot lapse before today",
+        "holdExpiresOn",
+      );
+    }
+
+    const picked = booking.existingGuestId
+      ? await recallGuestWithin(
+          tx,
+          unit.organizationId,
+          booking.existingGuestId,
+        )
+      : null;
+    if (booking.existingGuestId && !picked) {
+      // Another Organization's Guest, one that never existed and one the
+      // caller cannot read are one answer, like the Unit above.
+      throw new ReservationRefusedError("that booking cannot be taken");
+    }
+    const gender = booking.guestGender ?? null;
+    // Before anything is written: an address that already names somebody
+    // whose name or telephone differs is the desk's to decide, not ours to
+    // resolve by quietly keeping the profile on file.
+    if (!picked) {
+      const match = await existingGuestByEmailWithin(tx, unit.organizationId, {
+        fullName: booking.guestName,
+        email: booking.guestEmail,
+        phone: booking.guestPhone,
+      });
+      if (match) throw new ExistingGuestMatchError(match);
+    }
+    let guest: Awaited<ReturnType<typeof identifyGuestWithin>>;
+    try {
+      guest =
+        picked ??
+        (await identifyGuestWithin(tx, {
+          organizationId: unit.organizationId,
+          fullName: booking.guestName,
+          email: booking.guestEmail,
+          phone: booking.guestPhone,
+          gender,
+        }));
+    } catch (error: unknown) {
+      // A role that reaches the Unit and may not book, refused by the
+      // policy on the Guest it would write: the same refusal as the Unit's.
+      if (raised(error, INSUFFICIENT_PRIVILEGE)) {
         throw new ReservationRefusedError("that booking cannot be taken");
       }
+      throw error;
+    }
+    // A chosen Guest's profile is not edited by a booking, save the one
+    // blank a gendered room asks to fill (RB-S5-12).
+    if (picked && gender) {
+      await recordGenderWithin(tx, picked.guestId, gender);
+    }
+    // In the booking's transaction, so a refused booking records nothing
+    // about the student either (PA-S1-06).
+    if (booking.particulars) {
+      await recordParticularsWithin(tx, guest.guestId, booking.particulars);
+    }
 
-      if (startsOn < unit.today) {
-        // A booking for a night that has already passed. Not a policy question
-        // and not authorization — there is nothing to allocate.
-        throw new ReservationPeriodError(
-          "a Reservation cannot start before today",
-        );
-      }
-
-      const picked = booking.existingGuestId
-        ? await recallGuestWithin(
-            tx,
-            unit.organizationId,
-            booking.existingGuestId,
-          )
-        : null;
-      if (booking.existingGuestId && !picked) {
-        // Another Organization's Guest, one that never existed and one the
-        // caller cannot read are one answer, like the Unit above.
-        throw new ReservationRefusedError("that booking cannot be taken");
-      }
-      const gender = booking.guestGender ?? null;
-      let guest: Awaited<ReturnType<typeof identifyGuestWithin>>;
-      try {
-        guest =
-          picked ??
-          (await identifyGuestWithin(tx, {
-            organizationId: unit.organizationId,
-            fullName: booking.guestName,
-            email: booking.guestEmail,
-            phone: booking.guestPhone,
-            gender,
-          }));
-      } catch (error: unknown) {
-        // A role that reaches the Unit and may not book, refused by the
-        // policy on the Guest it would write: the same refusal as the Unit's.
-        if (raised(error, INSUFFICIENT_PRIVILEGE)) {
-          throw new ReservationRefusedError("that booking cannot be taken");
-        }
-        throw error;
-      }
-      // A chosen Guest's profile is not edited by a booking, save the one
-      // blank a gendered room asks to fill (RB-S5-12).
-      if (picked && gender) {
-        await recordGenderWithin(tx, picked.guestId, gender);
-      }
-      // In the booking's transaction, so a refused booking records nothing
-      // about the student either (PA-S1-06).
-      if (booking.particulars) {
-        await recordParticularsWithin(tx, guest.guestId, booking.particulars);
-      }
-
-      let reservationId: string;
-      let price: {
-        nightlyRateMinor: number | null;
-        rateCurrency: string | null;
-      };
-      try {
-        const inserted = await tx.$queryRaw<
-          {
-            id: string;
-            nightlyRateMinor: string | null;
-            rateCurrency: string | null;
-          }[]
-        >`
+    let reservationId: string;
+    let price: {
+      nightlyRateMinor: number | null;
+      rateCurrency: string | null;
+    };
+    try {
+      const inserted = await tx.$queryRaw<
+        {
+          id: string;
+          nightlyRateMinor: string | null;
+          rateCurrency: string | null;
+        }[]
+      >`
           insert into public.reservations
             (organization_id, property_id, accommodation_unit_id,
              guest_id, stay_type, status, starts_on, ends_on,
-             expected_arrival_time)
+             expected_arrival_time, adults, children, notes, booking_source,
+             booking_group_id, hold_expires_at)
           values (
             ${unit.organizationId}::uuid,
             ${unit.propertyId}::uuid,
             ${booking.accommodationUnitId}::uuid,
             ${guest.guestId}::uuid,
             ${booking.stayType},
-            'confirmed',
+            ${plan.holdExpiresOn === null ? "confirmed" : "requested"},
             ${startsOn}::date,
             ${endsOn}::date,
-            ${expectedArrival}::time
+            ${expectedArrival}::time,
+            ${plan.adults}::smallint,
+            ${plan.children}::smallint,
+            ${plan.notes},
+            ${plan.source},
+            ${bookingGroupId}::uuid,
+            -- Good through the whole of its last day on the Property's clock.
+            case when ${plan.holdExpiresOn}::date is null then null
+                 else (select ((${plan.holdExpiresOn}::date + 1)::timestamp
+                               at time zone property.timezone)
+                         from public.properties as property
+                        where property.id = ${unit.propertyId}::uuid)
+            end
           )
           returning id,
                     nightly_rate_minor::text as "nightlyRateMinor",
                     trim(rate_currency)      as "rateCurrency"
         `;
-        const [row] = inserted;
-        if (!row) {
-          // Reachable only if reservations_insert_front_desk denied after the
-          // Unit query allowed it, which would mean the two disagree.
-          throw new ReservationRefusedError("that booking cannot be taken");
-        }
-        reservationId = row.id;
-        // Stamped by the database from the price list (ADR 0038); nothing
-        // here chose it, and nothing could.
-        price = {
-          nightlyRateMinor:
-            row.nightlyRateMinor === null ? null : Number(row.nightlyRateMinor),
-          rateCurrency: row.rateCurrency,
-        };
-        // The price the Guest was quoted is the price they are charged: a
-        // stamp that is not the quote — changed, cleared or gone stale while
-        // the dialog was open — refuses the booking, and the throw rolls the
-        // Guest and the Reservation back with it (RT-S2-12), as a check-out
-        // that would charge nights it did not show is refused (RT-S3-07).
-        if (
-          price.nightlyRateMinor !== booking.quotedRateMinor ||
-          price.rateCurrency !== booking.quotedCurrency
-        ) {
-          throw new PriceChangedError(
-            "the price changed while the booking was taken",
-          );
-        }
+      const [row] = inserted;
+      if (!row) {
+        // Reachable only if reservations_insert_front_desk denied after the
+        // Unit query allowed it, which would mean the two disagree.
+        throw new ReservationRefusedError("that booking cannot be taken");
+      }
+      reservationId = row.id;
+      // Stamped by the database from the price list (ADR 0038); nothing
+      // here chose it, and nothing could.
+      price = {
+        nightlyRateMinor:
+          row.nightlyRateMinor === null ? null : Number(row.nightlyRateMinor),
+        rateCurrency: row.rateCurrency,
+      };
+      // The price the Guest was quoted is the price they are charged: a
+      // stamp that is not the quote — changed, cleared or gone stale while
+      // the dialog was open — refuses the booking, and the throw rolls the
+      // Guest and the Reservation back with it (RT-S2-12), as a check-out
+      // that would charge nights it did not show is refused (RT-S3-07).
+      if (
+        price.nightlyRateMinor !== booking.quotedRateMinor ||
+        price.rateCurrency !== booking.quotedCurrency
+      ) {
+        throw new PriceChangedError(
+          "the price changed while the booking was taken",
+        );
+      }
+    } catch (error: unknown) {
+      // The exclusion constraint refused: those nights are already allocated
+      // on that Unit. The one refusal a front desk can act on — every other
+      // one here is "you cannot".
+      if (raised(error, EXCLUSION_VIOLATION)) {
+        throw new UnitUnavailableError(
+          "that Accommodation Unit is booked for those nights",
+        );
+      }
+      // Somebody in house holds some of those nights (ADR 0033): refused at
+      // the booking rather than at the desk on the day.
+      if (raised(error, UNIT_OCCUPIED)) {
+        throw new UnitHasOccupantError(
+          "that Accommodation Unit has somebody staying over those nights",
+        );
+      }
+      // A women's or men's room, and a Guest who is not one or has no
+      // gender recorded (RB-S5-04, RB-S5-05). The throw rolls back a Guest
+      // this booking created, as every refusal here does.
+      if (raised(error, GUEST_NOT_ADMITTED)) {
+        throw new GuestNotAdmittedError("that room does not admit this Guest");
+      }
+      // Begun before the cutoff and committing after the day closed:
+      // `reservations_want_an_open_day` refuses a booking that would start
+      // on a finalized day (RG-S1-08). The dates are the thing to fix, and
+      // pressing again measures them against the new business date.
+      if (raised(error, BUSINESS_DAY_CLOSED)) {
+        throw new ReservationPeriodError(
+          "the business day closed while the booking was taken",
+        );
+      }
+      throw error;
+    }
+
+    // Nothing subscribes, like `stay.checked_in` before it. Published anyway
+    // and for the same reason: an event that was never written cannot be
+    // backfilled, and a confirmation nobody sent is exactly the handler this
+    // will eventually carry (apps/worker/src/outbox/subscriptions.ts).
+    //
+    // Ids only. The queue is the one table a single process reads across
+    // every Organization, so a Guest's name has no business in it.
+    await publishWithin(tx, {
+      organizationId: unit.organizationId,
+      eventType: "reservation.created",
+      payload: {
+        reservationId,
+        guestId: guest.guestId,
+        propertyId: unit.propertyId,
+        accommodationUnitId: booking.accommodationUnitId,
+      },
+    });
+
+    await recordWithin(tx, {
+      organizationId: unit.organizationId,
+      locationId: unit.propertyId,
+      actorId: userId,
+      action: "reservation.created",
+      subjectType: "reservation",
+      subjectId: reservationId,
+      context: {
+        guestId: guest.guestId,
+        guestCreated: guest.created,
+        guestChosen: picked !== null,
+        accommodationUnitId: booking.accommodationUnitId,
+        startsOn,
+        endsOn,
+        // What the Guest was quoted, as the booking now holds it.
+        amountMinor: price.nightlyRateMinor,
+        currency: price.rateCurrency,
+        adults: plan.adults,
+        children: plan.children,
+        bookingSource: plan.source,
+        quote: plan.holdExpiresOn !== null,
+        bookingGroupId,
+      },
+    });
+
+    await alongside?.(tx, { reservationId, propertyId: unit.propertyId });
+
+    return {
+      reservationId,
+      guestId: guest.guestId,
+      guestCreated: guest.created,
+      ...price,
+    };
+  }
+
+  /**
+   * Turns a live quote into a booking. The database asks whether the Unit is
+   * still free over the quoted nights, because a quote never held it, and
+   * refuses with the reason when it is not: lapsed, taken since, nights gone,
+   * out of service.
+   */
+  async function confirmQuote(
+    userId: string,
+    reservationId: string,
+  ): Promise<{ reservationId: string }> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      let confirmed:
+        | { organizationId: string; propertyId: string; unitId: string }
+        | undefined;
+      try {
+        [confirmed] = await tx.$queryRaw<
+          { organizationId: string; propertyId: string; unitId: string }[]
+        >`
+          select out_organization_id as "organizationId",
+                 out_property_id     as "propertyId",
+                 out_unit_id         as "unitId"
+            from app.confirm_tentative_reservation(${reservationId}::uuid)
+        `;
       } catch (error: unknown) {
-        // The exclusion constraint refused: those nights are already allocated
-        // on that Unit. The one refusal a front desk can act on — every other
-        // one here is "you cannot".
-        if (raised(error, EXCLUSION_VIOLATION)) {
-          throw new UnitUnavailableError(
-            "that Accommodation Unit is booked for those nights",
-          );
-        }
-        // Somebody in house holds some of those nights (ADR 0033): refused at
-        // the booking rather than at the desk on the day.
-        if (raised(error, UNIT_OCCUPIED)) {
-          throw new UnitHasOccupantError(
-            "that Accommodation Unit has somebody staying over those nights",
-          );
-        }
-        // A women's or men's room, and a Guest who is not one or has no
-        // gender recorded (RB-S5-04, RB-S5-05). The throw rolls back a Guest
-        // this booking created, as every refusal here does.
-        if (raised(error, GUEST_NOT_ADMITTED)) {
-          throw new GuestNotAdmittedError(
-            "that room does not admit this Guest",
-          );
-        }
-        // Begun before the cutoff and committing after the day closed:
-        // `reservations_want_an_open_day` refuses a booking that would start
-        // on a finalized day (RG-S1-08). The dates are the thing to fix, and
-        // pressing again measures them against the new business date.
-        if (raised(error, BUSINESS_DAY_CLOSED)) {
-          throw new ReservationPeriodError(
-            "the business day closed while the booking was taken",
-          );
+        const refusal = quoteRefusalOf(error);
+        // A defect the database did not raise on purpose travels on as itself.
+        if (refusal === null) throw error;
+        throw new QuoteError("that quote cannot be confirmed", refusal);
+      }
+      if (!confirmed) {
+        throw new QuoteError("that quote cannot be confirmed");
+      }
+
+      await publishWithin(tx, {
+        organizationId: confirmed.organizationId,
+        eventType: "reservation.confirmed",
+        payload: {
+          reservationId,
+          propertyId: confirmed.propertyId,
+          accommodationUnitId: confirmed.unitId,
+        },
+      });
+      return { reservationId };
+    });
+  }
+
+  /** Cancels the Property's lapsed quotes; how many it let go. */
+  async function releaseExpiredHolds(
+    userId: string,
+    propertyId: string,
+  ): Promise<number> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      try {
+        const [row] = await tx.$queryRaw<{ released: number }[]>`
+          select app.release_expired_holds(${propertyId}::uuid) as "released"
+        `;
+        return row?.released ?? 0;
+      } catch (error: unknown) {
+        const refusal = quoteRefusalOf(error);
+        if (refusal === null) throw error;
+        throw new QuoteError("quotes cannot be released here", refusal);
+      }
+    });
+  }
+
+  /**
+   * Several rooms for one contact, on the same nights, in one transaction: a
+   * room the desk cannot have rolls the whole group back, and the error names
+   * which (`BookingGroupRoomError`). Each room is a Reservation of its own, so
+   * it checks in, amends and cancels alone; the group is only what ties them
+   * together on the list (ADR 0071).
+   */
+  async function createBookingGroup(
+    userId: string,
+    group: NewBookingGroup,
+  ): Promise<CreatedBookingGroup> {
+    const name = group.groupName.trim();
+    if (
+      [...name].length < BOOKING_GROUP_NAME.min ||
+      [...name].length > BOOKING_GROUP_NAME.max
+    ) {
+      throw new BookingDetailError(
+        `a group name is between ${BOOKING_GROUP_NAME.min} and ${BOOKING_GROUP_NAME.max} characters`,
+        "groupName",
+      );
+    }
+    const company = (group.companyName ?? "").trim();
+    if ([...company].length > 120) {
+      throw new BookingDetailError(
+        "a company name is at most 120 characters",
+        "companyName",
+      );
+    }
+    const groupNotes = (group.notes ?? "").trim();
+    if ([...groupNotes].length > BOOKING_PARTY.notes.max) {
+      throw new BookingDetailError(
+        `a note is at most ${BOOKING_PARTY.notes.max} characters`,
+        "notes",
+      );
+    }
+    if (
+      group.rooms.length < 1 ||
+      group.rooms.length > BOOKING_GROUP_MAX_ROOMS
+    ) {
+      throw new BookingDetailError(
+        `a group takes between 1 and ${BOOKING_GROUP_MAX_ROOMS} rooms`,
+        "rooms",
+      );
+    }
+
+    // Every room is measured before anything is written, so a bad date on the
+    // fifth room is not found after four have been booked and rolled back.
+    const plans = group.rooms.map((room) => {
+      const booking: NewReservation = {
+        propertyId: group.propertyId,
+        accommodationUnitId: room.accommodationUnitId,
+        guestName: group.contact.guestName,
+        guestEmail: group.contact.guestEmail,
+        guestPhone: group.contact.guestPhone,
+        stayType: "guest",
+        startsOn: group.startsOn,
+        endsOn: group.endsOn,
+        quotedRateMinor: room.quotedRateMinor,
+        quotedCurrency: room.quotedCurrency,
+        ...(room.adults !== undefined ? { adults: room.adults } : {}),
+        ...(room.children !== undefined ? { children: room.children } : {}),
+        ...(group.bookingSource ? { bookingSource: group.bookingSource } : {}),
+      };
+      return { room, booking, plan: planBooking(booking) };
+    });
+
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const [property] = await tx.$queryRaw<{ organizationId: string }[]>`
+        select property.organization_id as "organizationId"
+          from public.properties as property
+         where property.id = ${group.propertyId}::uuid
+           and app.can_use_capability(
+             property.id,
+             ${FRONT_DESK_CAPABILITY.moduleKey},
+             ${FRONT_DESK_CAPABILITY.capabilityKey}
+           )
+      `;
+      if (!property) {
+        throw new ReservationRefusedError("that booking cannot be taken");
+      }
+
+      const contactPicked = group.contact.existingGuestId
+        ? await recallGuestWithin(
+            tx,
+            property.organizationId,
+            group.contact.existingGuestId,
+          )
+        : null;
+      if (group.contact.existingGuestId && !contactPicked) {
+        throw new ReservationRefusedError("that booking cannot be taken");
+      }
+      if (!contactPicked) {
+        const match = await existingGuestByEmailWithin(
+          tx,
+          property.organizationId,
+          {
+            fullName: group.contact.guestName,
+            email: group.contact.guestEmail,
+            phone: group.contact.guestPhone,
+          },
+        );
+        if (match) throw new ExistingGuestMatchError(match);
+      }
+      let contact: Awaited<ReturnType<typeof identifyGuestWithin>>;
+      try {
+        contact =
+          contactPicked ??
+          (await identifyGuestWithin(tx, {
+            organizationId: property.organizationId,
+            fullName: group.contact.guestName,
+            email: group.contact.guestEmail,
+            phone: group.contact.guestPhone,
+            gender: null,
+          }));
+      } catch (error: unknown) {
+        if (raised(error, INSUFFICIENT_PRIVILEGE)) {
+          throw new ReservationRefusedError("that booking cannot be taken");
         }
         throw error;
       }
 
-      // Nothing subscribes, like `stay.checked_in` before it. Published anyway
-      // and for the same reason: an event that was never written cannot be
-      // backfilled, and a confirmation nobody sent is exactly the handler this
-      // will eventually carry (apps/worker/src/outbox/subscriptions.ts).
-      //
-      // Ids only. The queue is the one table a single process reads across
-      // every Organization, so a Guest's name has no business in it.
+      let groupRow: { id: string; code: string } | undefined;
+      try {
+        [groupRow] = await tx.$queryRaw<{ id: string; code: string }[]>`
+          insert into public.booking_groups
+            (organization_id, property_id, group_name, contact_guest_id,
+             company_name, notes, created_by)
+          values (
+            ${property.organizationId}::uuid,
+            ${group.propertyId}::uuid,
+            ${name},
+            ${contact.guestId}::uuid,
+            ${company === "" ? null : company},
+            ${groupNotes === "" ? null : groupNotes},
+            ${userId}::uuid
+          )
+          returning id, group_code as "code"
+        `;
+      } catch (error: unknown) {
+        if (raised(error, INSUFFICIENT_PRIVILEGE)) {
+          throw new ReservationRefusedError("that booking cannot be taken");
+        }
+        throw error;
+      }
+      if (!groupRow) {
+        throw new ReservationRefusedError("that booking cannot be taken");
+      }
+
+      const reservations: CreatedReservation[] = [];
+      for (const [index, line] of plans.entries()) {
+        const guest = line.room.guest;
+        const booking: NewReservation = {
+          ...line.booking,
+          existingGuestId: guest
+            ? (guest.existingGuestId ?? null)
+            : contact.guestId,
+          guestName: guest?.guestName ?? group.contact.guestName,
+          guestEmail: guest ? guest.guestEmail : group.contact.guestEmail,
+          guestPhone: guest ? guest.guestPhone : group.contact.guestPhone,
+        };
+        try {
+          reservations.push(
+            await bookWithin(
+              tx,
+              userId,
+              booking,
+              line.plan,
+              undefined,
+              groupRow.id,
+            ),
+          );
+        } catch (error: unknown) {
+          if (isRoomRefusal(error))
+            throw new BookingGroupRoomError(index, error);
+          throw error;
+        }
+      }
+
       await publishWithin(tx, {
-        organizationId: unit.organizationId,
-        eventType: "reservation.created",
+        organizationId: property.organizationId,
+        eventType: "booking_group.created",
         payload: {
-          reservationId,
-          guestId: guest.guestId,
-          propertyId: unit.propertyId,
-          accommodationUnitId: booking.accommodationUnitId,
+          groupId: groupRow.id,
+          propertyId: group.propertyId,
+          rooms: reservations.length,
         },
       });
-
       await recordWithin(tx, {
-        organizationId: unit.organizationId,
-        locationId: unit.propertyId,
+        organizationId: property.organizationId,
+        locationId: group.propertyId,
         actorId: userId,
-        action: "reservation.created",
-        subjectType: "reservation",
-        subjectId: reservationId,
+        action: "booking_group.created",
+        subjectType: "booking_group",
+        subjectId: groupRow.id,
         context: {
-          guestId: guest.guestId,
-          guestCreated: guest.created,
-          guestChosen: picked !== null,
-          accommodationUnitId: booking.accommodationUnitId,
-          startsOn,
-          endsOn,
-          // What the Guest was quoted, as the booking now holds it.
-          amountMinor: price.nightlyRateMinor,
-          currency: price.rateCurrency,
+          contactGuestId: contact.guestId,
+          rooms: reservations.length,
+          reservationIds: reservations.map((r) => r.reservationId),
+          startsOn: plans[0]?.plan.startsOn ?? null,
+          endsOn: plans[0]?.plan.endsOn ?? null,
         },
       });
-
-      await alongside?.(tx, { reservationId, propertyId: unit.propertyId });
 
       return {
-        reservationId,
-        guestId: guest.guestId,
-        guestCreated: guest.created,
-        ...price,
+        groupId: groupRow.id,
+        code: groupRow.code,
+        contactGuestId: contact.guestId,
+        reservations,
       };
     });
   }
@@ -3790,6 +4359,9 @@ export function createReservationsModule(deps: ReservationsDeps) {
     changeDeparture,
     changeGuardianContact,
     createReservation,
+    createBookingGroup,
+    confirmQuote,
+    releaseExpiredHolds,
     findGuests,
     guestParticulars,
     revealIdentityDocument,

@@ -30,7 +30,8 @@
 
 -- A pair is a suggestion with the evidence that raised it. Three kinds, each
 -- the narrowest that is still useful:
---   same_phone            the same telephone digits, seven or more
+--   same_phone            the same last ten telephone digits, seven or more, so
+--                         "+90 532 777 66 55" and "0532 777 66 55" are one number
 --   same_name             the same words in the same order or any order,
 --                         case and spacing aside
 --   last_name_and_domain  the same last word of the name and the same email
@@ -64,7 +65,9 @@ begin
   with live as (
     select guest.id,
            guest.full_name,
-           pg_catalog.regexp_replace(coalesce(guest.phone, ''), '[^0-9]', '', 'g') as phone_digits,
+           pg_catalog.right(
+             pg_catalog.regexp_replace(coalesce(guest.phone, ''), '[^0-9]', '', 'g'),
+             10) as phone_digits,
            (select pg_catalog.string_agg(word, ' ' order by word)
               from pg_catalog.regexp_split_to_table(
                      pg_catalog.lower(pg_catalog.btrim(guest.full_name)), '\s+') as word) as name_key,

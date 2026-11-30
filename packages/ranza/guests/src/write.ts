@@ -108,9 +108,12 @@ function normalize(value: string | null, lower = false): string | null {
  * Two people booked with no email are therefore two Guests, which is correct:
  * nothing distinguishes them, and guessing would be the merge 18.7 forbids.
  *
- * `on conflict` rather than a select and then an insert. The second is a race
- * with a window — two clerks booking the same returning Guest at once both read
- * "nobody", and one of them hits the unique index — and this has none.
+ * The insert goes first, with `on conflict do nothing`, and the read of the
+ * existing Guest follows only when it created none. A select and then an
+ * insert is a race with a window — two clerks booking the same returning Guest
+ * at once both read "nobody", and one of them hits the unique index — and this
+ * order has none: the unique index decides who creates, and the other reads
+ * what the winner committed.
  * The existing row's own details are kept: somebody booking as "A. Lovelace"
  * must not silently rewrite the profile, which is an edit and belongs to a
  * screen that says so. A gender is the one exception, and only where none was
@@ -158,9 +161,9 @@ export async function identifyGuestWithin(
     );
   }
 
-  let rows: { id: string; created: boolean }[];
+  let inserted: { id: string }[];
   try {
-    rows = await tx.$queryRaw<{ id: string; created: boolean }[]>`
+    inserted = await tx.$queryRaw<{ id: string }[]>`
       insert into public.guests
         (organization_id, full_name, email, phone, gender)
       values (
@@ -171,11 +174,8 @@ export async function identifyGuestWithin(
         ${details.gender}
       )
       on conflict (organization_id, email) where email is not null
-        -- Still an UPDATE when nothing changes, which is what makes RETURNING
-        -- give back the existing row. Assigning anything but a blank gender
-        -- would edit a profile because somebody booked a second time.
-        do update set gender = coalesce(public.guests.gender, excluded.gender)
-      returning id, (xmax = 0) as created
+        do nothing
+      returning id
     `;
   } catch (error: unknown) {
     // The constraint is the boundary and the checks above are its published
@@ -190,14 +190,28 @@ export async function identifyGuestWithin(
     throw error;
   }
 
-  const [row] = rows;
-  if (!row) {
-    // Reachable when a policy denied: either the insert, or — on a returning
-    // Guest — the update whose USING clause carries gates 1-4 against the
-    // Organization. Both are "you cannot record a Guest here".
-    throw new GuestWriteError("the Guest was not recorded");
-  }
-  return { guestId: row.id, created: row.created };
+  const [created] = inserted;
+  if (created) return { guestId: created.id, created: true };
+
+  // The address was already on file. A second statement and not a clause of
+  // the first: a Guest committed by somebody else a moment ago is visible to
+  // this snapshot and not to the insert's, and `on conflict do update` would
+  // have needed `xmax` to say which happened, which the column-level grant on
+  // `guests` (ADR 0071) does not allow.
+  const [existing] = email
+    ? await tx.$queryRaw<{ id: string }[]>`
+        select id from public.guests
+         where organization_id = ${details.organizationId}::uuid
+           and email = ${email}
+      `
+    : [];
+  // Reachable when a policy denied the insert, or the Guest is out of reach:
+  // both are "you cannot record a Guest here".
+  if (!existing) throw new GuestWriteError("the Guest was not recorded");
+  // A recorded gender is never overwritten by a booking; a blank one is filled,
+  // because a gendered room asks for it and filling a blank rewrites nothing.
+  if (details.gender) await recordGenderWithin(tx, existing.id, details.gender);
+  return { guestId: existing.id, created: false };
 }
 
 /**
@@ -225,6 +239,8 @@ export async function recallGuestWithin(
     select id from public.guests
      where id = ${guestId}::uuid
        and organization_id = ${organizationId}::uuid
+       and anonymized_at is null
+       and merged_into_guest_id is null
   `;
   return rows[0] ? { guestId: rows[0].id, created: false } : null;
 }
