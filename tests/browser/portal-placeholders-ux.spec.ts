@@ -27,8 +27,8 @@ const EVIDENCE = path.resolve(
 );
 
 /**
- * A Property with Food and Beverage and Inventory switched on, which is what
- * opens the Planned screens. Given only those, an Owner there reaches few
+ * A Property with Food and Beverage and Inventory switched on. Food and
+ * Beverage is the one Planned screen left; Inventory is built and carries no mark. Given only those, an Owner there reaches few
  * enough pages to be offered chips across the top; given the front office's
  * work as well, the same Owner has a sidebar.
  */
@@ -145,11 +145,6 @@ test("a Planned screen says it is not available yet, what comes first, and leads
     path: path.join(EVIDENCE, "planned-food-and-beverage-en.png"),
   });
 
-  await page.goto(`/en/inventory?property=${propertyId}`);
-  await expect(main).toContainText("Not available yet.");
-  await expect(main).toContainText(
-    "Nothing needs to be set up on your side first.",
-  );
   await main.getByRole("link", { name: "Go to Today" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/en/today\\?property=${propertyId}`),
@@ -157,12 +152,12 @@ test("a Planned screen says it is not available yet, what comes first, and leads
 
   const lead = { tr: "Henüz kullanılamıyor.", ar: "غير متاح بعد." } as const;
   for (const [locale, sentence] of Object.entries(lead)) {
-    await page.goto(`/${locale}/inventory?property=${propertyId}`);
+    await page.goto(`/${locale}/food-and-beverage?property=${propertyId}`);
     await expect(main).toContainText(sentence);
   }
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await page.screenshot({
-    path: path.join(EVIDENCE, "planned-inventory-ar.png"),
+    path: path.join(EVIDENCE, "planned-food-and-beverage-ar.png"),
   });
 });
 
@@ -181,9 +176,10 @@ test("the sidebar and the chips keep the unbuilt destinations and mark them as c
   await expect(
     rail.getByRole("link", { name: /Food & Beverage/ }),
   ).toContainText("Soon");
-  await expect(rail.getByRole("link", { name: /Inventory/ })).toContainText(
-    "Soon",
-  );
+  await expect(
+    rail.getByRole("link", { name: /Inventory/ }),
+    "Inventory is built, so it carries no mark",
+  ).not.toContainText("Soon");
   await expect(
     rail.getByRole("link", { name: /^Finance/ }),
     "a built destination carries no mark",
@@ -192,7 +188,7 @@ test("the sidebar and the chips keep the unbuilt destinations and mark them as c
 
   await page.goto(`/ar/today?property=${sidebar}`);
   await expect(
-    page.locator("aside nav").getByRole("link", { name: /المخزون/ }),
+    page.locator("aside nav").getByRole("link", { name: /الأطعمة والمشروبات/ }),
   ).toContainText("قريبًا");
 
   const chips = aPropertyWithPlannedScreens("chips");
@@ -200,9 +196,9 @@ test("the sidebar and the chips keep the unbuilt destinations and mark them as c
   await anOwnerOf(page, request, baseURL!, chips);
   await page.goto(`/en/today?property=${chips}`);
   const row = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(row.getByRole("link", { name: /Inventory/ })).toContainText(
-    "Soon",
-  );
+  await expect(
+    row.getByRole("link", { name: /Food & Beverage/ }),
+  ).toContainText("Soon");
   await expect(row.getByRole("link", { name: /^Today/ })).not.toContainText(
     "Soon",
   );
