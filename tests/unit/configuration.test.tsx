@@ -35,6 +35,9 @@ import type { InspectionSettings } from "../../packages/ranza/housekeeping/src";
 import type { StayoverView } from "../../apps/operator-workspace/src/server/stayover";
 import type { MaintenanceSettings } from "../../packages/ranza/maintenance/src";
 import type { PriceList } from "../../packages/ranza/rates/src";
+import type { ListingSettings } from "../../packages/ranza/storefront/src";
+
+type StorefrontSettingsRead = ListingSettings & { origin: string | null };
 import {
   isolate,
   supportedLocales,
@@ -60,6 +63,7 @@ let maintenanceShown: MaintenanceSettings | null = null;
 let pricesShown: PriceList | null = null;
 // Screens the viewer's role cannot open here, by segment (audit 2026-11-07, D-04).
 let closedScreens: string[] = [];
+let storefrontShown: StorefrontSettingsRead | null = null;
 
 vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
 // Nothing remembered on this device (OA-S3-05): the page resolves its
@@ -158,6 +162,14 @@ vi.mock("../../apps/operator-workspace/src/server/maintenance", () => ({
 }));
 vi.mock("../../apps/operator-workspace/src/server/rates", () => ({
   savePrices,
+}));
+// By default the Property has no public page to show; the Storefront tests
+// below choose what the read answers.
+vi.mock("../../apps/operator-workspace/src/server/storefront-read", () => ({
+  storefrontSettingsAt: async () => storefrontShown,
+}));
+vi.mock("../../apps/operator-workspace/src/server/storefront", () => ({
+  saveStorefrontListing: vi.fn(),
 }));
 
 const { default: ConfigurationPage } =
@@ -278,6 +290,7 @@ beforeEach(() => {
   savePrices.mockReset();
   pricesShown = null;
   stayoverShown = null;
+  storefrontShown = null;
 });
 afterEach(cleanup);
 
@@ -1242,5 +1255,98 @@ describe("what the page says before it is too late (RANZ-73)", () => {
     await show(MANAGER);
     const nav = screen.getByRole("navigation", { name: "On this page" });
     expect(nav).toHaveClass("sticky", "top-20");
+  });
+});
+
+describe("the Storefront card (SF-S1-07)", () => {
+  const LISTING: ListingSettings["listing"] = {
+    propertyId: PROPERTY,
+    slug: "deniz-otel-kadikoy",
+    isPublished: false,
+    headline: { tr: null, en: "Rooms by the sea", ar: null },
+    description: { tr: null, en: null, ar: null },
+    cancellationPolicy: { tr: null, en: null, ar: null },
+    city: "Istanbul",
+    countryCode: "TR",
+    checkInTime: "14:00",
+    checkOutTime: "11:00",
+    bookingMode: "instant_confirmed",
+  };
+
+  it("is not drawn for a Property that has no read of it", async () => {
+    await show(MANAGER);
+    expect(document.getElementById("storefront")).toBeNull();
+  });
+
+  it("can publish where Direct booking is on", async () => {
+    storefrontShown = {
+      listing: LISTING,
+      directBookingAvailable: true,
+      origin: "https://stay.example",
+    };
+    await show(MANAGER);
+    const storefront = card("storefront");
+    expect(
+      within(storefront).getByRole("checkbox", { name: "Published" }),
+    ).toBeEnabled();
+    expect(
+      within(storefront).queryByText(/Direct booking is not switched on/),
+    ).toBeNull();
+  });
+
+  it("cannot publish where Direct booking is off, and says why", async () => {
+    storefrontShown = {
+      listing: LISTING,
+      directBookingAvailable: false,
+      origin: "https://stay.example",
+    };
+    await show(MANAGER);
+    const storefront = card("storefront");
+    expect(
+      within(storefront).getByRole("checkbox", { name: "Published" }),
+    ).toBeDisabled();
+    expect(
+      within(storefront).getByText(/Direct booking is not switched on/),
+    ).toBeVisible();
+  });
+
+  it("can still take down a page that is published when Direct booking has been switched off", async () => {
+    storefrontShown = {
+      listing: { ...LISTING, isPublished: true },
+      directBookingAvailable: false,
+      origin: "https://stay.example",
+    };
+    await show(MANAGER);
+    expect(
+      within(card("storefront")).getByRole("checkbox", { name: "Published" }),
+    ).toBeEnabled();
+  });
+
+  it("is read-only for a viewer who may not configure", async () => {
+    storefrontShown = {
+      listing: LISTING,
+      directBookingAvailable: true,
+      origin: "https://stay.example",
+    };
+    await show({ ...MANAGER, mayConfigure: false });
+    const storefront = card("storefront");
+    expect(within(storefront).getByLabelText("Address")).toBeDisabled();
+    expect(
+      within(storefront).queryByRole("button", { name: "Save page" }),
+    ).toBeNull();
+  });
+
+  it("says in Arabic what it says in English, and never an English sentence", async () => {
+    storefrontShown = {
+      listing: LISTING,
+      directBookingAvailable: true,
+      origin: "https://stay.example",
+    };
+    await show(MANAGER, { as: "ar" });
+    const storefront = card("storefront");
+    expect(
+      within(storefront).getByText("الواجهة العامة والحجز المباشر"),
+    ).toBeVisible();
+    expect(within(storefront).queryByText("Save page")).toBeNull();
   });
 });

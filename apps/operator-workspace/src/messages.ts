@@ -3773,6 +3773,7 @@ export interface Messages {
       | "property_override_changed",
       string
     >;
+    storefront: Record<"listing_saved", string>;
     configuration: Record<
       "default_locale_changed" | "capability_changed" | "setting_changed",
       string
@@ -8769,6 +8770,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         domain_verified: "Özel alan adı doğrulandı",
         domain_disabled: "Özel alan adı devre dışı bırakıldı",
         property_override_changed: "Mülk markası değiştirildi",
+      },
+      storefront: {
+        listing_saved: "Vitrin sayfası kaydedildi",
       },
       configuration: {
         default_locale_changed: "Varsayılan dil değiştirildi",
@@ -13927,6 +13931,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         domain_disabled: "Custom domain disabled",
         property_override_changed: "Property brand changed",
       },
+      storefront: {
+        listing_saved: "Storefront page saved",
+      },
       configuration: {
         default_locale_changed: "Default language changed",
         capability_changed: "Property capability switched",
@@ -18973,6 +18980,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         domain_verified: "تم التحقق من النطاق المخصّص",
         domain_disabled: "عُطّل النطاق المخصّص",
         property_override_changed: "تغيّرت هوية العقار",
+      },
+      storefront: {
+        listing_saved: "حُفظت صفحة الواجهة العامة",
       },
       configuration: {
         default_locale_changed: "تغيّرت اللغة الافتراضية",
