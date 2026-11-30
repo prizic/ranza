@@ -1,4 +1,18 @@
 export { createCoreModule } from "./module";
+export {
+  CONFIGURATION_SCOPES,
+  DEFAULT_LOCALES,
+  FeatureConfigurationError,
+  REASON_MAX,
+  REASON_MIN,
+  type ConfigurationScope,
+  type DefaultLocale,
+  type FeatureConfiguration,
+  type FeatureRefusal,
+  type PanelCapability,
+  type RegisteredSetting,
+  type SettingValue,
+} from "./feature-configuration";
 export type { CoreModule } from "./module";
 export type { CoreDeps } from "./ports";
 export {

@@ -31,6 +31,7 @@ import {
   type WorkingDay,
 } from "./contracts";
 import { createConfiguration } from "./configuration";
+import { createFeatureConfiguration } from "./feature-configuration";
 import { createOnboarding } from "./onboarding";
 import type { CoreDeps } from "./ports";
 
@@ -648,6 +649,7 @@ export function createCoreModule(deps: CoreDeps) {
 
   return {
     ...createConfiguration(deps),
+    ...createFeatureConfiguration(deps),
     ...createOnboarding(deps),
     listEntitledProperties,
     listEntitledPropertiesByCapability,
