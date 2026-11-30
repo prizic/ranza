@@ -296,7 +296,10 @@ describe("vendors and parts", () => {
       }),
     ]);
 
-    await maintenance.retireVendor(MANAGER, vendorId, true);
+    await maintenance.retireVendor(MANAGER, vendorId);
+    await expect(
+      maintenance.retireVendor(MANAGER, vendorId),
+    ).rejects.toBeInstanceOf(MaintenanceRefusedError);
     expect((await maintenance.listVendors(MANAGER, PROPERTY))[0]!.retired).toBe(
       true,
     );

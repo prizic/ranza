@@ -52,6 +52,20 @@ function bounded(
   return text;
 }
 
+/** As `bounded`, for a field that must be there. */
+function required(
+  value: string,
+  max: number,
+  what: string,
+  min: number,
+): string {
+  const text = bounded(value, max, what, min);
+  if (text === null) {
+    throw new MaintenanceInputError(`${what} is required`);
+  }
+  return text;
+}
+
 function boundedVendor(input: VendorInput): VendorInput {
   const email = bounded(
     input.email,
@@ -62,7 +76,7 @@ function boundedVendor(input: VendorInput): VendorInput {
     throw new MaintenanceInputError("that is not an email address");
   }
   return {
-    name: bounded(input.name, VENDOR_NAME.max, "a name", VENDOR_NAME.min)!,
+    name: required(input.name, VENDOR_NAME.max, "a name", VENDOR_NAME.min),
     trade: bounded(input.trade, VENDOR_TRADE.max, "a trade"),
     phone: bounded(input.phone, VENDOR_PHONE.max, "a telephone number"),
     email: email ?? null,
@@ -147,7 +161,7 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
     unitId: string,
     input: { title: string; details: string | null; priority?: Priority },
   ): Promise<{ requestId: string; number: number }> {
-    const title = bounded(input.title, TITLE.max, "a title", TITLE.min)!;
+    const title = required(input.title, TITLE.max, "a title", TITLE.min);
     const details = bounded(input.details, 2000, "details");
     const priority = priorityOf(input.priority);
     return withOrganizationContext(deps.db, { userId }, async (tx) => {
@@ -279,19 +293,20 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
     });
   }
 
-  /** Retires a vendor from the list, or puts them back. Never deletes one. */
-  async function retireVendor(
+  async function setVendorRetired(
     userId: string,
     vendorId: string,
     retired: boolean,
+    action: string,
   ): Promise<void> {
     await withOrganizationContext(deps.db, { userId }, async (tx) => {
       let changed: { organizationId: string; propertyId: string }[];
       try {
         changed = await tx.$queryRaw`
           update public.maintenance_vendors
-             set retired_at = case when ${retired} then now() else null end
+             set retired_at = case when ${retired}::boolean then now() end
            where id = ${vendorId}::uuid
+             and (retired_at is null) = ${retired}::boolean
           returning organization_id as "organizationId",
                     property_id as "propertyId"
         `;
@@ -305,14 +320,31 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
         organizationId: row.organizationId,
         locationId: row.propertyId,
         actorId: userId,
-        action: retired
-          ? "maintenance_vendor.retired"
-          : "maintenance_vendor.reinstated",
+        action,
         subjectType: "maintenance_vendor",
         subjectId: vendorId,
         context: {},
       });
     });
+  }
+
+  /** Takes a vendor off the list. Never deletes one: past work orders name them. */
+  function retireVendor(userId: string, vendorId: string) {
+    return setVendorRetired(
+      userId,
+      vendorId,
+      true,
+      "maintenance_vendor.retired",
+    );
+  }
+
+  function reinstateVendor(userId: string, vendorId: string) {
+    return setVendorRetired(
+      userId,
+      vendorId,
+      false,
+      "maintenance_vendor.reinstated",
+    );
   }
 
   /** Sends a work order to a vendor from the list, or takes it back (null). */
@@ -383,12 +415,12 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
     requestId: string,
     input: PartInput,
   ): Promise<{ partId: string }> {
-    const name = bounded(
+    const name = required(
       input.name,
       PART_NAME.max,
       "a part name",
       PART_NAME.min,
-    )!;
+    );
     const note = bounded(input.note, PART_NOTE.max, "a note");
     if (
       !Number.isInteger(input.quantity) ||
@@ -427,7 +459,7 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
         organizationId: row.organizationId,
         locationId: row.propertyId,
         actorId: userId,
-        action: "maintenance_part.recorded",
+        action: "maintenance_request.part_recorded",
         subjectType: "maintenance_request",
         subjectId: requestId,
         context: { quantity: input.quantity },
@@ -443,6 +475,7 @@ export function createEscalationCommands(deps: MaintenanceDeps) {
     addVendor,
     changeVendor,
     retireVendor,
+    reinstateVendor,
     assignVendor,
     listParts,
     recordPart,

@@ -240,8 +240,8 @@ select set_eq(
       where table_schema = 'public' and table_name = 'maintenance_requests'
         and grantee = 'ranza_app' and privilege_type = 'UPDATE' $$,
   array['status', 'cancel_reason', 'priority', 'assignee_id', 'cost_minor',
-        'vendor'],
-  'MT-S1-22: an update touches the state, the reason, the priority, the assignee and the cost');
+        'vendor', 'vendor_id'],
+  'MT-S1-22: an update touches the state, the reason, the priority, the assignee, the cost and the vendor');
 
 -- MT-S1-23. Read off the catalogue, which returns no row rather than raising.
 select is_empty(

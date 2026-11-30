@@ -531,11 +531,42 @@ select is_empty(
 -- app.folio_currency_is_its_propertys() holds the Property row while a Folio
 -- opens, which a caller without update rights on properties cannot do; it is
 -- gated on the caller's reach.
+-- The Portal's self-service, the guardian's alerts and maintenance's escalation
+-- (20260916018500 to 20260916018800) brought twenty-three, and ten write:
+--
+-- A Resident's own reach is app.resident_own_stay(), a definer nobody may call
+-- and the functions below ask: it returns the Stay of the acting user, current
+-- and a Resident's, and nothing else. Seven read as the Resident and write
+-- nothing: resident_property_portal_info(), resident_announcements(),
+-- resident_list_service_requests(), resident_list_maintenance_requests(),
+-- resident_list_leave_requests(), resident_folio_statement() and
+-- resident_instalment_schedule(). Five write, each beginning with that one
+-- question: resident_acknowledge_announcement(), resident_create_service_request(),
+-- resident_report_maintenance_fault(), resident_request_leave() and
+-- resident_withdraw_leave_request() (20260916018800 made the last say it in its
+-- own body). Writes a Resident may not make through a policy are made here, the
+-- way ADR 0009 sets out, and never by widening one a Staff Member holds.
+--
+-- Staff: decide_leave_request() asks reach, attendance and leave.grant, because
+-- there is no UPDATE grant on a request, and writes. record_guardian_contact()
+-- asks reach, the front desk and front_desk.book, as record_guest_particulars()
+-- does, and writes. escalate_service_request_to_maintenance() and
+-- report_room_issue_to_maintenance() ask the gates of both screens and write a
+-- work order. Eight writers so far.
+--
+-- The worker's: guardian_alert_candidates() and preventive_maintenance_candidates()
+-- are the one definition each of what is due, executable by nobody, asked by
+-- the two functions beside each; organizations_with_guardian_alerts_due() and
+-- organizations_with_preventive_maintenance_due() list ids across Organizations
+-- and nothing else, as properties_due_for_close() does; guardian_alerts_pending()
+-- reads inside the worker's Organization and writes nothing; and
+-- worker_generate_preventive_maintenance() writes the work orders the plan
+-- raises, naming worker_organization_id() first. Nine and ten.
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  118,
-  'the definer sweep looked at 118 functions; change this number deliberately');
+  141,
+  'the definer sweep looked at 141 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -546,8 +577,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  44,
-  'forty-four of them write, which is what makes the assertion above a test');
+  54,
+  'fifty-four of them write, which is what makes the assertion above a test');
 
 -- Part B: the inventory itself, so a hundred-and-eighth definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -794,8 +825,21 @@ select set_eq(
         'imports_past_retention', 'forget_import_rows',
         'organization_is_operating', 'set_request_context',
         'reverse_check_out', 'stay_status_is_recorded', 'reopen_business_day',
-        'reinstate_reservation'],
-  'and they are exactly the hundred and eighteen the design gives a reason for');
+        'reinstate_reservation',
+        'resident_own_stay', 'resident_property_portal_info',
+        'resident_announcements', 'resident_acknowledge_announcement',
+        'resident_create_service_request', 'resident_list_service_requests',
+        'resident_report_maintenance_fault', 'resident_list_maintenance_requests',
+        'resident_request_leave', 'resident_list_leave_requests',
+        'resident_withdraw_leave_request', 'decide_leave_request',
+        'resident_folio_statement', 'resident_instalment_schedule',
+        'record_guardian_contact', 'guardian_alert_candidates',
+        'organizations_with_guardian_alerts_due', 'guardian_alerts_pending',
+        'escalate_service_request_to_maintenance',
+        'report_room_issue_to_maintenance', 'preventive_maintenance_candidates',
+        'organizations_with_preventive_maintenance_due',
+        'worker_generate_preventive_maintenance'],
+  'and they are exactly the hundred and forty-one the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
@@ -813,7 +857,10 @@ select set_eq(
 -- it posts — not whether whoever is calling may reach it. The four export
 -- readers (20260916010710) are the same case with the reach written beside it:
 -- the caller is the worker, so the reach asked is the export requester's own,
--- from app.export_requester_properties(). A new caller is a red test that
+-- from app.export_requester_properties(). The last two are the guardian's and
+-- the service plan's candidate lists (20260916018600, 20260916018700): the
+-- caller is the worker again, scoped to one Organization, and "does this
+-- Property keep billing, attendance or maintenance" is the whole of the gate. A new caller is a red test that
 -- makes somebody decide which of the two they meant.
 select set_eq(
   $$select n.nspname || '.' || p.proname
@@ -829,7 +876,8 @@ select set_eq(
         'app.room_nights_due',
         'app.instalments_ready', 'app.post_due_instalments',
         'app.export_guests', 'app.export_reservations', 'app.export_units',
-        'app.export_folio_lines'],
+        'app.export_folio_lines',
+        'app.guardian_alert_candidates', 'app.preventive_maintenance_candidates'],
   'app.capability_is_available() is called by exactly the functions that mean gates 1-3');
 
 -- A policy is where app.can_use_capability() is consulted, so a policy is the

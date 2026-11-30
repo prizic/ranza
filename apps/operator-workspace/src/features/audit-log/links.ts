@@ -57,6 +57,7 @@ export function subjectHref(
       return reach.closeDay ? here("close-day") : null;
     case "maintenance_request":
     case "maintenance_equipment":
+    case "maintenance_vendor":
       return reach.maintenance ? here("maintenance") : null;
     case "employee":
     case "leave_request":

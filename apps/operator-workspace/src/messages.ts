@@ -3307,7 +3307,14 @@ export interface Messages {
       | "prioritised"
       | "hold_released"
       | "costed"
-      | "guest_charged",
+      | "guest_charged"
+      | "escalated"
+      | "vendor_assigned"
+      | "part_recorded",
+      string
+    >;
+    maintenance_vendor: Record<
+      "added" | "changed" | "retired" | "reinstated",
       string
     >;
     maintenance_equipment: Record<
@@ -3340,6 +3347,7 @@ export interface Messages {
     | "organization"
     | "maintenance_request"
     | "maintenance_equipment"
+    | "maintenance_vendor"
     | "business_day_close"
     | "data_export"
     | "import"
@@ -7348,6 +7356,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       earlyDeparture: "Planlanan günden önce ayrıldı",
       effectiveFrom: "Geçerlilik başlangıcı",
       equipmentId: "Ekipman",
+      source: "Kaynak",
+      trade: "Uzmanlık",
+      quantity: "Adet",
       expectedBackOn: "Dönmesi beklenen gün",
       fields: "Değişen alanlar",
       folioClosed: "Folyo kapatıldı",
@@ -7481,6 +7492,15 @@ export const messages: Record<SupportedLocale, Messages> = {
         hold_released: "Oda bırakıldı, başka bir talep tutuyor",
         costed: "Maliyet girildi",
         guest_charged: "Hasar konuğa yansıtıldı",
+        escalated: "Talep bakım işine dönüştürüldü",
+        vendor_assigned: "İş emri bir tedarikçiye verildi",
+        part_recorded: "Parça kaydedildi",
+      },
+      maintenance_vendor: {
+        added: "Tedarikçi eklendi",
+        changed: "Tedarikçi değiştirildi",
+        retired: "Tedarikçi listeden kaldırıldı",
+        reinstated: "Tedarikçi listeye geri alındı",
       },
       maintenance_setting: {
         changed: "Bakım ayarı değişti",
@@ -7554,6 +7574,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       organization: "Organizasyon",
       maintenance_request: "Bakım talebi",
       maintenance_equipment: "Ekipman",
+      maintenance_vendor: "Tedarikçi",
       business_day_close: "İş günü",
       data_export: "Veri dışa aktarma",
       import: "İçe aktarma",
@@ -11629,6 +11650,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       earlyDeparture: "Left before the planned day",
       effectiveFrom: "Effective from",
       equipmentId: "Equipment",
+      source: "Where it came from",
+      trade: "Trade",
+      quantity: "Quantity",
       expectedBackOn: "Expected back",
       fields: "Fields changed",
       folioClosed: "Folio closed",
@@ -11762,6 +11786,15 @@ export const messages: Record<SupportedLocale, Messages> = {
         hold_released: "Room let go, still held by another request",
         costed: "Cost recorded",
         guest_charged: "Guest charged for damage",
+        escalated: "Raised to a work order",
+        vendor_assigned: "Work order sent to a vendor",
+        part_recorded: "Part recorded",
+      },
+      maintenance_vendor: {
+        added: "Vendor added",
+        changed: "Vendor changed",
+        retired: "Vendor retired",
+        reinstated: "Vendor reinstated",
       },
       maintenance_setting: {
         changed: "Maintenance setting changed",
@@ -11835,6 +11868,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       organization: "Organization",
       maintenance_request: "Maintenance request",
       maintenance_equipment: "Equipment",
+      maintenance_vendor: "Vendor",
       data_export: "Data export",
       import: "Import",
       business_day_close: "Business day",
@@ -15817,6 +15851,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       earlyDeparture: "غادر قبل اليوم المخطط",
       effectiveFrom: "ساري من",
       equipmentId: "المعدات",
+      source: "مصدره",
+      trade: "التخصص",
+      quantity: "الكمية",
       expectedBackOn: "العودة المتوقعة",
       fields: "الحقول المتغيرة",
       folioClosed: "أُغلق الفوليو",
@@ -15950,6 +15987,15 @@ export const messages: Record<SupportedLocale, Messages> = {
         hold_released: "أُفرج عن الغرفة وما زال طلب آخر يحجزها",
         costed: "سُجّلت التكلفة",
         guest_charged: "حُمّل الضيف تكلفة الضرر",
+        escalated: "رُفع إلى أمر عمل",
+        vendor_assigned: "أُسند أمر العمل إلى مورّد",
+        part_recorded: "سُجّلت قطعة غيار",
+      },
+      maintenance_vendor: {
+        added: "أُضيف مورّد",
+        changed: "عُدّل مورّد",
+        retired: "سُحب مورّد من القائمة",
+        reinstated: "أُعيد مورّد إلى القائمة",
       },
       maintenance_setting: {
         changed: "تغير إعداد الصيانة",
@@ -16023,6 +16069,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       organization: "المؤسسة",
       maintenance_request: "طلب صيانة",
       maintenance_equipment: "المعدات",
+      maintenance_vendor: "المورّد",
       data_export: "تصدير البيانات",
       import: "الاستيراد",
       business_day_close: "يوم العمل",
