@@ -1,3 +1,5 @@
+import { SavedViewsBar } from "../../../../features/command-palette/saved-views-bar";
+import { savedViews } from "../../../../server/saved-views";
 import { notFound, redirect } from "next/navigation";
 import {
   formatMoney,
@@ -250,6 +252,14 @@ export default async function FinancePage({
         {t("foliosAt")} {property.propertyName}
       </p>
       {search.folio ? <FolioNotFound /> : null}
+      <div className="mt-4">
+        <SavedViewsBar
+          locale={locale}
+          propertyId={property.propertyId}
+          screen="finance"
+          views={await savedViews(property.propertyId, "finance")}
+        />
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <FolioTabs current={tab} hrefs={tabHrefs} />
         {owed ? (

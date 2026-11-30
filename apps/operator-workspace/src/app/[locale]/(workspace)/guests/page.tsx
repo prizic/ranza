@@ -1,3 +1,5 @@
+import { SavedViewsBar } from "../../../../features/command-palette/saved-views-bar";
+import { savedViews } from "../../../../server/saved-views";
 import { notFound } from "next/navigation";
 import {
   isSupportedLocale,
@@ -79,14 +81,24 @@ export default async function GuestsPage({
   ]);
 
   return (
-    <GuestDirectoryView
-      access={access}
-      duplicates={duplicates}
-      locale={locale as SupportedLocale}
-      page={page}
-      propertyId={property.propertyId}
-      status={status}
-      text={text}
-    />
+    <>
+      <div className="mb-3">
+        <SavedViewsBar
+          locale={locale}
+          propertyId={property.propertyId}
+          screen="guests"
+          views={await savedViews(property.propertyId, "guests")}
+        />
+      </div>
+      <GuestDirectoryView
+        access={access}
+        duplicates={duplicates}
+        locale={locale as SupportedLocale}
+        page={page}
+        propertyId={property.propertyId}
+        status={status}
+        text={text}
+      />
+    </>
   );
 }

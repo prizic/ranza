@@ -16,6 +16,8 @@ import {
   whyDenied,
 } from "../../../../server/viewer";
 import { ScreenDenied } from "../screen-denied";
+import { SavedViewsBar } from "../../../../features/command-palette/saved-views-bar";
+import { savedViews } from "../../../../server/saved-views";
 import { gateOf } from "../../../../lib/screens";
 import { defaultStayTypeFor } from "../../../../lib/booking-defaults";
 import {
@@ -146,6 +148,14 @@ export default async function ReservationsPage({
             />
           </div>
         ) : null}
+      </div>
+      <div className="mb-3">
+        <SavedViewsBar
+          locale={locale}
+          propertyId={property.propertyId}
+          screen="reservations"
+          views={await savedViews(property.propertyId, "reservations")}
+        />
       </div>
       <ReservationsTable
         changing={search.change ?? null}

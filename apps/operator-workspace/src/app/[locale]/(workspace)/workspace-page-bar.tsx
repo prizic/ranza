@@ -12,6 +12,7 @@ import {
   toChips,
 } from "@ranza/ui";
 import type { SupportedLocale } from "@ranza/i18n";
+import { CommandPalette } from "../../../features/command-palette/command-palette";
 import { useHome, useWorkspaceNav } from "../../../lib/nav";
 import type { NavMode } from "../../../lib/nav-mode";
 import {
@@ -71,6 +72,12 @@ export function WorkspacePageBar({
   );
   const t = useTranslations();
   const home = useHome(locale, defaultProperty, segmentsByProperty);
+  // The Property the page is drawn at, which is what a search is bounded to.
+  const requestedProperty = searchParams.get("property");
+  const propertyInUse =
+    requestedProperty && requestedProperty in segmentsByProperty
+      ? requestedProperty
+      : defaultProperty;
   // An address that is no page still gets the bar, and with it the way up
   // (ADR 0035): the not-found screen is drawn under it (SHELL-03).
   const match = pageTitleFor(pathname, titles) ?? {
@@ -133,7 +140,16 @@ export function WorkspacePageBar({
 
   return (
     <AppPageBar
-      {...(action === undefined ? {} : { action })}
+      action={
+        <>
+          <CommandPalette
+            entries={entries}
+            locale={locale}
+            propertyId={propertyInUse}
+          />
+          {action}
+        </>
+      }
       back={back}
       {...(chips ? { chips, brand } : {})}
       breadcrumbLabel={t("breadcrumb")}

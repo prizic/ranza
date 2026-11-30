@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -59,6 +59,10 @@ function phoneForms(digits: string): string {
 /** The row an action has just made or changed, so the desk can see it. */
 const JUST_CHANGED = "bg-primary/5 ring-1 ring-primary/30";
 
+function tabOf(value: string | null): ReservationTab {
+  return RESERVATION_TABS.find((name) => name === value) ?? "all";
+}
+
 /**
  * The Property's current and upcoming Reservations.
  *
@@ -114,7 +118,24 @@ export function ReservationsTable({
   const router = useRouter();
   const pathname = usePathname();
   const search = useSearchParams();
-  const [tab, setTab] = useState<ReservationTab>("all");
+  // The tab lives in the address as well (`?tab=`), which is what a saved view
+  // stores and applies (ADR 0081). The address is followed when it changes
+  // under the list, and followed by the list when somebody picks a tab or an
+  // action puts the list back on All, so what is saved is what is on screen.
+  const urlTab = tabOf(search.get("tab"));
+  const [seenUrlTab, setSeenUrlTab] = useState(urlTab);
+  const [tab, setTab] = useState<ReservationTab>(urlTab);
+  if (seenUrlTab !== urlTab) {
+    setSeenUrlTab(urlTab);
+    setTab(urlTab);
+  }
+  useEffect(() => {
+    if (tabOf(search.get("tab")) === tab) return;
+    const next = new URLSearchParams(search.toString());
+    if (tab === "all") next.delete("tab");
+    else next.set("tab", tab);
+    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+  }, [pathname, router, search, tab]);
   // One group's rooms, from the select above the list; empty is every booking.
   const [groupId, setGroupId] = useState("");
   // The id, not the row: an action in the sheet changes the booking, and the
