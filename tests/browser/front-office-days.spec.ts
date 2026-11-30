@@ -418,7 +418,9 @@ test.describe("In Arabic", () => {
       .first()
       .click();
     await expect(
-      page.getByRole("dialog").getByText(/لا يعيد فتح يوم مغلق إلا المالك أو المدير/),
+      page
+        .getByRole("dialog")
+        .getByText(/لا يعيد فتح يوم مغلق إلا المالك أو المدير/),
     ).toBeVisible();
   });
 });
