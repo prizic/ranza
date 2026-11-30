@@ -43,7 +43,11 @@ vi.mock("../../apps/guest-portal/src/server/composition", () => ({
       },
     },
     linkRanzaUser: async () => "d9200001-0000-4000-8000-000000000001",
-    stays: { listOwnStays },
+    stays: {
+      listOwnStays,
+      readPortalInfo: async () => null,
+      listAnnouncements: async () => [],
+    },
     branding: { stayBrands },
   }),
 }));
@@ -62,6 +66,7 @@ const STAY = {
   unitName: "Room 101",
   unitType: "room",
   unitCapacity: 2,
+  offers: { services: false, faults: false, leave: false, folio: false },
 };
 
 const { default: PortalLayout } =

@@ -7,30 +7,55 @@ deployable, and it imports nothing from `operator-workspace` —
 
 ## What it shows
 
-One thing: the viewer's own current Stay — the room, and the bed in it when
-the Unit is a bed ([ADR 0025](../../docs/adr/0025-a-bed-is-a-unit-under-a-room.md)),
-the building and floor, arrival and departure (or no end date), and what the
-Folio stands at, as one figure in its own currency labelled owed, in credit or
-settled. The balance is left out, never drawn as a zero, when the database
-returned none: no Folio yet, billing not held, or finance off at the Property
-([ADR 0015](../../docs/adr/0015-money-is-an-integer-a-balance-is-a-sum-and-a-correction-is-a-line.md)).
-Under the balance, when the booking has a payment plan, the next instalment:
-what is still owed on it, its place in the plan and the day it falls due, with
-an overdue one said in words and a warning edge on the side the language starts
-from, never in a colour alone. It is left out when there is no plan or nothing
-left to pay. Whether it is late is the database's word
-([ADR 0059](../../docs/adr/0059-a-resident-pays-by-instalments-the-worker-charges-on-their-due-dates.md)),
-never worked out here.
-Blueprint 4.3 lists more (service requests, announcements, meal choices,
-attendance declarations, a statement of account) and none of them are built, so
-none of them appear.
+A Resident's own Stay and what they can do about it (blueprint 4.3, RANZ-97,
+[ADR 0073](../../docs/adr/0073-guest-portal-self-service-guardian-alerts-and-maintenance-escalation.md),
+proposed). Each page after the first is drawn only when the Stay's Property
+offers it (`OwnStay.offers`), so a Resident is never shown a page that would
+refuse them; the database refuses all the same.
 
-Everything comes from two reads in [`src/server/viewer.ts`](src/server/viewer.ts),
+- **`/stay`** is the viewer's own current Stay: the room, and the bed in it when
+  the Unit is a bed ([ADR 0025](../../docs/adr/0025-a-bed-is-a-unit-under-a-room.md)),
+  the building and floor, arrival and departure (or no end date), and what the
+  Folio stands at, as one figure in its own currency labelled owed, in credit or
+  settled. The balance is left out, never drawn as a zero, when the database
+  returned none: no Folio yet, billing not held, or finance off at the Property
+  ([ADR 0015](../../docs/adr/0015-money-is-an-integer-a-balance-is-a-sum-and-a-correction-is-a-line.md)).
+  Under the balance, when the booking has a payment plan, the next instalment:
+  what is still owed on it, its place in the plan and the day it falls due, with
+  an overdue one said in words and a warning edge on the side the language starts
+  from, never in a colour alone
+  ([ADR 0059](../../docs/adr/0059-a-resident-pays-by-instalments-the-worker-charges-on-their-due-dates.md)).
+  It also carries the Property's own facts (Wi-Fi, phones, check-in instructions,
+  house rules), a banner for a notice that needs an answer, and one row for each
+  page the Property offers.
+- **`/requests`** asks for a service and reports a fault, each only where the
+  Property offers it, and lists the Resident's own with their state. A fault
+  reaches maintenance; a status the page does not know reads as being looked at,
+  never as a raw value.
+- **`/announcements`** lists the notices that have begun and not ended, urgent
+  first. A notice that asks for an answer is answered once, with one tap, and
+  says when afterwards.
+- **`/leave`** asks for nights away, and withdraws a request still waiting. It
+  exists only where the Property keeps attendance and the Stay is a Resident's;
+  anywhere else it is a missing page.
+- **`/folio`** is the statement with a running balance, and the instalment
+  schedule. It is printable: the shell is hidden on paper. A line is worded from
+  its kind, never from the description the desk typed.
+
+Every page after the first carries a back link to the Stay at the leading edge
+of its bar ([ADR 0035](../../docs/adr/0035-all-inner-pages-have-a-back-button-with-proper-routing.md)),
+and the rail on a wide screen is a bottom bar on a phone.
+
+The Stay comes from two reads in [`src/server/viewer.ts`](src/server/viewer.ts),
 both bounded by the viewer's own Stay: `ownStays`, and `stayBrands`, the colour
 and logo of the Organization each Stay is with
 ([ADR 0046](../../docs/adr/0046-an-organization-brands-the-portal-with-one-colour-and-one-logo.md)).
 The logo is served by `app/api/brand/[stayId]/logo`, which is keyed by Stay too:
-a Resident is not told which Organization they are with.
+a Resident is not told which Organization they are with. Everything else a
+Resident reads or does is in [`src/server/self-service.ts`](src/server/self-service.ts)
+and [`self-service-actions.ts`](src/server/self-service-actions.ts): each call
+names one Stay and the database proves it is theirs. A refusal is an answer the
+screen words; a failure is logged by kind and code, never by what was typed.
 
 ## How a Guest gets in
 
@@ -87,11 +112,17 @@ src/
   server/composition.ts   the one place that reads the environment (ADR 0006)
   server/startup.ts       the refusal instrumentation.ts runs, and the exit
   server/viewer.ts        session -> Ranza user -> request context (ADR 0007)
+  server/self-service.ts  a Resident's own reads: notices, Wi-Fi, requests, leave, statement
+  server/self-service-actions.ts  their writes, as server actions
   server/brand.ts         the logo route's answer, from the Resident's own policies
   server/portal-invitation.ts  the link's state, and accepting it (ADR 0060)
   lib/brand-style.ts      an Organization's colour as the two theme tokens it sets
   app/[locale]/           every route is locale-prefixed
     (portal)/stay/        the Stay
+    (portal)/requests/    services and faults
+    (portal)/announcements/  notices, and answering one
+    (portal)/leave/       nights away, only where attendance is offered
+    (portal)/folio/       the statement, printable
     sign-in/              outside (portal): the shell above it requires a viewer
     invite/[token]/       outside (portal) for the same reason: the visitor may have no account
   app/api/brand/          the logo of a Stay's Organization, versioned by its hash
@@ -123,9 +154,9 @@ place the Workspace gives the clock.
 Calendar dates are formatted in UTC because a Stay's arrival is a date, not an
 instant — anything else shifts it by a day for a viewer west of the meridian.
 
-Not yet a PWA in the installable sense. That needs a web manifest with real
-icon assets and none exist; the application is responsive and mobile-first
-today, which is the part that has substance.
+It has a web manifest and icons, so a phone can add it to the home screen. It
+has no service worker and works offline not at all: every page is read from the
+database, and a Resident on a bad connection is told so by the browser.
 
 ## Running it
 

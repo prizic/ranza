@@ -55,7 +55,11 @@ vi.mock("../../apps/guest-portal/src/server/composition", () => ({
       },
     },
     linkRanzaUser: async () => "d9400001-0000-4000-8000-000000000001",
-    stays: { listOwnStays },
+    stays: {
+      listOwnStays,
+      readPortalInfo: async () => null,
+      listAnnouncements: async () => [],
+    },
     branding: { stayBrands: async () => [] },
   }),
 }));
@@ -74,6 +78,7 @@ const BED_IN_A_ROOM = {
   unitName: "B",
   unitType: "bed",
   unitCapacity: 1,
+  offers: { services: false, faults: false, leave: false, folio: false },
   roomName: "A-101",
   building: "Block B",
   floor: 3,

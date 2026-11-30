@@ -1,5 +1,12 @@
-import type { OwnStay } from "@ranza/stays";
+import type {
+  InstalmentRow,
+  LeaveRequestStanding,
+  OwnStay,
+  ServiceCategory,
+  ServiceRequestStanding,
+} from "@ranza/stays";
 import type { SupportedLocale } from "@ranza/i18n";
+import type { RefusedStatus } from "./lib/outcome";
 
 /**
  * Portal copy in all three languages.
@@ -15,6 +22,13 @@ import type { SupportedLocale } from "@ranza/i18n";
 /** Why a link does not work, each said on its own (GP-S3-03 to GP-S3-07). */
 export type InviteRefusal =
   "unknown" | "expired" | "revoked" | "used" | "another_guest";
+
+/** What a fault's status can read as: the maintenance statuses, and one word for any the Portal has no name for yet. */
+export type FaultStanding =
+  "new" | "in_progress" | "waiting_for_parts" | "done" | "cancelled" | "other";
+
+/** How a payment was made, as the statement names it. */
+export type PaymentMethod = "cash" | "card" | "bank_transfer" | "other";
 
 export interface Messages {
   productName: string;
@@ -142,6 +156,142 @@ export interface Messages {
       wasDueOn: string;
       overdueNote: string;
       overdueAll: string;
+    };
+  };
+
+  /** The way up from an inner page to the Stay (ADR 0035). */
+  back: string;
+  /** The names of the pages the Stay offers, in the bar, the rail and the dock. */
+  pages: {
+    requests: string;
+    announcements: string;
+    leave: string;
+    folio: string;
+  };
+  /** Why a command did not go through, said once for every screen. */
+  failure: Record<RefusedStatus, string>;
+  /** Where the Stay page sends the Resident next. */
+  quick: {
+    heading: string;
+    askService: string;
+    reportFault: string;
+    announcements: string;
+    announcementsToConfirm: string;
+    leave: string;
+    folio: string;
+  };
+  /** The Property's own facts: the Wi-Fi, who to call, how to arrive. */
+  info: {
+    heading: string;
+    wifiName: string;
+    wifiPassword: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    frontDesk: string;
+    emergency: string;
+    checkIn: string;
+    houseRules: string;
+  };
+  /** The notices the Resident has still to answer, above their Stay. */
+  noticeBanner: { heading: string; read: string };
+  notices: {
+    empty: { title: string; description: string };
+    urgent: string;
+    important: string;
+    publishedOn: string;
+    toConfirm: string;
+    confirm: string;
+    confirming: string;
+    confirmedAt: string;
+  };
+  requests: {
+    optional: string;
+    number: string;
+    sentOn: string;
+    finishedOn: string;
+    updatedOn: string;
+    services: {
+      heading: string;
+      intro: string;
+      categoryLabel: string;
+      category: Record<ServiceCategory, string>;
+      titleLabel: string;
+      titleHint: string;
+      detailsLabel: string;
+      submit: string;
+      submitting: string;
+      sent: string;
+      listHeading: string;
+      empty: { title: string; description: string };
+      status: Record<ServiceRequestStanding, string>;
+    };
+    faults: {
+      heading: string;
+      intro: string;
+      titleLabel: string;
+      titleHint: string;
+      locationLabel: string;
+      locationHint: string;
+      detailsLabel: string;
+      submit: string;
+      submitting: string;
+      sent: string;
+      listHeading: string;
+      empty: { title: string; description: string };
+      status: Record<FaultStanding, string>;
+    };
+  };
+  leave: {
+    intro: string;
+    noNightsLeft: string;
+    fromLabel: string;
+    toLabel: string;
+    nights: string;
+    reasonLabel: string;
+    reasonHint: string;
+    submit: string;
+    submitting: string;
+    sent: string;
+    listHeading: string;
+    empty: { title: string; description: string };
+    oneNight: string;
+    range: string;
+    askedOn: string;
+    answeredOn: string;
+    deskNote: string;
+    status: Record<LeaveRequestStanding, string>;
+    withdraw: string;
+    withdrawQuestion: string;
+    withdrawYes: string;
+    withdrawKeep: string;
+    withdrawing: string;
+  };
+  folio: {
+    print: string;
+    printedOn: string;
+    statementHeading: string;
+    empty: { title: string; description: string };
+    closed: string;
+    noLines: string;
+    balanceAfter: string;
+    line: {
+      roomNight: string;
+      instalment: string;
+      charge: string;
+      payment: string;
+      paymentBy: string;
+      correction: string;
+      other: string;
+      method: Record<PaymentMethod, string>;
+    };
+    schedule: {
+      heading: string;
+      position: string;
+      dueOn: string;
+      paid: string;
+      outstanding: string;
+      state: Record<InstalmentRow["state"], string>;
     };
   };
 
@@ -308,6 +458,209 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Bu taksitin ödeme tarihi geçti. Lütfen resepsiyonla görüşün.",
         overdueAll:
           "{count, plural, other {# taksitin}} ödeme tarihi geçti, toplam {amount}.",
+      },
+    },
+
+    back: "Konaklamama dön",
+    pages: {
+      requests: "Talepler",
+      announcements: "Duyurular",
+      leave: "Gece izni",
+      folio: "Hesap özeti",
+    },
+    failure: {
+      invalid:
+        "Girdiğiniz bilgilerden biri kabul edilmedi. Alanları kontrol edip yeniden deneyin.",
+      unavailable:
+        "Bu işlem konaklamanız için şu anda kullanılamıyor. Olması gerektiğini düşünüyorsanız resepsiyona danışın.",
+      too_many_open:
+        "Aynı anda bekleyebilecek en fazla sayıda talebiniz zaten açık. Resepsiyon biriyle ilgilendikten sonra yeniden deneyin.",
+      nights:
+        "Bu geceler için izin istenemez. Geçmiş bir gece, konaklamanızdan önceki ya da sonraki bir gece ya da zaten verilmiş bir izin istenemez; tek seferde en fazla 31 gece istenebilir.",
+      notice: "Bu duyuruyu onaylayamazsınız.",
+      not_waiting: "Bu talep zaten yanıtlandığı için değiştirilemez.",
+      signed_out: "Oturumunuz kapandı. Devam etmek için yeniden giriş yapın.",
+      failed:
+        "Bir sorun oluştu ve hiçbir şey değiştirilmedi. Yeniden deneyin; sürerse resepsiyona danışın.",
+    },
+    quick: {
+      heading: "Ne yapmak istersiniz?",
+      askService: "Hizmet iste",
+      reportFault: "Sorun bildir",
+      announcements: "Duyurular",
+      announcementsToConfirm:
+        "{count, plural, other {# duyuru onayınızı bekliyor}}",
+      leave: "Gece izni iste",
+      folio: "Hesap özeti",
+    },
+    info: {
+      heading: "Wi-Fi ve bilgiler",
+      wifiName: "Wi-Fi ağı",
+      wifiPassword: "Wi-Fi şifresi",
+      copy: "Kopyala",
+      copied: "Kopyalandı",
+      copyFailed: "Kopyalanamadı. Metni seçip elle kopyalayın.",
+      frontDesk: "Resepsiyon",
+      emergency: "Acil durum",
+      checkIn: "Giriş bilgileri",
+      houseRules: "Yurt kuralları",
+    },
+    noticeBanner: {
+      heading:
+        "{count, plural, one {Bir duyuru onayınızı bekliyor} other {# duyuru onayınızı bekliyor}}",
+      read: "Oku ve onayla",
+    },
+    notices: {
+      empty: {
+        title: "Duyuru yok",
+        description:
+          "Resepsiyonun size söyleyeceği bir şey olduğunda burada olacak.",
+      },
+      urgent: "Acil",
+      important: "Önemli",
+      publishedOn: "{date} tarihinde yayımlandı",
+      toConfirm: "Lütfen bunu okuduğunuzu onaylayın.",
+      confirm: "Okudum",
+      confirming: "Kaydediliyor",
+      confirmedAt: "{moment} tarihinde onayladınız",
+    },
+    requests: {
+      optional: "isteğe bağlı",
+      number: "No. {number}",
+      sentOn: "{date} tarihinde gönderildi",
+      finishedOn: "{date} tarihinde tamamlandı",
+      updatedOn: "{date} tarihinde güncellendi",
+      services: {
+        heading: "Hizmet iste",
+        intro:
+          "Temizlik, bir olanak ya da resepsiyonun yapabileceği başka bir şey.",
+        categoryLabel: "Ne ile ilgili?",
+        category: {
+          housekeeping: "Temizlik",
+          maintenance: "Onarım",
+          amenities: "Olanaklar",
+          front_desk: "Resepsiyon",
+          other: "Başka bir şey",
+        },
+        titleLabel: "Neye ihtiyacınız var?",
+        titleHint: "Birkaç kelime, en az 3 karakter.",
+        detailsLabel: "Ayrıntılar",
+        submit: "Talebi gönder",
+        submitting: "Gönderiliyor",
+        sent: "Gönderildi. Talep numaranız {number}.",
+        listHeading: "Taleplerim",
+        empty: {
+          title: "Henüz talep yok",
+          description:
+            "İstedikleriniz, durumlarıyla birlikte burada listelenir.",
+        },
+        status: {
+          new: "Alındı",
+          in_progress: "Ele alınıyor",
+          resolved: "Tamamlandı",
+          cancelled: "İptal edildi",
+        },
+      },
+      faults: {
+        heading: "Sorun bildir",
+        intro: "Odanızda ya da binada bozuk olan veya çalışmayan bir şey.",
+        titleLabel: "Sorun ne?",
+        titleHint: "Birkaç kelime, en az 3 karakter.",
+        locationLabel: "Nerede?",
+        locationHint: "Örneğin banyo ya da yatağın yanındaki pencere.",
+        detailsLabel: "Ayrıntılar",
+        submit: "Sorunu bildir",
+        submitting: "Gönderiliyor",
+        sent: "Bildirildi. Numarası {number}.",
+        listHeading: "Bildirdiğim sorunlar",
+        empty: {
+          title: "Bildirilen sorun yok",
+          description:
+            "Bildirdiğiniz sorun, giderilene kadar burada listelenir.",
+        },
+        status: {
+          new: "Alındı",
+          in_progress: "İnceleniyor",
+          waiting_for_parts: "Parça bekleniyor",
+          done: "Giderildi",
+          cancelled: "Kapatıldı",
+          other: "İnceleniyor",
+        },
+      },
+    },
+    leave: {
+      intro:
+        "Başka bir yerde kalacağınız geceleri resepsiyona bildirin; devamsız yazılmayın. Yanıt burada görünür.",
+      noNightsLeft: "Konaklamanızda izin isteyebileceğiniz gece kalmadı.",
+      fromLabel: "İlk gece",
+      toLabel: "Son gece",
+      nights: "{count, plural, other {# gece}}",
+      reasonLabel: "Neden",
+      reasonHint: "Bir cümle yeterli.",
+      submit: "Bu geceler için izin iste",
+      submitting: "Gönderiliyor",
+      sent: "Gönderildi. Resepsiyon yanıtı burada gösterecek.",
+      listHeading: "Taleplerim",
+      empty: {
+        title: "Gece izni talebi yok",
+        description: "İstediğiniz geceler, yanıtla birlikte burada listelenir.",
+      },
+      oneNight: "{date}",
+      range: "{from} – {to}",
+      askedOn: "{date} tarihinde istendi",
+      answeredOn: "{date} tarihinde yanıtlandı",
+      deskNote: "Resepsiyondan: {note}",
+      status: {
+        requested: "Resepsiyonun yanıtı bekleniyor",
+        approved: "Onaylandı",
+        declined: "Reddedildi",
+        withdrawn: "Geri çekildi",
+      },
+      withdraw: "Geri çek",
+      withdrawQuestion: "Bu talep geri çekilsin mi?",
+      withdrawYes: "Evet, geri çek",
+      withdrawKeep: "Kalsın",
+      withdrawing: "Geri çekiliyor",
+    },
+    folio: {
+      print: "Yazdır veya PDF olarak kaydet",
+      printedOn: "{date} tarihinde yazdırıldı",
+      statementHeading: "Hesap özeti",
+      empty: {
+        title: "Henüz hesap özeti yok",
+        description:
+          "Hesabınıza henüz bir kayıt işlenmedi. İşlendiğinde burada görünür.",
+      },
+      closed: "Bu hesap kapatıldı.",
+      noLines: "Hesabınıza henüz bir kayıt işlenmedi.",
+      balanceAfter: "Bakiye {amount}",
+      line: {
+        roomNight: "Oda gecesi",
+        instalment: "{total} taksitin {number}. taksiti",
+        charge: "Borç kaydı",
+        payment: "Ödeme",
+        paymentBy: "Ödeme, {method}",
+        correction: "Düzeltme",
+        other: "Kayıt",
+        method: {
+          cash: "nakit",
+          card: "kart",
+          bank_transfer: "havale",
+          other: "diğer",
+        },
+      },
+      schedule: {
+        heading: "Ödeme planı",
+        position: "{total} taksitin {number}. taksiti",
+        dueOn: "Vade: {date}",
+        paid: "Ödenen {amount}",
+        outstanding: "Ödenecek {amount}",
+        state: {
+          paid: "Ödendi",
+          overdue: "Gecikmiş",
+          due: "Bugün vadesi geldi",
+          upcoming: "Yaklaşan",
+        },
       },
     },
 
@@ -483,6 +836,210 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
     },
 
+    back: "Back to my stay",
+    pages: {
+      requests: "Requests",
+      announcements: "Notices",
+      leave: "Nights away",
+      folio: "Statement",
+    },
+    failure: {
+      invalid:
+        "Something you entered is not accepted. Check the fields and try again.",
+      unavailable:
+        "This is not available for your stay right now. If you think it should be, ask the front desk.",
+      too_many_open:
+        "You already have as many open as can be waiting at once. Try again when the front desk has dealt with one.",
+      nights:
+        "Those nights cannot be asked for. A night cannot be in the past, before your stay or after it, or one already granted, and at most 31 can be asked for at once.",
+      notice: "That notice is not one you can confirm.",
+      not_waiting:
+        "That request has already been answered, so it cannot be changed.",
+      signed_out: "You have been signed out. Sign in again to continue.",
+      failed:
+        "Something went wrong and nothing was changed. Try again; if it keeps happening, ask the front desk.",
+    },
+    quick: {
+      heading: "What would you like to do?",
+      askService: "Ask for a service",
+      reportFault: "Report a problem",
+      announcements: "Notices",
+      announcementsToConfirm:
+        "{count, plural, one {# needs your confirmation} other {# need your confirmation}}",
+      leave: "Ask for nights away",
+      folio: "Statement of account",
+    },
+    info: {
+      heading: "Wi-Fi and information",
+      wifiName: "Wi-Fi network",
+      wifiPassword: "Wi-Fi password",
+      copy: "Copy",
+      copied: "Copied",
+      copyFailed: "Could not copy. Select the text and copy it by hand.",
+      frontDesk: "Front desk",
+      emergency: "Emergency",
+      checkIn: "Check-in",
+      houseRules: "House rules",
+    },
+    noticeBanner: {
+      heading:
+        "{count, plural, one {A notice needs your confirmation} other {# notices need your confirmation}}",
+      read: "Read and confirm",
+    },
+    notices: {
+      empty: {
+        title: "No notices",
+        description:
+          "When the front desk has something to tell you, it will be here.",
+      },
+      urgent: "Urgent",
+      important: "Important",
+      publishedOn: "Published {date}",
+      toConfirm: "Please confirm that you have read this.",
+      confirm: "I have read this",
+      confirming: "Saving",
+      confirmedAt: "You confirmed on {moment}",
+    },
+    requests: {
+      optional: "optional",
+      number: "No. {number}",
+      sentOn: "Sent {date}",
+      finishedOn: "Finished {date}",
+      updatedOn: "Updated {date}",
+      services: {
+        heading: "Ask for a service",
+        intro:
+          "Housekeeping, an amenity or anything else the front desk can do.",
+        categoryLabel: "What is it about?",
+        category: {
+          housekeeping: "Housekeeping",
+          maintenance: "Repairs",
+          amenities: "Amenities",
+          front_desk: "Front desk",
+          other: "Something else",
+        },
+        titleLabel: "What do you need?",
+        titleHint: "A few words, at least 3.",
+        detailsLabel: "Details",
+        submit: "Send request",
+        submitting: "Sending",
+        sent: "Sent. Your request is number {number}.",
+        listHeading: "Your requests",
+        empty: {
+          title: "No requests yet",
+          description:
+            "What you ask for will be listed here with how it stands.",
+        },
+        status: {
+          new: "Received",
+          in_progress: "In progress",
+          resolved: "Done",
+          cancelled: "Cancelled",
+        },
+      },
+      faults: {
+        heading: "Report a problem",
+        intro: "Something broken or not working in your room or the building.",
+        titleLabel: "What is wrong?",
+        titleHint: "A few words, at least 3.",
+        locationLabel: "Where is it?",
+        locationHint: "For example the bathroom, or the window by the bed.",
+        detailsLabel: "Details",
+        submit: "Report problem",
+        submitting: "Sending",
+        sent: "Reported. It is number {number}.",
+        listHeading: "Problems you reported",
+        empty: {
+          title: "Nothing reported",
+          description:
+            "A problem you report will be listed here until it is fixed.",
+        },
+        status: {
+          new: "Received",
+          in_progress: "Being looked at",
+          waiting_for_parts: "Waiting for parts",
+          done: "Fixed",
+          cancelled: "Closed",
+          other: "Being looked at",
+        },
+      },
+    },
+    leave: {
+      intro:
+        "Tell the front desk when you will sleep somewhere else, so you are not marked absent. They will answer here.",
+      noNightsLeft: "There are no nights left in your stay to ask for.",
+      fromLabel: "First night away",
+      toLabel: "Last night away",
+      nights: "{count, plural, one {# night} other {# nights}}",
+      reasonLabel: "Reason",
+      reasonHint: "A sentence is enough.",
+      submit: "Ask for these nights",
+      submitting: "Sending",
+      sent: "Sent. The front desk will answer here.",
+      listHeading: "Your requests",
+      empty: {
+        title: "No requests for nights away",
+        description: "Nights you ask for will be listed here with the answer.",
+      },
+      oneNight: "{date}",
+      range: "{from} to {to}",
+      askedOn: "Asked {date}",
+      answeredOn: "Answered {date}",
+      deskNote: "From the front desk: {note}",
+      status: {
+        requested: "Waiting for the front desk",
+        approved: "Approved",
+        declined: "Declined",
+        withdrawn: "Withdrawn",
+      },
+      withdraw: "Withdraw",
+      withdrawQuestion: "Withdraw this request?",
+      withdrawYes: "Yes, withdraw",
+      withdrawKeep: "Keep it",
+      withdrawing: "Withdrawing",
+    },
+    folio: {
+      print: "Print or save as PDF",
+      printedOn: "Printed {date}",
+      statementHeading: "Statement",
+      empty: {
+        title: "No statement yet",
+        description:
+          "Nothing has been posted to your account. It will appear here when something is.",
+      },
+      closed: "This account is closed.",
+      noLines: "Nothing has been posted to your account yet.",
+      balanceAfter: "Balance {amount}",
+      line: {
+        roomNight: "Room night",
+        instalment: "Instalment {number} of {total}",
+        charge: "Charge",
+        payment: "Payment",
+        paymentBy: "Payment, {method}",
+        correction: "Correction",
+        other: "Entry",
+        method: {
+          cash: "cash",
+          card: "card",
+          bank_transfer: "bank transfer",
+          other: "other",
+        },
+      },
+      schedule: {
+        heading: "Payment plan",
+        position: "Instalment {number} of {total}",
+        dueOn: "Due {date}",
+        paid: "Paid {amount}",
+        outstanding: "{amount} still to pay",
+        state: {
+          paid: "Paid",
+          overdue: "Overdue",
+          due: "Due today",
+          upcoming: "Coming up",
+        },
+      },
+    },
+
     stayType: { guest: "Guest", resident: "Resident" },
     stayTypeStudent: "Student",
     stayStatus: {
@@ -652,6 +1209,204 @@ export const messages: Record<SupportedLocale, Messages> = {
         overdueNote: "تأخّر سداد هذا القسط. يُرجى مراجعة مكتب الاستقبال.",
         overdueAll:
           "{count, plural, one {قسط واحد متأخر} two {قسطان متأخران} few {# أقساط متأخرة} many {# قسطًا متأخرًا} other {# قسط متأخر}}، بإجمالي {amount}.",
+      },
+    },
+
+    back: "العودة إلى إقامتي",
+    pages: {
+      requests: "الطلبات",
+      announcements: "الإشعارات",
+      leave: "ليالي الغياب",
+      folio: "كشف الحساب",
+    },
+    failure: {
+      invalid: "أحد ما أدخلتَه غير مقبول. راجع الحقول وحاول مرة أخرى.",
+      unavailable:
+        "هذا غير متاح لإقامتك الآن. إن كنت ترى أنه ينبغي أن يكون متاحًا فاسأل مكتب الاستقبال.",
+      too_many_open:
+        "لديك بالفعل أقصى عدد من الطلبات المفتوحة في وقت واحد. حاول مرة أخرى بعد أن ينجز مكتب الاستقبال أحدها.",
+      nights:
+        "لا يمكن طلب هذه الليالي. لا يجوز أن تكون ليلة ماضية أو قبل إقامتك أو بعدها أو سبق منحها، وأقصى ما يُطلب في المرة الواحدة 31 ليلة.",
+      notice: "لا يمكنك تأكيد هذا الإشعار.",
+      not_waiting: "تمّت الإجابة عن هذا الطلب بالفعل، لذا لا يمكن تغييره.",
+      signed_out: "تم تسجيل خروجك. سجّل الدخول مرة أخرى للمتابعة.",
+      failed:
+        "حدث خطأ ولم يتغير أي شيء. حاول مرة أخرى، وإن تكرر ذلك فاسأل مكتب الاستقبال.",
+    },
+    quick: {
+      heading: "ماذا تريد أن تفعل؟",
+      askService: "اطلب خدمة",
+      reportFault: "أبلغ عن مشكلة",
+      announcements: "الإشعارات",
+      announcementsToConfirm:
+        "{count, plural, one {إشعار واحد ينتظر تأكيدك} two {إشعاران ينتظران تأكيدك} few {# إشعارات تنتظر تأكيدك} many {# إشعارًا ينتظر تأكيدك} other {# إشعار ينتظر تأكيدك}}",
+      leave: "اطلب ليالي غياب",
+      folio: "كشف الحساب",
+    },
+    info: {
+      heading: "الواي فاي والمعلومات",
+      wifiName: "شبكة الواي فاي",
+      wifiPassword: "كلمة مرور الواي فاي",
+      copy: "نسخ",
+      copied: "تم النسخ",
+      copyFailed: "تعذّر النسخ. حدّد النص وانسخه يدويًا.",
+      frontDesk: "مكتب الاستقبال",
+      emergency: "الطوارئ",
+      checkIn: "الوصول",
+      houseRules: "قواعد السكن",
+    },
+    noticeBanner: {
+      heading:
+        "{count, plural, one {إشعار واحد ينتظر تأكيدك} two {إشعاران ينتظران تأكيدك} few {# إشعارات تنتظر تأكيدك} many {# إشعارًا ينتظر تأكيدك} other {# إشعار ينتظر تأكيدك}}",
+      read: "اقرأ وأكّد",
+    },
+    notices: {
+      empty: {
+        title: "لا توجد إشعارات",
+        description: "عندما يكون لدى مكتب الاستقبال ما يخبرك به سيظهر هنا.",
+      },
+      urgent: "عاجل",
+      important: "مهم",
+      publishedOn: "نُشر في {date}",
+      toConfirm: "يُرجى تأكيد أنك قرأت هذا.",
+      confirm: "قرأت هذا",
+      confirming: "جارٍ الحفظ",
+      confirmedAt: "أكّدتَ في {moment}",
+    },
+    requests: {
+      optional: "اختياري",
+      number: "رقم {number}",
+      sentOn: "أُرسل في {date}",
+      finishedOn: "اكتمل في {date}",
+      updatedOn: "تحدّث في {date}",
+      services: {
+        heading: "اطلب خدمة",
+        intro: "تنظيف أو مرفق أو أي شيء آخر يستطيع مكتب الاستقبال تنفيذه.",
+        categoryLabel: "بخصوص ماذا؟",
+        category: {
+          housekeeping: "التنظيف",
+          maintenance: "الإصلاحات",
+          amenities: "المرافق",
+          front_desk: "مكتب الاستقبال",
+          other: "شيء آخر",
+        },
+        titleLabel: "ماذا تحتاج؟",
+        titleHint: "بضع كلمات، 3 أحرف على الأقل.",
+        detailsLabel: "التفاصيل",
+        submit: "أرسل الطلب",
+        submitting: "جارٍ الإرسال",
+        sent: "تم الإرسال. رقم طلبك {number}.",
+        listHeading: "طلباتي",
+        empty: {
+          title: "لا توجد طلبات بعد",
+          description: "ما تطلبه سيُدرج هنا مع حالته.",
+        },
+        status: {
+          new: "تم الاستلام",
+          in_progress: "قيد التنفيذ",
+          resolved: "اكتمل",
+          cancelled: "أُلغي",
+        },
+      },
+      faults: {
+        heading: "أبلغ عن مشكلة",
+        intro: "شيء مكسور أو لا يعمل في غرفتك أو في المبنى.",
+        titleLabel: "ما المشكلة؟",
+        titleHint: "بضع كلمات، 3 أحرف على الأقل.",
+        locationLabel: "أين هي؟",
+        locationHint: "مثلًا الحمّام أو النافذة بجانب السرير.",
+        detailsLabel: "التفاصيل",
+        submit: "أبلغ عن المشكلة",
+        submitting: "جارٍ الإرسال",
+        sent: "تم الإبلاغ. رقم البلاغ {number}.",
+        listHeading: "المشكلات التي أبلغت عنها",
+        empty: {
+          title: "لا توجد بلاغات",
+          description: "المشكلة التي تبلّغ عنها ستُدرج هنا إلى أن تُصلَح.",
+        },
+        status: {
+          new: "تم الاستلام",
+          in_progress: "قيد المعاينة",
+          waiting_for_parts: "بانتظار قطع الغيار",
+          done: "تم الإصلاح",
+          cancelled: "أُغلق",
+          other: "قيد المعاينة",
+        },
+      },
+    },
+    leave: {
+      intro:
+        "أخبر مكتب الاستقبال بالليالي التي ستقضيها في مكان آخر حتى لا تُسجَّل غائبًا. سيظهر الرد هنا.",
+      noNightsLeft: "لم تبقَ ليالٍ في إقامتك يمكنك طلبها.",
+      fromLabel: "أول ليلة",
+      toLabel: "آخر ليلة",
+      nights:
+        "{count, plural, one {ليلة واحدة} two {ليلتان} few {# ليالٍ} many {# ليلة} other {# ليلة}}",
+      reasonLabel: "السبب",
+      reasonHint: "جملة واحدة تكفي.",
+      submit: "اطلب هذه الليالي",
+      submitting: "جارٍ الإرسال",
+      sent: "تم الإرسال. سيرد مكتب الاستقبال هنا.",
+      listHeading: "طلباتي",
+      empty: {
+        title: "لا توجد طلبات غياب",
+        description: "الليالي التي تطلبها ستُدرج هنا مع الرد.",
+      },
+      oneNight: "{date}",
+      range: "من {from} إلى {to}",
+      askedOn: "طُلب في {date}",
+      answeredOn: "أُجيب في {date}",
+      deskNote: "من مكتب الاستقبال: {note}",
+      status: {
+        requested: "بانتظار مكتب الاستقبال",
+        approved: "تمت الموافقة",
+        declined: "تم الرفض",
+        withdrawn: "تم السحب",
+      },
+      withdraw: "سحب الطلب",
+      withdrawQuestion: "هل تريد سحب هذا الطلب؟",
+      withdrawYes: "نعم، اسحبه",
+      withdrawKeep: "أبقِه",
+      withdrawing: "جارٍ السحب",
+    },
+    folio: {
+      print: "اطبع أو احفظ بصيغة PDF",
+      printedOn: "طُبع في {date}",
+      statementHeading: "كشف الحساب",
+      empty: {
+        title: "لا يوجد كشف حساب بعد",
+        description: "لم يُسجَّل أي شيء على حسابك. سيظهر هنا عند تسجيل شيء.",
+      },
+      closed: "هذا الحساب مغلق.",
+      noLines: "لم يُسجَّل أي شيء على حسابك بعد.",
+      balanceAfter: "الرصيد {amount}",
+      line: {
+        roomNight: "ليلة في الغرفة",
+        instalment: "القسط {number} من {total}",
+        charge: "رسوم",
+        payment: "دفعة",
+        paymentBy: "دفعة، {method}",
+        correction: "تصحيح",
+        other: "قيد",
+        method: {
+          cash: "نقدًا",
+          card: "بالبطاقة",
+          bank_transfer: "تحويل مصرفي",
+          other: "أخرى",
+        },
+      },
+      schedule: {
+        heading: "خطة السداد",
+        position: "القسط {number} من {total}",
+        dueOn: "يستحق في {date}",
+        paid: "المدفوع {amount}",
+        outstanding: "المتبقي {amount}",
+        state: {
+          paid: "مدفوع",
+          overdue: "متأخر",
+          due: "يستحق اليوم",
+          upcoming: "قادم",
+        },
       },
     },
 

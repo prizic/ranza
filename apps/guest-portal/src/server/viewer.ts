@@ -91,6 +91,32 @@ export const ownStays = cache(async (): Promise<readonly OwnStay[]> => {
 });
 
 /**
+ * Where the guest is now comes first: a Stay in house, then the ones still to
+ * come by their arrival, so a later booking is never drawn above the room they
+ * are sleeping in (GP-07).
+ */
+export function nowFirst<T extends { status: string; startsOn: string }>(
+  stays: readonly T[],
+): T[] {
+  return [...stays].sort(
+    (a, b) =>
+      Number(b.status === "in_house") - Number(a.status === "in_house") ||
+      a.startsOn.localeCompare(b.startsOn),
+  );
+}
+
+/**
+ * The Stay the Portal's other pages are about: the one the Resident is in, or
+ * failing that the next to come. Which pages the rail offers and which Stay a
+ * request is made against both follow it, so a Resident with two Stays is never
+ * shown a page that is not theirs to open from the one they are looking at.
+ */
+export const leadStay = cache(async (): Promise<OwnStay | null> => {
+  const [lead] = nowFirst(await ownStays());
+  return lead ?? null;
+});
+
+/**
  * How each of the viewer's own current Stays is branded (ADR 0046), by Stay: a
  * Resident reaches an Organization only through a Stay and is not told its
  * identity (ADR 0009). An Organization that set nothing, or reset it, has a

@@ -1,10 +1,20 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import {
-  formatDate,
+  ChevronRight,
+  ConciergeBell,
+  Megaphone,
+  MoonStar,
+  Receipt,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+import {
   formatMoney,
   isSupportedLocale,
+  localizeHref,
   type SupportedLocale,
 } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -18,7 +28,19 @@ import {
 } from "@ranza/ui";
 import type { OwnStay } from "@ranza/stays";
 import { brandStyle } from "../../../../lib/brand-style";
-import { ownStays, stayBrands } from "../../../../server/viewer";
+import { formatDay } from "../../../../lib/format";
+import {
+  readAnnouncementsQuietly,
+  readPortalInfo,
+} from "../../../../server/self-service";
+import {
+  nowFirst,
+  ownStays,
+  requireViewer,
+  stayBrands,
+} from "../../../../server/viewer";
+import { NoticeBanner } from "./notice-banner";
+import { PortalInfoCard } from "./portal-info-card";
 
 /**
  * The viewer's own Stay: where they sleep, for how long, and what they owe.
@@ -41,6 +63,13 @@ import { ownStays, stayBrands } from "../../../../server/viewer";
  * would tell a student they owe nothing when the truth is that nothing is
  * known (GP-S4-09).
  *
+ * Above the room, when the Resident has a notice to confirm that is urgent or
+ * asks for an answer, a banner says so and leads to it. Below the balance come
+ * the pages the Property offers, as plain rows, and the Property's own facts:
+ * the Wi-Fi to join, who to call, how arriving works. Those two reads are not
+ * the Stay: a failure to read either is recorded and the room is shown without
+ * it.
+ *
  * The list is whatever survived the policies and the capability gate. It is not
  * filtered again here, because a second application-side check would be the
  * weaker of the two and would invite trusting it.
@@ -53,16 +82,9 @@ import { ownStays, stayBrands } from "../../../../server/viewer";
  * interface is exactly what the Portal must not do (ADR 0009).
  */
 
-/**
- * `startsOn` is a calendar date, not an instant, so it is parsed and formatted
- * in UTC. Anything else would shift the date by a day for a viewer west of the
- * meridian and quietly show them the wrong arrival.
- */
+/** An arrival or a departure is a calendar date, in the month's full name. */
 function formatStayDate(iso: string, locale: SupportedLocale): string {
-  return formatDate(new Date(`${iso}T00:00:00Z`), locale, {
-    month: "long",
-    timeZone: "UTC",
-  });
+  return formatDay(iso, locale, { month: "long" });
 }
 
 /** Which way a balance points: positive is owed, negative is credit (ADR 0015). */
@@ -169,18 +191,107 @@ export async function generateMetadata({
   return { title: t("stay") };
 }
 
+function QuickAction({
+  href,
+  icon: Icon,
+  label,
+  hint,
+}: {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  hint?: string | undefined;
+}) {
+  return (
+    <li className="border-b border-border">
+      <Link
+        className="flex min-h-14 items-center gap-4 py-3 focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        href={href}
+      >
+        <Icon
+          aria-hidden="true"
+          className="size-5 shrink-0 text-muted-foreground"
+        />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-step-0 font-medium">{label}</span>
+          {hint ? (
+            <span className="text-step--1 text-muted-foreground">{hint}</span>
+          ) : null}
+        </span>
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground rtl:rotate-180"
+        />
+      </Link>
+    </li>
+  );
+}
+
 /**
- * Where the guest is now comes first: a Stay in house, then the ones still to
- * come by their arrival, so a later booking is never drawn above the room they
- * are sleeping in (GP-07).
+ * The pages the Property offers, as rows under the room: an action is one tap
+ * from the Stay, not a search through a menu. The requests page has two forms,
+ * so each has its own row and lands on its own heading.
  */
-function nowFirst<T extends { status: string; startsOn: string }>(
-  stays: readonly T[],
-): T[] {
-  return [...stays].sort(
-    (a, b) =>
-      Number(b.status === "in_house") - Number(a.status === "in_house") ||
-      a.startsOn.localeCompare(b.startsOn),
+function QuickActions({
+  labels,
+  locale,
+  offers,
+  toConfirm,
+}: {
+  labels: {
+    heading: string;
+    askService: string;
+    reportFault: string;
+    announcements: string;
+    leave: string;
+    folio: string;
+  };
+  locale: SupportedLocale;
+  offers: OwnStay["offers"];
+  toConfirm: string | undefined;
+}): ReactNode {
+  return (
+    <section aria-labelledby="quick-actions-heading" className="mt-10">
+      <h2 className="text-step-1 font-normal" id="quick-actions-heading">
+        {labels.heading}
+      </h2>
+      <ul className="m-0 mt-3 list-none border-t border-border p-0">
+        {offers.services ? (
+          <QuickAction
+            href={`${localizeHref(locale, "requests")}#services`}
+            icon={ConciergeBell}
+            label={labels.askService}
+          />
+        ) : null}
+        {offers.faults ? (
+          <QuickAction
+            href={`${localizeHref(locale, "requests")}#faults`}
+            icon={Wrench}
+            label={labels.reportFault}
+          />
+        ) : null}
+        <QuickAction
+          hint={toConfirm}
+          href={localizeHref(locale, "announcements")}
+          icon={Megaphone}
+          label={labels.announcements}
+        />
+        {offers.leave ? (
+          <QuickAction
+            href={localizeHref(locale, "leave")}
+            icon={MoonStar}
+            label={labels.leave}
+          />
+        ) : null}
+        {offers.folio ? (
+          <QuickAction
+            href={localizeHref(locale, "folio")}
+            icon={Receipt}
+            label={labels.folio}
+          />
+        ) : null}
+      </ul>
+    </section>
   );
 }
 
@@ -194,8 +305,23 @@ export default async function StayPage({
   setRequestLocale(locale);
 
   const t = await getTranslations();
+  const viewer = await requireViewer(locale);
   const [ownedStays, brands] = await Promise.all([ownStays(), stayBrands()]);
   const stays = nowFirst(ownedStays);
+  const extras = new Map(
+    await Promise.all(
+      stays.map(
+        async (stay) =>
+          [
+            stay.stayId,
+            await Promise.all([
+              readPortalInfo(viewer, stay.stayId),
+              readAnnouncementsQuietly(viewer, stay.stayId),
+            ]),
+          ] as const,
+      ),
+    ),
+  );
 
   if (stays.length === 0) {
     return (
@@ -208,136 +334,184 @@ export default async function StayPage({
 
   return (
     <>
-      {stays.map((stay, index) => (
-        <Fragment key={stay.stayId}>
-          {index > 0 ? (
-            <Separator className="my-10 h-0.5 bg-foreground/15" />
-          ) : null}
-          {/* Each Stay is drawn in its own Organization's brand, so a second
+      {stays.map((stay, index) => {
+        const [info, notices] = extras.get(stay.stayId) ?? [null, []];
+        const unanswered = notices.filter(
+          (notice) =>
+            notice.acknowledgedAt === null &&
+            (notice.severity === "urgent" || notice.requiresAcknowledgment),
+        );
+        const [firstUnanswered] = unanswered;
+        return (
+          <Fragment key={stay.stayId}>
+            {index > 0 ? (
+              <Separator className="my-10 h-0.5 bg-foreground/15" />
+            ) : null}
+            {/* Each Stay is drawn in its own Organization's brand, so a second
             Stay is not coloured by the first's (ADR 0046). */}
-          <section
-            style={
-              brandStyle(
-                brands.find((entry) => entry.stayId === stay.stayId),
-              ) ?? defaultBrandVariables
-            }
-          >
-            <PageHeader>
-              <p className="text-step--1 text-muted-foreground">
-                {stay.propertyName} · {t(`stayStatus.${stay.status}`)}
-              </p>
-              {/* A room name is a few characters and can be set very large; a
-                  Property name cannot, which is why it is the small line. */}
-              <h2 className="mt-2 text-[clamp(3rem,14vw,5rem)] leading-none font-light">
-                {stay.roomName ?? stay.unitName}
-              </h2>
-              <p className="mt-3 text-step-0 text-muted-foreground">
-                {[
-                  stay.roomName === null
-                    ? `${t(`unitType.${stay.unitType}`)} · ${t("sleeps", { count: stay.unitCapacity })}`
-                    : t("myStay.bed", { name: stay.unitName }),
-                  stay.building,
-                  stay.floor === null
-                    ? null
-                    : t("myStay.floor", { floor: stay.floor }),
-                ]
-                  .filter((part) => part !== null && part !== "")
-                  .join(" · ")}
-              </p>
-            </PageHeader>
+            <section
+              style={
+                brandStyle(
+                  brands.find((entry) => entry.stayId === stay.stayId),
+                ) ?? defaultBrandVariables
+              }
+            >
+              {firstUnanswered ? (
+                <NoticeBanner
+                  count={unanswered.length}
+                  heading={t("noticeBanner.heading", {
+                    count: unanswered.length,
+                  })}
+                  href={localizeHref(locale, "announcements")}
+                  readLabel={t("noticeBanner.read")}
+                  title={firstUnanswered.title}
+                />
+              ) : null}
 
-            {/* Two columns even on a phone, so the dates sit side by side and the
+              <PageHeader>
+                <p className="text-step--1 text-muted-foreground">
+                  {stay.propertyName} · {t(`stayStatus.${stay.status}`)}
+                </p>
+                {/* A room name is a few characters and can be set very large; a
+                  Property name cannot, which is why it is the small line. */}
+                <h2 className="mt-2 text-[clamp(3rem,14vw,5rem)] leading-none font-light">
+                  {stay.roomName ?? stay.unitName}
+                </h2>
+                <p className="mt-3 text-step-0 text-muted-foreground">
+                  {[
+                    stay.roomName === null
+                      ? `${t(`unitType.${stay.unitType}`)} · ${t("sleeps", { count: stay.unitCapacity })}`
+                      : t("myStay.bed", { name: stay.unitName }),
+                    stay.building,
+                    stay.floor === null
+                      ? null
+                      : t("myStay.floor", { floor: stay.floor }),
+                  ]
+                    .filter((part) => part !== null && part !== "")
+                    .join(" · ")}
+                </p>
+              </PageHeader>
+
+              {/* Two columns even on a phone, so the dates sit side by side and the
                 balance below them is not pushed off the first screen. Each fact
                 keeps its own height: stretched to its neighbour's, a date that
                 fits on one line sits lower than the one that wrapped. */}
-            <FactList className="grid-cols-2 items-start gap-x-4 gap-y-6">
-              <Fact label={t("arrival")}>
-                <time dateTime={stay.startsOn}>
-                  {formatStayDate(stay.startsOn, locale)}
-                </time>
-              </Fact>
-              <Fact label={t("departure")}>
-                {stay.endsOn ? (
-                  <time dateTime={stay.endsOn}>
-                    {formatStayDate(stay.endsOn, locale)}
+              <FactList className="grid-cols-2 items-start gap-x-4 gap-y-6">
+                <Fact label={t("arrival")}>
+                  <time dateTime={stay.startsOn}>
+                    {formatStayDate(stay.startsOn, locale)}
                   </time>
-                ) : (
-                  t("openEnded")
-                )}
-              </Fact>
-              <Fact label={t("stayKind")}>
-                {stay.stayType === "resident" &&
-                stay.operatingModel === "dormitory"
-                  ? t("stayTypeStudent")
-                  : t(`stayType.${stay.stayType}`)}
-              </Fact>
-            </FactList>
+                </Fact>
+                <Fact label={t("departure")}>
+                  {stay.endsOn ? (
+                    <time dateTime={stay.endsOn}>
+                      {formatStayDate(stay.endsOn, locale)}
+                    </time>
+                  ) : (
+                    t("openEnded")
+                  )}
+                </Fact>
+                <Fact label={t("stayKind")}>
+                  {stay.stayType === "resident" &&
+                  stay.operatingModel === "dormitory"
+                    ? t("stayTypeStudent")
+                    : t(`stayType.${stay.stayType}`)}
+                </Fact>
+              </FactList>
 
-            {stay.balance ? (
-              <BalanceFigure
-                direction={t(`myStay.${balanceDirection(stay.balance)}`)}
-                figure={formatMoney(
-                  Math.abs(Number(stay.balance.amountMinor)),
-                  stay.balance.currency,
-                  locale,
-                )}
-                heading={t("myStay.balance")}
-              />
-            ) : null}
+              {stay.balance ? (
+                <BalanceFigure
+                  direction={t(`myStay.${balanceDirection(stay.balance)}`)}
+                  figure={formatMoney(
+                    Math.abs(Number(stay.balance.amountMinor)),
+                    stay.balance.currency,
+                    locale,
+                  )}
+                  heading={t("myStay.balance")}
+                />
+              ) : null}
 
-            {stay.nextInstalment ? (
-              <InstalmentCard
-                amount={formatMoney(
-                  Number(stay.nextInstalment.outstandingMinor),
-                  stay.nextInstalment.currency,
-                  locale,
-                )}
-                heading={t("myStay.instalment.heading")}
-                notes={
-                  stay.nextInstalment.state === "overdue"
-                    ? [
-                        t("myStay.instalment.overdueNote"),
-                        ...(stay.nextInstalment.overdueCount > 1
-                          ? [
-                              t("myStay.instalment.overdueAll", {
-                                count: stay.nextInstalment.overdueCount,
-                                amount: formatMoney(
-                                  Number(stay.nextInstalment.overdueMinor),
-                                  stay.nextInstalment.currency,
-                                  locale,
-                                ),
-                              }),
-                            ]
-                          : []),
-                      ]
-                    : []
+              {stay.nextInstalment ? (
+                <InstalmentCard
+                  amount={formatMoney(
+                    Number(stay.nextInstalment.outstandingMinor),
+                    stay.nextInstalment.currency,
+                    locale,
+                  )}
+                  heading={t("myStay.instalment.heading")}
+                  notes={
+                    stay.nextInstalment.state === "overdue"
+                      ? [
+                          t("myStay.instalment.overdueNote"),
+                          ...(stay.nextInstalment.overdueCount > 1
+                            ? [
+                                t("myStay.instalment.overdueAll", {
+                                  count: stay.nextInstalment.overdueCount,
+                                  amount: formatMoney(
+                                    Number(stay.nextInstalment.overdueMinor),
+                                    stay.nextInstalment.currency,
+                                    locale,
+                                  ),
+                                }),
+                              ]
+                            : []),
+                        ]
+                      : []
+                  }
+                  position={t("myStay.instalment.position", {
+                    number: stay.nextInstalment.number,
+                    total: stay.nextInstalment.of,
+                  })}
+                  state={stay.nextInstalment.state}
+                  when={
+                    stay.nextInstalment.state === "due"
+                      ? t("myStay.instalment.dueToday")
+                      : t(
+                          stay.nextInstalment.state === "overdue"
+                            ? "myStay.instalment.wasDueOn"
+                            : "myStay.instalment.dueOn",
+                          {
+                            date: formatStayDate(
+                              stay.nextInstalment.dueOn,
+                              locale,
+                            ),
+                          },
+                        )
+                  }
+                  whenIso={stay.nextInstalment.dueOn}
+                />
+              ) : null}
+
+              <QuickActions
+                labels={{
+                  heading: t("quick.heading"),
+                  askService: t("quick.askService"),
+                  reportFault: t("quick.reportFault"),
+                  announcements: t("quick.announcements"),
+                  leave: t("quick.leave"),
+                  folio: t("quick.folio"),
+                }}
+                locale={locale}
+                toConfirm={
+                  unanswered.length > 0
+                    ? t("quick.announcementsToConfirm", {
+                        count: unanswered.length,
+                      })
+                    : undefined
                 }
-                position={t("myStay.instalment.position", {
-                  number: stay.nextInstalment.number,
-                  total: stay.nextInstalment.of,
-                })}
-                state={stay.nextInstalment.state}
-                when={
-                  stay.nextInstalment.state === "due"
-                    ? t("myStay.instalment.dueToday")
-                    : t(
-                        stay.nextInstalment.state === "overdue"
-                          ? "myStay.instalment.wasDueOn"
-                          : "myStay.instalment.dueOn",
-                        {
-                          date: formatStayDate(
-                            stay.nextInstalment.dueOn,
-                            locale,
-                          ),
-                        },
-                      )
-                }
-                whenIso={stay.nextInstalment.dueOn}
+                offers={stay.offers}
               />
-            ) : null}
-          </section>
-        </Fragment>
-      ))}
+
+              {info ? (
+                <PortalInfoCard
+                  arriving={stay.status === "reserved"}
+                  info={info}
+                />
+              ) : null}
+            </section>
+          </Fragment>
+        );
+      })}
     </>
   );
 }

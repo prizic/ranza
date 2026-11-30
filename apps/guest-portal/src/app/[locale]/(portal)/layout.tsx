@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
-import { AccountMenu, AppShell, AppPageBar, LanguageSwitcher } from "@ranza/ui";
+import { AccountMenu, AppShell } from "@ranza/ui";
 import { brandStyle } from "../../../lib/brand-style";
-import { ownStays, requireViewer, stayBrands } from "../../../server/viewer";
+import { offeredPages } from "../../../lib/portal-pages";
+import { leadStay, requireViewer, stayBrands } from "../../../server/viewer";
 import { BrandLogo } from "./brand-logo";
+import { PortalPageBar } from "./portal-page-bar";
 import { PortalBottomNav, PortalRail } from "./portal-rail";
 import { SignOutItem } from "./sign-out-item";
 
@@ -13,16 +15,15 @@ import { SignOutItem } from "./sign-out-item";
  * The authenticated shell, and the gate that sends a signed-out visitor to sign
  * in.
  *
- * Navigation has one destination, which is the Portal's entire information
- * architecture for now. Blueprint 4.3 lists further capabilities — service
- * requests, announcements, meal choices, attendance — and none of them are
- * built, so none of them appear. A capability that is not entitled is absent
- * rather than disabled, and one that does not exist yet is absent for the same
- * reason.
+ * Navigation is the Stay and the pages the Stay's Property offers (`offeredPages`):
+ * requests, notices, nights away and the statement. A capability the Property
+ * does not keep is absent rather than disabled, and so is one that does not
+ * exist yet (meal choices). Which Stay that is follows `leadStay`: the one the
+ * Resident is in, or the next to come.
  *
  * Language is the flag at the end of the bar, as in the Workspace and in the
- * Leaders portal both are drawn after; the Portal has one page, so every
- * language's link is that page.
+ * Leaders portal both are drawn after; its links keep the page the Resident is
+ * on (`PortalPageBar`).
  *
  * It is the Workspace's shell, deliberately. A Resident who also works for the
  * Organization should not have to learn two products, and sharing the chrome is
@@ -58,9 +59,13 @@ export default async function PortalLayout({
     />
   );
 
-  const [stays, brands] = await Promise.all([ownStays(), stayBrands()]);
-  const lead = stays[0];
-  const brand = lead && brands.find((entry) => entry.stayId === lead.stayId);
+  const [lead, brands] = await Promise.all([leadStay(), stayBrands()]);
+  const brand = lead
+    ? brands.find((entry) => entry.stayId === lead.stayId)
+    : undefined;
+  // Nothing is offered where there is no Stay: the Resident sees the Stay's
+  // empty state, never a page that would open to nothing.
+  const pages = lead ? offeredPages(lead.offers) : [];
 
   return (
     <AppShell
@@ -69,29 +74,22 @@ export default async function PortalLayout({
         <PortalBottomNav
           label={t("mainNavigation")}
           locale={locale}
+          pages={pages}
           root={root}
         />
       }
       pageBar={
-        <AppPageBar
-          action={
-            <>
-              <LanguageSwitcher
-                currentLocale={locale}
-                hrefPattern="/{locale}/stay"
-                label={t("languageLabel")}
-              />
-              <div aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
-              <AccountMenu
-                email={viewer.email}
-                label={t("account")}
-                locale={locale}
-                name={viewer.name}
-                variant="compact"
-              >
-                {signOut}
-              </AccountMenu>
-            </>
+        <PortalPageBar
+          account={
+            <AccountMenu
+              email={viewer.email}
+              label={t("account")}
+              locale={locale}
+              name={viewer.name}
+              variant="compact"
+            >
+              {signOut}
+            </AccountMenu>
           }
           brand={
             lead && brand?.logo ? (
@@ -104,10 +102,7 @@ export default async function PortalLayout({
               />
             ) : undefined
           }
-          // The Stay opens with the Property's name in display type, so the
-          // bar's own title stays small rather than set large above it.
-          display={false}
-          title={t("stay")}
+          locale={locale}
         />
       }
       rail={
@@ -130,6 +125,7 @@ export default async function PortalLayout({
             mainNavigation: t("mainNavigation"),
           }}
           locale={locale}
+          pages={pages}
           root={root}
         />
       }
