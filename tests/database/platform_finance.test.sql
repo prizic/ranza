@@ -257,8 +257,8 @@ select is(
       and qual ~ 'has_organization_wide_reach\(organization_id\)'
       and qual ~ 'has_organization_permission\(organization_id, ''finance.view_ledger''::text\)'
       and qual ~ 'can_use_capability_in_organization\(organization_id, ''billing_folios''::text, ''finance''::text\)'),
-  3,
-  'ACC-S2-02: all three read policies ask membership, whole-Organization reach, finance.view_ledger and the Folio finance capability'
+  4,
+  'ACC-S2-02: all four read policies (the three ledger tables and accounting_periods) ask membership, whole-Organization reach, finance.view_ledger and the Folio finance capability'
 );
 
 -- ---------------------------------------------------------------------------
@@ -273,8 +273,8 @@ select lives_ok(
 
 select results_eq(
   $$select count(*)::integer from finance.accounts where organization_id = 'e2000002-0000-4000-8000-000000000001'$$,
-  $$values (10)$$,
-  'standard chart of accounts has 10 accounts'
+  $$values (16)$$,
+  'standard chart of accounts has 16 accounts'
 );
 
 select finance.ensure_default_accounts('e2000002-0000-4000-8000-000000000002');
@@ -823,7 +823,7 @@ select is(
 
 select is(
   (select count(*)::int from finance.accounts),
-  10,
+  16,
   'ACC-S2-03: an Owner reads the chart of accounts, and only their own Organization''s'
 );
 

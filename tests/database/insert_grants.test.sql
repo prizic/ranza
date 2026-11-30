@@ -567,8 +567,8 @@ select is_empty(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  165,
-  'the definer sweep looked at 165 functions; change this number deliberately');
+  170,
+  'the definer sweep looked at 170 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -579,8 +579,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  72,
-  'seventy-two of them write, which is what makes the assertion above a test');
+  77,
+  'seventy-seven of them write, which is what makes the assertion above a test');
 
 -- Billing completeness (20260916018000, 018100) brought twelve, eleven of which
 -- write, and every writer asks its caller first. line_is_corrected_elsewhere()
@@ -596,6 +596,14 @@ select is(
 -- worker's, naming worker_organization_id() first, like
 -- post_folio_line_to_ledger().
 --
+-- Accounting completeness (20260916021000) brought five, and every one writes
+-- and asks its caller first, through finance.caller_keeps_the_books(): the
+-- Organization is the caller's, they reach all of it, they hold
+-- finance.manage_accounting and the finance capability is on. They are the
+-- ledger's only human writers: reverse_journal_entry() (the exact mirror of a
+-- manual or payroll entry, once), post_manual_journal_entry() (a balanced
+-- adjusting entry), and create_, close_ and reopen_accounting_period(), the
+-- last two writing the audit record in the same transaction.
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
 -- reason for; the ten after are staff and permissions; two are rooms and beds;
@@ -872,8 +880,11 @@ select set_eq(
         'reverse_folio_transfer', 'issue_folio_receipt', 'record_deposit_event',
         'post_deposit_event_to_ledger', 'open_cashier_shift', 'close_cashier_shift',
         'data_export_file_name', 'complete_data_export_stored',
-        'read_data_export_stored_file'],
-  'and they are exactly the hundred and sixty-five the design gives a reason for');
+        'read_data_export_stored_file',
+        'reverse_journal_entry', 'post_manual_journal_entry',
+        'create_accounting_period', 'close_accounting_period',
+        'reopen_accounting_period'],
+  'and they are exactly the hundred and seventy the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
