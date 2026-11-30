@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs on the host, from the source tree deploy/push.sh put there. Builds the
 # images, applies migrations, sets the runtime role passwords, starts every
-# service, and refuses to report success until both applications answer over
+# service, and refuses to report success until every application answers over
 # HTTPS and the worker is still running.
 set -euo pipefail
 

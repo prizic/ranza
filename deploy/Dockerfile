@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1.7
 #
-# One build, four runtime images. Build context is the repository root:
+# One build, five runtime images. Build context is the repository root:
 #
 #   docker build -f deploy/Dockerfile --target workspace .
 #   docker build -f deploy/Dockerfile --target portal .
+#   docker build -f deploy/Dockerfile --target storefront .
 #   docker build -f deploy/Dockerfile --target control-plane .
 #   docker build -f deploy/Dockerfile --target worker .
 #

@@ -139,7 +139,7 @@ only.
   for the shared box. Until then a custom domain works only where a certificate
   is put in front of it.
 - **Demo requests have no reader** (SF-DEF-04). They are stored with kind
-  `demo` and no Organization, and no policy gives a tenant access. A Control
+  `platform_demo` and no Organization, and no policy gives a tenant access. A Control
   Plane screen is needed to read them.
 - **The stale-price check is not atomic** (SF-DEF-05). The comparison and the
   insert are two statements; a rate changed between them is booked at the new
@@ -155,6 +155,7 @@ only.
 - **The tables use `on delete restrict`**, not cascade, so removing a Property
   or an Organization never silently takes its listing, buckets or bookings with
   it; history is never deleted here.
+- **Two guards that no test can tell from their neighbours** (SF-DEF-08, SF-DEF-09): the booking definer's lock and overlap pre-check, and the publish command's explicit reach clause. Both are implied by something stronger and both stay, for the reason in the sabotage record.
 - **No guest self-service lookup.** A guest keeps the code; there is no page to
   cancel or change a booking with it.
 

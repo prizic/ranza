@@ -38,13 +38,13 @@ The table was produced by re-running all 27 breaks on 2026-12-01 against the lan
 
 ## The three that did not turn an assertion red
 
-**7. The booking definer's own overlap check removed.** The suite stays green. A room taken over the same nights is still refused, because the table has an exclusion constraint (`reservations_no_double_booking`) and the definer catches its violation and answers `unavailable`; the pre-check only saves the attempt a failed insert. The two never diverge for one caller, so a single-session pgTAP assertion cannot tell them apart. They diverge under concurrency, which is why `tests/integration/storefront.test.ts` has `SF-S4-05` with two connections. Removing the lock, the pre-check **and** the handler turns that test red (the loser gets the raw `23P01`); removing only the lock and the pre-check leaves it green, because the constraint and the handler still end with one booking and one refusal. The extra layers are kept so that the common case costs no failed insert and so that a change to the constraint's name or shape cannot silently turn a refusal into a 500.
+**7. The booking definer's own overlap check removed.** The suite stays green. A room taken over the same nights is still refused, because the table has an exclusion constraint (`reservations_no_double_booking`) and the definer catches its violation and answers `unavailable`; the pre-check only saves the attempt a failed insert. The two never diverge for one caller, so a single-session pgTAP assertion cannot tell them apart. They diverge under concurrency, which is why `tests/integration/storefront.test.ts` has `SF-S4-05` with two connections. Removing the lock, the pre-check **and** the handler turns that test red (the loser gets the raw `23P01`); removing only the lock and the pre-check leaves it green (run three times, the definer shown to have lost its lock and kept its handler first), because the constraint and the handler still end with one booking and one refusal. The extra layers are kept so that the common case costs no failed insert and so that a change to the constraint's name or shape cannot silently turn a refusal into a 500.
 
 **12. The price stamp reverted to ask reach only.** The suite does not turn an assertion red: it aborts at assertion 57 with `that room has no price`, because the booking definer's insert is then refused by `app.reservation_is_priced_when_taken()` for a caller with nobody signed in. 52 assertions never ran. That is a caught break (a suite that cannot finish is a failing suite), but it is not a named assertion in the first-red column, and it is recorded here so nobody counts it as one.
 
 **23. Reach removed from the publisher's explicit clause.** The suite stays green. `app.can_use_capability` already asks for reach as part of the permission, so the explicit clause is implied by it and the two never diverge for any caller. It stays so that a change to the shared helper cannot widen the function silently.
 
-## The two that went red and then aborted
+## The one that went red and then aborted
 
 **5.** With the idempotency lookup removed, `SF-S4-02` and `SF-S4-03` went red and the suite then aborted on the duplicate primary key the second insert hit, so the assertions after them in the file did not run. The first reds are real; the count of assertions "passing" in that run is not a count of assertions that were exercised.
 
@@ -61,7 +61,7 @@ Two things made the first full re-run meaningless, and both were the suite's, no
 
 ## The browser tests
 
-`tests/browser/storefront.spec.ts` carries its breaks in its header: the Published checkbox no longer disabled while Direct booking is off (`SF-S1-07`), `dir="rtl"` replaced by `ltr` (`SF-S2-21`), and a new idempotency key on every press with the button never disabled (`SF-S4-26`, which went red because the second press was refused and replaced the confirmation). With the key kept and only the disabled state removed the test stays green: the stored key answers the second press with the first booking, which is the layering it is there to prove.
+`tests/browser/storefront.spec.ts` carries its breaks in its header: the Published checkbox no longer disabled while Direct booking is off (`SF-S1-07`), `dir="rtl"` replaced by `ltr` (`SF-S2-21`), and a new idempotency key on every press with the button never disabled (`SF-S4-26`, which went red because the second press was refused and replaced the confirmation). With the key kept and only the disabled state removed the test stays green (run, and shown green): the stored key answers the second press with the first booking, which is the layering it is there to prove.
 
 ## The edge-case table's own check
 
