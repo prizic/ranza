@@ -24,6 +24,7 @@ import {
 import { createBrandingModule } from "@ranza/branding";
 import { createBusinessDayModule } from "@ranza/business-day";
 import { createCoreModule } from "@ranza/core";
+import { createCrmModule } from "@ranza/crm";
 import { createDataExportModule } from "@ranza/data-export";
 import {
   assertUnprivileged,
@@ -270,6 +271,9 @@ function compose() {
     // exported as files and a person records the outcome (ADR 0083). A host
     // that is enrolled with an authority injects one here.
     turkeyPack: createTurkeyPackModule({ db: tenantDb }),
+    // Accounts, consent, segments, campaigns and feedback (ADR 0080). The
+    // same RLS-subject client: every write is a definer that asks the gates.
+    crm: createCrmModule({ db: tenantDb }),
     branding: createBrandingModule({ db: tenantDb, ...withFiles, lookupTxt }),
     dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),

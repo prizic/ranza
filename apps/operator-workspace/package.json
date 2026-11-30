@@ -21,6 +21,7 @@
     "@ranza/business-day": "workspace:*",
     "@ranza/config": "workspace:*",
     "@ranza/core": "workspace:*",
+    "@ranza/crm": "workspace:*",
     "@ranza/data-export": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/folios": "workspace:*",

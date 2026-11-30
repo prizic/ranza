@@ -314,6 +314,7 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
     ledger,
     inventory,
     compliance,
+    crm,
   ] = await Promise.all(
     [
       "finance",
@@ -332,6 +333,7 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
       "ledger",
       "inventory",
       "compliance",
+      "crm",
     ].map((segment) => screenProperties(gateOf(segment))),
   );
   const opensHere = (list: readonly { propertyId: string }[] | undefined) =>
@@ -353,5 +355,6 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
     ledger: opensHere(ledger),
     inventory: opensHere(inventory),
     compliance: opensHere(compliance),
+    crm: opensHere(crm),
   };
 }

@@ -46,6 +46,7 @@ packages/
     housekeeping/         whether a room needs cleaning, and marking it
     maintenance/          problems reported and worked, and rooms out of order
     guests/               the people a Reservation and a Stay are for
+    crm/                  corporate accounts, consent, segments, campaigns and guest feedback
     stays/                Stays, and the Resident access path
     reservations/         Reservations, taking a booking, check-in, check-out
     folios/               the Folio: a Stay's financial record, and its lines

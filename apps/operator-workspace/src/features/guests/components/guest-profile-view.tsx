@@ -37,6 +37,8 @@ import { PrivacyPanel } from "./privacy-panel";
 
 export interface GuestProfileViewProps {
   access: GuestAccess;
+  /** The consent log for this Guest, when the viewer may open the CRM screen. */
+  consentLogHref: string | null;
   history: GuestHistory;
   locale: SupportedLocale;
   notes: readonly GuestNote[];
@@ -56,6 +58,7 @@ export interface GuestProfileViewProps {
  */
 export function GuestProfileView({
   access,
+  consentLogHref,
   history,
   locale,
   notes,
@@ -373,6 +376,7 @@ export function GuestProfileView({
         {privacy ? (
           <TabsContent className="pt-4" value="privacy">
             <PrivacyPanel
+              consentLogHref={consentLogHref}
               guestId={profile.guestId}
               history={history}
               locale={locale}

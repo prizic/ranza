@@ -21,7 +21,7 @@ import {
   withoutLocale,
 } from "../../../lib/page-titles";
 
-const DETAIL_KEYS = ["record", "folio", "entry"] as const;
+const DETAIL_KEYS = ["record", "folio", "entry", "account", "guest"] as const;
 
 /**
  * Destinations whose detail is a path of its own (`/guests/<id>`) rather than

@@ -234,6 +234,7 @@ const en = {
     analytics: "Analytics",
     maintenance: "Maintenance",
     turkey_pack: "Turkey pack",
+    crm: "Customers",
   },
   capabilityNames: {
     today: "Today",
@@ -253,6 +254,7 @@ const en = {
     analytics: "Analytics",
     maintenance: "Maintenance",
     turkey_pack: "Turkey pack",
+    crm: "Customers",
   },
   propertiesSection: "Properties",
   noProperties: "This Organization has no Properties.",
@@ -594,6 +596,7 @@ const tr: Messages = {
     analytics: "Analitik",
     maintenance: "Bakım",
     turkey_pack: "Türkiye paketi",
+    crm: "Müşteriler",
   },
   capabilityNames: {
     today: "Bugün",
@@ -613,6 +616,7 @@ const tr: Messages = {
     analytics: "Analitik",
     maintenance: "Bakım",
     turkey_pack: "Türkiye paketi",
+    crm: "Müşteriler",
   },
   propertiesSection: "Tesisler",
   noProperties: "Bu kuruluşun tesisi yok.",
@@ -944,6 +948,7 @@ const ar: Messages = {
     analytics: "التحليلات",
     maintenance: "الصيانة",
     turkey_pack: "الحزمة التركية",
+    crm: "العملاء",
   },
   capabilityNames: {
     today: "اليوم",
@@ -963,6 +968,7 @@ const ar: Messages = {
     analytics: "التحليلات",
     maintenance: "الصيانة",
     turkey_pack: "الحزمة التركية",
+    crm: "العملاء",
   },
   propertiesSection: "العقارات",
   noProperties: "لا عقارات لهذه المنشأة.",

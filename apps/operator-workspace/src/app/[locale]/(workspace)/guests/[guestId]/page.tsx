@@ -5,6 +5,7 @@ import {
   type SupportedLocale,
 } from "@ranza/i18n";
 import { setRequestLocale } from "next-intl/server";
+import { crmHref } from "../../../../../features/crm/query";
 import { gateOf } from "../../../../../lib/screens";
 import { ScreenDenied } from "../../screen-denied";
 import { GuestProfileView } from "../../../../../features/guests/components/guest-profile-view";
@@ -58,15 +59,26 @@ export default async function GuestPage({
     );
   }
 
-  const [read, access] = await Promise.all([
+  const [read, access, crmProperties] = await Promise.all([
     guestProfile(guestId),
     guestAccess(property.propertyId),
+    screenProperties(gateOf("crm")),
   ]);
   if (!read) notFound();
 
   return (
     <GuestProfileView
       access={access}
+      consentLogHref={
+        crmProperties.some(
+          (candidate) => candidate.propertyId === property.propertyId,
+        )
+          ? crmHref(localizeHref(locale, "crm"), property.propertyId, {
+              tab: "consent",
+              guest: guestId,
+            })
+          : null
+      }
       history={read.history}
       locale={locale as SupportedLocale}
       notes={read.notes}

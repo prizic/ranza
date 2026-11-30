@@ -4,6 +4,7 @@ import {
   errorBoundary,
   type ErrorBoundaryMessages,
 } from "./error-boundary-copy";
+import { crmMessages, type CrmMessages } from "./features/crm/messages";
 import {
   complianceMessages,
   type ComplianceMessages,
@@ -685,6 +686,9 @@ export interface Messages {
       | "manageKbs"
       | "manageGib"
       | "manageKvkk"
+      | "viewCrm"
+      | "manageCrm"
+      | "sendCampaigns"
       | "viewIntegrations"
       | "manageIntegrations"
       | "manageBranding"
@@ -2587,6 +2591,7 @@ export interface Messages {
   palette: PaletteMessages;
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
+  crm: CrmMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
   hrProduction: HrProductionMessages;
@@ -3591,6 +3596,7 @@ export interface Messages {
     | "inventory"
     | "staff"
     | "hr"
+    | "customers"
     | "settings",
     string
   >;
@@ -3804,6 +3810,25 @@ export interface Messages {
       | "stock_count_cancelled",
       string
     >;
+    crm: Record<
+      | "account_created"
+      | "account_updated"
+      | "account_guest_linked"
+      | "account_guest_unlinked"
+      | "account_group_linked"
+      | "account_group_unlinked"
+      | "consent_recorded"
+      | "segment_created"
+      | "segment_updated"
+      | "campaign_created"
+      | "campaign_updated"
+      | "campaign_cancelled"
+      | "campaign_sent"
+      | "interaction_recorded"
+      | "feedback_recorded"
+      | "feedback_answered",
+      string
+    >;
   };
   auditSubject: Record<
     | "reservation"
@@ -3855,7 +3880,12 @@ export interface Messages {
     | "gib_series"
     | "gib_document"
     | "kvkk_retention_policy"
-    | "kvkk_request",
+    | "kvkk_request"
+    | "crm_account"
+    | "crm_segment"
+    | "crm_campaign"
+    | "crm_interaction"
+    | "crm_feedback",
     string
   >;
 
@@ -5176,6 +5206,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageKbs: "Emniyet kimlik bildirimlerini (KBS) hazırlama ve kaydetme",
         manageGib: "e-Arşiv ve e-Fatura belgesi düzenleme ve iptal etme",
         manageKvkk: "KVKK saklama sürelerini ve başvurularını yönetme",
+        viewCrm: "Müşteri hesaplarını, onayları ve kampanyaları görme",
+        manageCrm: "Müşteri hesaplarını, segmentleri ve etkileşimleri yönetme",
+        sendCampaigns: "Kampanya gönderme",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
@@ -6305,6 +6338,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     featureConfig: featureConfigMessages.tr,
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
+    crm: crmMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
     compliance: complianceMessages.tr,
@@ -8788,6 +8822,25 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_recorded: "Ödeme kaydedildi",
         bill_voided: "Borç faturası iptal edildi",
       },
+      crm: {
+        account_created: "Müşteri hesabı açıldı",
+        account_updated: "Müşteri hesabı değiştirildi",
+        account_guest_linked: "Misafir hesaba bağlandı",
+        account_guest_unlinked: "Misafirin hesapla bağlantısı kaldırıldı",
+        account_group_linked: "Grup rezervasyonu hesaba bağlandı",
+        account_group_unlinked:
+          "Grup rezervasyonunun hesapla bağlantısı kaldırıldı",
+        consent_recorded: "Pazarlama onayı kaydedildi",
+        segment_created: "Segment oluşturuldu",
+        segment_updated: "Segment değiştirildi",
+        campaign_created: "Kampanya oluşturuldu",
+        campaign_updated: "Kampanya değiştirildi",
+        campaign_cancelled: "Kampanya iptal edildi",
+        campaign_sent: "Kampanya gönderildi",
+        interaction_recorded: "Etkileşim kaydedildi",
+        feedback_recorded: "Geri bildirim kaydedildi",
+        feedback_answered: "Geri bildirime yanıt verildi",
+      },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
@@ -8814,6 +8867,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory: "Stok",
       staff: "Ekip ve roller",
       hr: "İK ve bordro",
+      customers: "Müşteriler ve pazarlama",
       settings: "Ayarlar ve sistem",
     },
     auditSubject: {
@@ -8867,6 +8921,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       gib_document: "e-Arşiv/e-Fatura belgesi",
       kvkk_retention_policy: "Saklama süresi",
       kvkk_request: "KVKK başvurusu",
+      crm_account: "Müşteri hesabı",
+      crm_segment: "Segment",
+      crm_campaign: "Kampanya",
+      crm_interaction: "Etkileşim",
+      crm_feedback: "Geri bildirim",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9149,6 +9208,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "Ekip",
       hr: "İnsan kaynakları",
       analytics: "Analitik",
+      crm: "Müşteriler",
       portfolio: "Tüm Tesisler",
       configuration: "Ayarlar",
       integrations: "Entegrasyonlar",
@@ -9170,6 +9230,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "Personel kayıtları, vardiyalar ve yetkilendirme.",
       hr: "Personel sözleşmeleri, haftalık vardiya çizelgesi, izinler ve bordro.",
       analytics: "Doluluk, gelir ve operasyon raporları.",
+      crm: "Şirket ve acenta hesapları, pazarlama onayı, segmentler, kampanyalar ve misafir geri bildirimi.",
       "data-export":
         "İsteğe bağlı ve zamanlanmış veri dışa aktarma kayıtları ve indirmeler.",
     },
@@ -10290,6 +10351,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageKbs: "Prepare and record police identity reports (KBS)",
         manageGib: "Issue and cancel e-Arşiv and e-Fatura documents",
         manageKvkk: "Manage KVKK retention periods and requests",
+        viewCrm: "See customer accounts, consent and campaigns",
+        manageCrm: "Manage customer accounts, segments and interactions",
+        sendCampaigns: "Send campaigns",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
         manageBranding: "Manage the Organization's brand (colour and logo)",
@@ -11421,6 +11485,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     featureConfig: featureConfigMessages.en,
     palette: paletteMessages.en,
     guests: guestsMessages.en,
+    crm: crmMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
     compliance: complianceMessages.en,
@@ -13912,6 +13977,24 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_recorded: "Supplier payment recorded",
         bill_voided: "Supplier bill voided",
       },
+      crm: {
+        account_created: "Customer account opened",
+        account_updated: "Customer account changed",
+        account_guest_linked: "Guest linked to an account",
+        account_guest_unlinked: "Guest unlinked from an account",
+        account_group_linked: "Group booking linked to an account",
+        account_group_unlinked: "Group booking unlinked from an account",
+        consent_recorded: "Marketing consent recorded",
+        segment_created: "Segment created",
+        segment_updated: "Segment changed",
+        campaign_created: "Campaign created",
+        campaign_updated: "Campaign changed",
+        campaign_cancelled: "Campaign cancelled",
+        campaign_sent: "Campaign sent",
+        interaction_recorded: "Interaction recorded",
+        feedback_recorded: "Feedback recorded",
+        feedback_answered: "Feedback answered",
+      },
       payment_plan: {
         created: "Payment plan made",
         revised: "Payment plan revised",
@@ -13938,6 +14021,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory: "Inventory",
       staff: "Staff and roles",
       hr: "HR and payroll",
+      customers: "Customers and marketing",
       settings: "Settings and system",
     },
     auditSubject: {
@@ -13991,6 +14075,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       gib_document: "e-Arşiv/e-Fatura document",
       kvkk_retention_policy: "Retention period",
       kvkk_request: "KVKK request",
+      crm_account: "Customer account",
+      crm_segment: "Segment",
+      crm_campaign: "Campaign",
+      crm_interaction: "Interaction",
+      crm_feedback: "Feedback",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14272,6 +14361,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "People",
       hr: "HR & Payroll",
       analytics: "Analytics",
+      crm: "Customers",
       portfolio: "All Properties",
       configuration: "Configuration",
       integrations: "Integrations",
@@ -14293,6 +14383,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "Staff records, shifts and permissions.",
       hr: "Staff contracts, weekly shift rota, leave and monthly payroll.",
       analytics: "Occupancy, revenue and operational reporting.",
+      crm: "Corporate and agency accounts, marketing consent, segments, campaigns and guest feedback.",
       "data-export":
         "On-demand and scheduled data exports, records and downloads.",
     },
@@ -15387,6 +15478,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageKbs: "إعداد بلاغات هوية النزلاء للشرطة (KBS) وتسجيلها",
         manageGib: "إصدار مستندات e-Arşiv وe-Fatura وإلغاؤها",
         manageKvkk: "إدارة مدد الاحتفاظ وطلبات KVKK",
+        viewCrm: "عرض حسابات العملاء والموافقات والحملات",
+        manageCrm: "إدارة حسابات العملاء والشرائح والتفاعلات",
+        sendCampaigns: "إرسال الحملات",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
@@ -16483,6 +16577,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     featureConfig: featureConfigMessages.ar,
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
+    crm: crmMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
     compliance: complianceMessages.ar,
@@ -18927,6 +19022,24 @@ export const messages: Record<SupportedLocale, Messages> = {
         payment_recorded: "سُجّلت دفعة لمورّد",
         bill_voided: "أُلغيت فاتورة مورّد",
       },
+      crm: {
+        account_created: "فُتح حساب عميل",
+        account_updated: "تغيّر حساب عميل",
+        account_guest_linked: "رُبط نزيل بحساب",
+        account_guest_unlinked: "فُصل نزيل عن حساب",
+        account_group_linked: "رُبط حجز جماعي بحساب",
+        account_group_unlinked: "فُصل حجز جماعي عن حساب",
+        consent_recorded: "سُجّلت موافقة التسويق",
+        segment_created: "أُنشئت شريحة",
+        segment_updated: "تغيّرت شريحة",
+        campaign_created: "أُنشئت حملة",
+        campaign_updated: "تغيّرت حملة",
+        campaign_cancelled: "أُلغيت حملة",
+        campaign_sent: "أُرسلت حملة",
+        interaction_recorded: "سُجّل تفاعل",
+        feedback_recorded: "سُجّلت ملاحظة",
+        feedback_answered: "أُجيب على ملاحظة",
+      },
       payment_plan: {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
@@ -18953,6 +19066,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       inventory: "المخزون",
       staff: "الفريق والأدوار",
       hr: "الموارد البشرية والرواتب",
+      customers: "العملاء والتسويق",
       settings: "الإعدادات والنظام",
     },
     auditSubject: {
@@ -19006,6 +19120,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       gib_document: "مستند e-Arşiv/e-Fatura",
       kvkk_retention_policy: "مدة الاحتفاظ",
       kvkk_request: "طلب KVKK",
+      crm_account: "حساب عميل",
+      crm_segment: "شريحة",
+      crm_campaign: "حملة",
+      crm_interaction: "تفاعل",
+      crm_feedback: "ملاحظة",
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -19289,6 +19408,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "الفريق",
       hr: "الموارد البشرية",
       analytics: "التحليلات",
+      crm: "العملاء",
       portfolio: "كل المنشآت",
       configuration: "الإعدادات",
       integrations: "التكاملات",
@@ -19309,6 +19429,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       people: "سجلات الموظفين والورديات والصلاحيات.",
       hr: "عقود الموظفين وجدول الورديات الأسبوعي والإجازات والرواتب الشهرية.",
       analytics: "تقارير الإشغال والإيرادات والتشغيل.",
+      crm: "حسابات الشركات والوكالات وموافقة التسويق والشرائح والحملات وملاحظات النزلاء.",
       "data-export":
         "تصدير البيانات عند الطلب وفق جداول زمنية، والسجلات والتنزيلات.",
     },

@@ -29,6 +29,7 @@ const ALL: SubjectReach = {
   ledger: true,
   inventory: true,
   compliance: true,
+  crm: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -77,6 +78,10 @@ const OPENS: Record<string, string> = {
   gib_document: "/en/compliance?property=p1&tab=gib",
   kvkk_retention_policy: "/en/compliance?property=p1&tab=kvkk",
   kvkk_request: "/en/compliance?property=p1&tab=kvkk",
+  crm_account: "/en/crm?property=p1&account=s1",
+  crm_segment: "/en/crm?property=p1&tab=consent",
+  crm_campaign: "/en/crm?property=p1&tab=campaigns",
+  crm_feedback: "/en/crm?property=p1&tab=feedback",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [
@@ -88,6 +93,7 @@ const OPENS_NOWHERE = [
   "folio_transfer",
   "task",
   "shift_handover",
+  "crm_interaction",
 ];
 
 describe("a record's subject opens where it lives", () => {

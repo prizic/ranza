@@ -8,6 +8,7 @@ import {
   Boxes,
   Briefcase,
   Building2,
+  Contact,
   CalendarCheck,
   CalendarDays,
   CalendarRange,
@@ -439,6 +440,21 @@ export const SCREENS: Screen[] = [
     module: "analytics",
     icon: BarChart3,
     blueprint: "5.14",
+    built: true,
+    section: "management",
+  },
+  {
+    segment: "crm",
+    // Not organization-wide as the ledger is: accounts and consent belong to the
+    // Organization and say so on the screen for a role that reaches some
+    // Properties, but that role still reads its own Properties' feedback,
+    // segments and campaigns (CR-S2-07, CR-S7-06, ADR 0080).
+    capability: "crm",
+    permission: "crm.view",
+    requires: "crm",
+    module: "crm",
+    icon: Contact,
+    blueprint: "5.12",
     built: true,
     section: "management",
   },

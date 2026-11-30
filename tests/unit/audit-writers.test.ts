@@ -109,6 +109,13 @@ const SQL_AUDIT_CASE =
 const SQL_INVENTORY_AUDIT_CALL =
   /inventory\.record_audit\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'[^;]*?jsonb_build_object\(([^;]*?)\)\);/g;
 
+/**
+ * CRM's definers record through one helper, `app.crm_record(organization,
+ * action, subject_type, ...)`, so the action is its second argument (ADR 0080).
+ */
+const SQL_CRM_RECORD =
+  /app\.crm_record\(\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+
 function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
@@ -122,6 +129,7 @@ function actionsWrittenBySql(): string[] {
   return migrationSources().flatMap((sql) => [
     ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
+    ...[...sql.matchAll(SQL_CRM_RECORD)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
       match[1]!,
       match[2]!,

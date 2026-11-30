@@ -222,6 +222,9 @@ const en = {
       recorded: "Recorded {date}.",
       grant: "Record consent",
       withdraw: "Record withdrawal",
+      logNote:
+        "Campaigns obey the consent log, not this switch: a Guest is written to only when the log records their agreement.",
+      logLink: "Open the consent log",
     },
     hold: {
       title: "Legal hold",
@@ -586,6 +589,9 @@ const tr: GuestsMessages = {
       recorded: "{date} tarihinde kaydedildi.",
       grant: "Onayı kaydet",
       withdraw: "Geri çekmeyi kaydet",
+      logNote:
+        "Kampanyalar bu anahtara değil izin günlüğüne uyar: Misafire yalnızca günlükte onayı kayıtlıysa yazılır.",
+      logLink: "İzin günlüğünü aç",
     },
     hold: {
       title: "Yasal tutma",
@@ -944,6 +950,9 @@ const ar: GuestsMessages = {
       recorded: "سُجلت في {date}.",
       grant: "تسجيل الموافقة",
       withdraw: "تسجيل السحب",
+      logNote:
+        "تلتزم الحملات بسجل الموافقة لا بهذا المفتاح: لا يُراسَل الضيف إلا إذا سجّل السجل موافقته.",
+      logLink: "افتح سجل الموافقة",
     },
     hold: {
       title: "الحجز القانوني",

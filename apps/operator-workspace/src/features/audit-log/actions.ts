@@ -202,6 +202,22 @@ export const KNOWN_ACTIONS = [
   "inventory.stock_count_started",
   "inventory.stock_count_posted",
   "inventory.stock_count_cancelled",
+  "crm.account_created",
+  "crm.account_updated",
+  "crm.account_guest_linked",
+  "crm.account_guest_unlinked",
+  "crm.account_group_linked",
+  "crm.account_group_unlinked",
+  "crm.consent_recorded",
+  "crm.segment_created",
+  "crm.segment_updated",
+  "crm.campaign_created",
+  "crm.campaign_updated",
+  "crm.campaign_cancelled",
+  "crm.campaign_sent",
+  "crm.interaction_recorded",
+  "crm.feedback_recorded",
+  "crm.feedback_answered",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -220,6 +236,7 @@ export const AUDIT_AREAS = [
   "inventory",
   "staff",
   "hr",
+  "customers",
   "settings",
 ] as const;
 
@@ -279,6 +296,7 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   ledger: "money",
   ar: "money",
   ap: "money",
+  crm: "customers",
 };
 
 /** Which heading an action is listed under; the system's own when it has no other. */
@@ -337,6 +355,11 @@ export const KNOWN_SUBJECTS = [
   "gib_document",
   "kvkk_retention_policy",
   "kvkk_request",
+  "crm_account",
+  "crm_segment",
+  "crm_campaign",
+  "crm_interaction",
+  "crm_feedback",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

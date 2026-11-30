@@ -143,6 +143,7 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
       overdueNotice:
         "Taksit tarihi geçmiş {count, plural, other {# öğrenci}}. Toplam borç değil, yalnızca geciken tutar.",
     },
+    crm: { segment: { guestTypes: { resident: "Öğrenciler" } } },
     analytics: {
       month: {
         residentNights: "Öğrenci geceleri",
@@ -308,6 +309,7 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
       overdueNotice:
         "{count, plural, one {# student has} other {# students have}} an instalment past its date. This is the money overdue, not the money owed in all.",
     },
+    crm: { segment: { guestTypes: { resident: "Students" } } },
     analytics: {
       month: {
         residentNights: "Student nights",
@@ -465,6 +467,7 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
       overdueNotice:
         "{count, plural, one {طالب واحد فات موعد قسطه} two {طالبان فات موعد قسطهما} few {# طلاب فات موعد قسطهم} many {# طالبًا فات موعد قسطهم} other {# طالب فات موعد قسطهم}}. هذا هو المبلغ المتأخر لا ما يُستحق في المجمل.",
     },
+    crm: { segment: { guestTypes: { resident: "الطلاب" } } },
     analytics: {
       month: {
         residentNights: "ليالي الطلاب",

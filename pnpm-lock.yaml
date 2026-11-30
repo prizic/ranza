@@ -208,6 +208,9 @@ importers:
       '@ranza/core':
         specifier: workspace:*
         version: link:../../packages/ranza/core
+      '@ranza/crm':
+        specifier: workspace:*
+        version: link:../../packages/ranza/crm
       '@ranza/data-export':
         specifier: workspace:*
         version: link:../../packages/ranza/data-export
@@ -566,6 +569,12 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+
+  packages/ranza/crm:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
 
   packages/ranza/data-export:
     dependencies:

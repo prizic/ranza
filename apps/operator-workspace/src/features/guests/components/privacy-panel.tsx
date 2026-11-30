@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type { GuestHistory, GuestPrivacy } from "@ranza/guests";
 import { formatDate, type SupportedLocale } from "@ranza/i18n";
@@ -47,10 +48,13 @@ function blockersOf(privacy: GuestPrivacy, history: GuestHistory): Blocker[] {
  */
 export function PrivacyPanel({
   guestId,
+  consentLogHref,
   history,
   locale,
   privacy,
 }: {
+  /** Where this Guest's consent log is read, for a viewer who may read it. */
+  consentLogHref: string | null;
   guestId: string;
   history: GuestHistory;
   locale: SupportedLocale;
@@ -64,6 +68,7 @@ export function PrivacyPanel({
   return (
     <div className="grid gap-8">
       <ConsentForm
+        consentLogHref={anonymized ? null : consentLogHref}
         date={
           privacy.consentRecordedAt ? date(privacy.consentRecordedAt) : null
         }
@@ -129,12 +134,14 @@ function validReason(reason: string): boolean {
 }
 
 function ConsentForm({
+  consentLogHref,
   date,
   disabled,
   guestId,
   locale,
   marketingConsent,
 }: {
+  consentLogHref: string | null;
   date: string | null;
   disabled: boolean;
   guestId: string;
@@ -156,6 +163,18 @@ function ConsentForm({
         {marketingConsent ? t("privacy.consent.on") : t("privacy.consent.off")}
         {date ? ` ${t("privacy.consent.recorded", { date })}` : ""}
       </p>
+      {consentLogHref ? (
+        <p className="m-0 text-sm text-muted-foreground">
+          {t("privacy.consent.logNote")}{" "}
+          <Link
+            className="underline underline-offset-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            href={consentLogHref}
+            prefetch={false}
+          >
+            {t("privacy.consent.logLink")}
+          </Link>
+        </p>
+      ) : null}
       {disabled ? null : (
         <>
           <ReasonField

@@ -28,6 +28,7 @@ export interface SubjectReach {
   ledger: boolean;
   inventory: boolean;
   compliance: boolean;
+  crm: boolean;
 }
 
 export function subjectHref(
@@ -54,6 +55,14 @@ export function subjectHref(
       return reach.ledger ? here("ledger", "&tab=receivables") : null;
     case "ap_bill":
       return reach.ledger ? here("ledger", "&tab=payables") : null;
+    case "crm_account":
+      return reach.crm ? here("crm", `&account=${subjectId}`) : null;
+    case "crm_segment":
+      return reach.crm ? here("crm", "&tab=consent") : null;
+    case "crm_campaign":
+      return reach.crm ? here("crm", "&tab=campaigns") : null;
+    case "crm_feedback":
+      return reach.crm ? here("crm", "&tab=feedback") : null;
     case "property":
     case "organization":
     case "tax_rule":
