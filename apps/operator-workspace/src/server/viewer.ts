@@ -20,6 +20,7 @@ import type {
   CapabilityRef,
   Denial,
   EntitledProperty,
+  OnboardingChecklist,
   PropertySettings,
 } from "@ranza/core";
 import { ATTENDANCE_CAPABILITY, type RollCall } from "@ranza/attendance";
@@ -1459,6 +1460,21 @@ export async function auditRecord(
   const viewer = await currentViewer();
   if (!viewer) return null;
   return getComposition().core.auditRecord(viewer.userId, propertyId, recordId);
+}
+
+/** Re-exported so a page reaches package values only through `server/`. */
+export { ONBOARDING_STATUSES } from "@ranza/core";
+
+/**
+ * The go-live checklist of a Property (IMP-DEF-03): what the system sees beside
+ * what a person has signed off. Not `cache`d: saving a step changes it.
+ */
+export async function onboardingChecklist(
+  propertyId: string,
+): Promise<OnboardingChecklist | null> {
+  const viewer = await currentViewer();
+  if (!viewer) return null;
+  return getComposition().core.onboardingChecklist(viewer.userId, propertyId);
 }
 
 /**

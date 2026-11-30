@@ -32,6 +32,15 @@ import { FOLIO_TABS, parseFolioTab } from "../../../../features/finance/derive";
 import { owedAcrossFolios } from "../../../../lib/owed";
 import { FolioNotFound } from "../../../../features/finance/components/folio-not-found";
 import { OverdueResidents } from "../../../../features/finance/components/overdue-residents";
+import { ShiftPanel } from "../../../../features/finance/components/shift-panel";
+import {
+  chargeItemsAt,
+  currencyOfProperty,
+  depositOfStay,
+  shiftsAt,
+  stayFolios,
+  taxRulesAt,
+} from "../../../../server/billing-reads";
 
 /**
  * Finance: what each Stay at a Property has accrued, and the charges on one.
@@ -140,6 +149,15 @@ export default async function FinancePage({
     const mayReadHistory = (
       await permittedProperties(AUDIT_READ_PERMISSION)
     ).some((reachable) => reachable.propertyId === selected.propertyId);
+    const mayManage = (await permittedProperties("finance.manage_folio")).some(
+      (reachable) => reachable.propertyId === selected.propertyId,
+    );
+    const [siblings, items, rules, deposit] = await Promise.all([
+      stayFolios(selected.stayId),
+      chargeItemsAt(selected.propertyId),
+      taxRulesAt(selected.propertyId),
+      depositOfStay(selected.stayId),
+    ]);
     const mayOpenReservation = (
       await screenProperties(gateOf("reservations"))
     ).some((reachable) => reachable.propertyId === selected.propertyId);
@@ -160,6 +178,21 @@ export default async function FinancePage({
               ? `${localizeHref(locale, "departures")}?property=${selected.propertyId}`
               : null
           }
+          billing={{
+            items,
+            rules,
+            siblings,
+            deposit,
+            switchBaseHref: `${localizeHref(locale, "finance")}?property=${selected.propertyId}`,
+            receiptHref:
+              mayManage || mayPostPayment
+                ? `${localizeHref(locale, "finance")}/${selected.folioId}/receipt?property=${selected.propertyId}`
+                : null,
+            mayAdjust: mayReverseCharge,
+            mayRefund: mayReversePayment,
+            mayManage,
+            mayRecordDeposit: mayPostPayment,
+          }}
           folio={selected}
           locale={locale}
           mayOpenReservation={mayOpenReservation}
@@ -238,6 +271,7 @@ export default async function FinancePage({
           </p>
         ) : null}
       </div>
+      {await shiftSection(locale, property.propertyId, property.timezone)}
       <FoliosTable
         allHref={financeHref}
         folioHref={tabHrefs[tab]}
@@ -277,5 +311,41 @@ async function overdueBookingHrefs(
         resident.reservationId,
         `${listHref}&open=${resident.reservationId}`,
       ]),
+  );
+}
+
+/**
+ * The viewer's drawer, for a viewer who takes payments here: a cashier's own
+ * shift, or everybody's where they manage Folios. Nothing for a role that
+ * takes no money (ADR 0072).
+ */
+async function shiftSection(
+  locale: SupportedLocale,
+  propertyId: string,
+  timeZone: string,
+) {
+  const mayTakeCash = (await permittedProperties(POST_PAYMENT_PERMISSION)).some(
+    (reachable) => reachable.propertyId === propertyId,
+  );
+  if (!mayTakeCash) return null;
+  const manages = (await permittedProperties("finance.manage_folio")).some(
+    (reachable) => reachable.propertyId === propertyId,
+  );
+  const [currency, shifts] = await Promise.all([
+    currencyOfProperty(propertyId),
+    shiftsAt(propertyId, manages),
+  ]);
+  if (!currency) return null;
+  return (
+    <div className="mt-6 mb-8">
+      <ShiftPanel
+        all={manages}
+        currency={currency}
+        locale={locale}
+        propertyId={propertyId}
+        shifts={shifts}
+        timeZone={timeZone}
+      />
+    </div>
   );
 }

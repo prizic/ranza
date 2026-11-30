@@ -66,7 +66,16 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 /**
  * A charge, a payment, or the reversal that cancels one.
  */
-export type FolioLineType = "charge" | "payment" | "reversal";
+export type FolioLineType =
+  | "charge"
+  | "tax"
+  | "discount"
+  | "credit"
+  | "payment"
+  | "refund"
+  | "reversal"
+  | "transfer_out"
+  | "transfer_in";
 
 /**
  * Money, as this product holds it.
@@ -87,8 +96,14 @@ export interface FolioLine {
   lineType: FolioLineType;
   description: string;
   amountMinor: number;
-  /** Payment method when lineType is 'payment'; null otherwise. */
-  paymentMethod: PaymentMethod | null;
+  /** Payment method when lineType is 'payment' or 'refund'; null otherwise. */
+  paymentMethod: PaymentMethod | "deposit" | null;
+  /** A tax or discount line names the charge it belongs to; null otherwise. */
+  parentLineId: string | null;
+  /** Names both halves of a transfer, so the pair can be reversed together. */
+  transferPairId: string | null;
+  /** What a charge was for, from the catalogue; null for an uncategorised one. */
+  chargeCategory: string | null;
   /** The line this one cancels, on a reversal. Null on a charge or payment. */
   reversesLineId: string | null;
   /** Whether a later line has already cancelled this one. */
@@ -138,6 +153,12 @@ export interface FolioSummary {
   reference: string | null;
   stayType: "guest" | "resident";
   status: FolioStatus;
+  /** "Primary" for the Stay's own Folio; a split Folio carries its own label. */
+  folioLabel: string;
+  /** Who a split Folio bills, when it is not the Guest; null on a primary Folio. */
+  billingPartyName: string | null;
+  /** The Stay's own Folio. A split Folio is never what check-out settles. */
+  isPrimary: boolean;
   /** ISO 4217, copied from the Property when the Folio opened. */
   currency: string;
   /**
@@ -231,4 +252,122 @@ export class FolioAmountError extends FolioWriteError {
     super(message);
     this.name = "FolioAmountError";
   }
+}
+
+/**
+ * A billing rule said no, and which one (ADR 0072).
+ *
+ * Still a `FolioWriteError`, so a caller that only needs "it was refused" is
+ * unchanged. The rule travels because a screen can say something useful about
+ * it ("more than was paid") without confirming anything the caller could not
+ * already see: every one of these is raised after the access checks passed.
+ */
+export class FolioRuleError extends FolioWriteError {
+  constructor(
+    message: string,
+    readonly rule:
+      | "input"
+      | "cap"
+      | "unavailable"
+      | "scope"
+      | "done"
+      | "dependent"
+      | "shift"
+      | "readiness",
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
+    this.name = "FolioRuleError";
+  }
+}
+
+/** A tax rule a Property keeps (ADR 0072): basis points, inclusive or exclusive. */
+export interface TaxRule {
+  id: string;
+  propertyId: string;
+  code: string;
+  name: string;
+  taxType: "vat" | "accommodation_tax" | "city_tax" | "other";
+  /** Basis points: 10% is 1000. */
+  rateBps: number;
+  isInclusive: boolean;
+  appliesToCategory: "room" | "incidental" | "all";
+  isActive: boolean;
+}
+
+export const CHARGE_CATEGORIES = [
+  "minibar",
+  "laundry",
+  "parking",
+  "extra_bed",
+  "key_card",
+  "dining",
+  "other",
+] as const;
+export type ChargeCategory = (typeof CHARGE_CATEGORIES)[number];
+
+/** A thing the desk can charge for by name (RANZ-80). */
+export interface ChargeItem {
+  id: string;
+  propertyId: string;
+  code: string;
+  name: string;
+  category: ChargeCategory;
+  defaultAmountMinor: number;
+  currency: string;
+  taxRuleId: string | null;
+  isActive: boolean;
+}
+
+/** What a taxed charge came to, as the database split it. */
+export interface TaxedCharge {
+  chargeLineId: string;
+  taxLineId: string | null;
+  netMinor: number;
+  taxMinor: number;
+}
+
+export type AdjustmentKind = "discount" | "credit";
+
+export interface ReceiptIssue {
+  receiptId: string;
+  receiptNumber: string;
+  issuedAt: Date;
+  balanceMinor: number;
+}
+
+export type DepositEventType =
+  "captured" | "deducted" | "refunded" | "applied_to_folio";
+
+export interface DepositEvent {
+  id: string;
+  eventType: DepositEventType;
+  amountMinor: number;
+  paymentMethod: PaymentMethod | null;
+  reason: string | null;
+  recordedAt: Date;
+}
+
+/** What a Stay's deposit stands at: derived from its events, stored nowhere. */
+export interface DepositSummary {
+  stayId: string;
+  currency: string;
+  heldMinor: number;
+  events: readonly DepositEvent[];
+}
+
+export interface CashierShift {
+  id: string;
+  propertyId: string;
+  currency: string;
+  status: "open" | "closed";
+  openedAt: Date;
+  openingFloatMinor: number;
+  closedAt: Date | null;
+  expectedCashMinor: number | null;
+  countedCashMinor: number | null;
+  varianceMinor: number | null;
+  closeNote: string | null;
+  /** Cash the drawer should hold now, for an open shift. */
+  expectedNowMinor: number | null;
 }

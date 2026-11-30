@@ -128,6 +128,24 @@ export const KNOWN_ACTIONS = [
   "import.finished",
   "import.stopped",
   "import.discarded",
+  "folio.refund_posted",
+  "folio.discount_posted",
+  "folio.credit_posted",
+  "folio.split_opened",
+  "folio.charge_transferred",
+  "folio.transfer_reversed",
+  "folio.receipt_issued",
+  "tax_rule.created",
+  "tax_rule.changed",
+  "charge_item.created",
+  "charge_item.changed",
+  "deposit.captured",
+  "deposit.deducted",
+  "deposit.refunded",
+  "deposit.applied_to_folio",
+  "cashier_shift.opened",
+  "cashier_shift.closed",
+  "onboarding.step_saved",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -157,6 +175,11 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   business_day: "bookings",
   folio: "money",
   payment_plan: "money",
+  tax_rule: "money",
+  charge_item: "money",
+  deposit: "money",
+  cashier_shift: "money",
+  onboarding: "settings",
   price_list: "money",
   unit: "rooms",
   housekeeping: "rooms",
@@ -213,6 +236,11 @@ export const KNOWN_SUBJECTS = [
   "import",
   "guest",
   "booking_group",
+  "tax_rule",
+  "charge_item",
+  "folio_transfer",
+  "cashier_shift",
+  "onboarding_step",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

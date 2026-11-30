@@ -38,3 +38,14 @@ export type {
 } from "./contracts";
 export type { AuditLocation, AuditNames } from "./audit-log";
 export { MIN_SEARCH_LENGTH, SEARCH_MATCH_LIMIT } from "./audit-log";
+export {
+  ONBOARDING_STATUSES,
+  ONBOARDING_STEPS,
+  OnboardingRefusedError,
+} from "./onboarding";
+export type {
+  OnboardingChecklist,
+  OnboardingStatus,
+  OnboardingStep,
+  OnboardingStepKey,
+} from "./onboarding";

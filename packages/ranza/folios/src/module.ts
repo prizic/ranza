@@ -10,8 +10,8 @@ import {
   type FolioLine,
   type FolioSummary,
   type Payment,
-  type PaymentMethod,
 } from "./contracts";
+import { createBillingFunctions } from "./billing";
 import type { FoliosDeps } from "./ports";
 import { CLOSURE_REFUSED, raisedOneOf, REVERSAL_REFUSED } from "./refusals";
 import {
@@ -62,6 +62,9 @@ interface SummaryRow {
   reference: string | null;
   stayType: "guest" | "resident";
   status: "open" | "closed";
+  folioLabel: string;
+  billingPartyName: string | null;
+  isPrimary: boolean;
   currency: string;
   guestName: string;
   unitName: string;
@@ -83,10 +86,13 @@ interface SummaryRow {
 
 interface LineRow {
   lineId: string;
-  lineType: "charge" | "payment" | "reversal";
+  lineType: FolioLine["lineType"];
   description: string;
   amountMinor: string;
-  paymentMethod: PaymentMethod | null;
+  paymentMethod: FolioLine["paymentMethod"];
+  parentLineId: string | null;
+  transferPairId: string | null;
+  chargeCategory: string | null;
   reversesLineId: string | null;
   reversed: boolean;
   postedAt: Date;
@@ -109,6 +115,9 @@ function toSummary(row: SummaryRow): FolioSummary {
     reference: row.reference,
     stayType: row.stayType,
     status: row.status,
+    folioLabel: row.folioLabel,
+    billingPartyName: row.billingPartyName,
+    isPrimary: row.isPrimary,
     currency: row.currency.trim(),
     guestName: row.guestName,
     unitName: row.unitName,
@@ -137,6 +146,9 @@ function toLine(row: LineRow): FolioLine {
     description: row.description,
     amountMinor: Number(row.amountMinor),
     paymentMethod: row.paymentMethod,
+    parentLineId: row.parentLineId,
+    transferPairId: row.transferPairId,
+    chargeCategory: row.chargeCategory,
     reversesLineId: row.reversesLineId,
     reversed: row.reversed,
     postedAt: row.postedAt,
@@ -179,6 +191,9 @@ function folioQuery(
       reservation.reference                 as "reference",
       stay.stay_type                        as "stayType",
       folio.status                          as "status",
+      folio.folio_label                     as "folioLabel",
+      folio.billing_party_name              as "billingPartyName",
+      folio.is_primary                      as "isPrimary",
       folio.currency                        as "currency",
       coalesce(guest.full_name, '')         as "guestName",
       -- A bed by its room and its own name, "401 · A", as the desk says it
@@ -189,13 +204,21 @@ function folioQuery(
       -- What was charged and what was paid, each net of its reversals, so the
       -- two and the balance can be read off one bill (FIN-03). A reversal
       -- belongs to the kind of line it cancels.
+      -- Charged is everything that adds to or takes off what is owed: charge,
+      -- tax, discount, credit and a transfer in or out. Paid is money in and
+      -- money back: a refund is the negative of a payment. charged - paid is
+      -- the balance, whatever mix of line types the Folio holds (ADR 0072).
       coalesce(sum(line.amount_minor) filter (
-        where line.line_type = 'charge'
-           or (line.line_type = 'reversal' and original.line_type = 'charge')
+        where line.line_type in ('charge', 'tax', 'discount', 'credit',
+                                 'transfer_out', 'transfer_in')
+           or (line.line_type = 'reversal'
+               and original.line_type in ('charge', 'tax', 'discount', 'credit',
+                                          'transfer_out', 'transfer_in'))
       ), 0)::text                           as "chargedMinor",
       coalesce(-sum(line.amount_minor) filter (
-        where line.line_type = 'payment'
-           or (line.line_type = 'reversal' and original.line_type = 'payment')
+        where line.line_type in ('payment', 'refund')
+           or (line.line_type = 'reversal'
+               and original.line_type in ('payment', 'refund'))
       ), 0)::text                           as "paidMinor",
       coalesce(sum(line.amount_minor), 0)::text as "balanceMinor",
       count(line.id)::int                   as "lineCount",
@@ -349,6 +372,27 @@ export function createFoliosModule(deps: FoliosDeps) {
   }
 
   /**
+   * Every Folio a Stay holds, the primary first: the switcher on the Finance
+   * screen (ADR 0072). A Stay that was never split has the one.
+   */
+  async function foliosOfStay(
+    userId: string,
+    stayId: string,
+  ): Promise<FolioSummary[]> {
+    const rows = await withOrganizationContext(deps.db, { userId }, (tx) =>
+      tx.$queryRawUnsafe<SummaryRow[]>(
+        `select page.*
+           from (${folioQuery("folio.stay_id = $1::uuid")}) as page
+          order by page."isPrimary" desc, page."folioLabel", page."folioId"`,
+        stayId,
+        FOLIO_CAPABILITY.moduleKey,
+        FOLIO_CAPABILITY.capabilityKey,
+      ),
+    );
+    return rows.map(toSummary);
+  }
+
+  /**
    * Charges posted at a Property on its business date, less their reversals
    * (TD-S3-02): what the day has put on Guests' accounts so far.
    *
@@ -379,9 +423,9 @@ export function createFoliosModule(deps: FoliosDeps) {
           left join public.folio_lines as original
             on original.id = line.reverses_line_id
          where line.property_id = ${propertyId}::uuid
-           and (line.line_type = 'charge'
+           and (line.line_type in ('charge', 'tax', 'discount', 'credit')
                 or (line.line_type = 'reversal'
-                    and original.line_type = 'charge'))
+                    and original.line_type in ('charge', 'tax', 'discount', 'credit')))
            -- A business day is at most 25 hours of wall clock, so nothing
            -- posted earlier than this can fall on today; the bound spares the
            -- function call on every line the Property has ever had.
@@ -432,6 +476,9 @@ export function createFoliosModule(deps: FoliosDeps) {
                 line.description        as "description",
                 line.amount_minor::text as "amountMinor",
                 line.payment_method     as "paymentMethod",
+                line.parent_line_id     as "parentLineId",
+                line.transfer_pair_id   as "transferPairId",
+                line.charge_category    as "chargeCategory",
                 line.reverses_line_id   as "reversesLineId",
                 exists (
                   select 1 from public.folio_lines as cancelling
@@ -603,7 +650,7 @@ export function createFoliosModule(deps: FoliosDeps) {
               original.id
             from public.folio_lines as original
             where original.id = ${lineId}::uuid
-              and original.line_type in ('charge', 'payment')
+              and original.line_type <> 'reversal'
             returning id, folio_id, organization_id, property_id, amount_minor,
                       reverses_line_id
           )
@@ -731,8 +778,10 @@ export function createFoliosModule(deps: FoliosDeps) {
   }
 
   return {
+    ...createBillingFunctions(deps),
     listFolios,
     listFolioPage,
+    foliosOfStay,
     chargesPostedToday,
     folioDetail,
     folioCurrency,

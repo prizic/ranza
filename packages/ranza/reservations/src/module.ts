@@ -619,6 +619,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
            and stay.status = 'in_house'
           left join public.folios as folio
             on folio.stay_id = stay.id
+           and folio.is_primary
            and folio.status = 'open'
           -- Somebody else in the room: at most one, because one in-house Stay
           -- per Unit is unique (ADR 0033).
@@ -1333,6 +1334,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
           on guest.id = reservation.guest_id
         left join public.folios as folio
           on folio.stay_id = stay.id
+         and folio.is_primary
          and folio.status = 'open'
         cross join (
           select app.property_today(${propertyId}::uuid) as day
@@ -1469,7 +1471,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
                folio.currency                                  as "currency"
         from public.stays as stay
         left join public.folios as folio
-          on folio.stay_id = stay.id and folio.status = 'open'
+          on folio.stay_id = stay.id and folio.is_primary and folio.status = 'open'
         where stay.id = ${stayId}::uuid
           and stay.status = 'in_house'
       `;
@@ -1999,6 +2001,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
          and stay.status in ('in_house', 'departed')
         left join public.folios as folio
           on folio.stay_id = stay.id
+         and folio.is_primary
          and folio.status = 'open'
          and stay.status = 'in_house'
         cross join lateral (
@@ -4072,7 +4075,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
             left join public.guests as guest
               on guest.id = reservation.guest_id
             left join public.folios as folio
-              on folio.stay_id = stay.id
+              on folio.stay_id = stay.id and folio.is_primary
             -- The nights a Stay holds are the database's to say, not this
             -- read's: app.stay_holds is what unit_holds_one_occupancy refuses
             -- bookings against, so the calendar and the refusal agree.

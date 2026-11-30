@@ -41,8 +41,13 @@ export function subjectHref(
       return reach.finance ? here("finance", `&folio=${subjectId}`) : null;
     case "accommodation_unit":
       return reach.rooms ? here("rooms", `&unit=${subjectId}`) : null;
+    case "cashier_shift":
+      return reach.finance ? here("finance") : null;
     case "property":
     case "organization":
+    case "tax_rule":
+    case "charge_item":
+    case "onboarding_step":
       return reach.configuration ? here("configuration") : null;
     case "data_export":
       return reach.dataExport

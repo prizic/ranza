@@ -26,6 +26,9 @@ const actions = {
   discardImport: vi.fn(),
 };
 vi.mock("../../apps/operator-workspace/src/server/imports", () => actions);
+vi.mock("../../apps/operator-workspace/src/server/import-invites", () => ({
+  inviteImportedResidents: vi.fn(),
+}));
 
 const { ImportDetailView } =
   await import("../../apps/operator-workspace/src/features/imports/components/import-detail");

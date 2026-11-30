@@ -403,6 +403,29 @@ export async function readMoney(
         from dated as line
         join dated as original on original.id = line.reverses_line_id
        where line.line_type = 'reversal' and original.line_type = 'payment'
+      -- A refund is money handed back, so it takes from what was collected; it
+      -- is not revenue lost. Tax is what the Property owes the state and a
+      -- transfer moves a charge between Folios, so neither is revenue here
+      -- (ADR 0072). A discount or credit takes from what the Property earned.
+      union all
+      select line.day, 'payment', line.payment_method, -line.amount_minor
+        from dated as line
+       where line.line_type = 'refund'
+      union all
+      select line.day, 'payment', original.payment_method, -line.amount_minor
+        from dated as line
+        join dated as original on original.id = line.reverses_line_id
+       where line.line_type = 'reversal' and original.line_type = 'refund'
+      union all
+      select line.day, 'other', null::text, line.amount_minor
+        from dated as line
+       where line.line_type in ('discount', 'credit')
+      union all
+      select line.day, 'other', null::text, line.amount_minor
+        from dated as line
+        join dated as original on original.id = line.reverses_line_id
+       where line.line_type = 'reversal'
+         and original.line_type in ('discount', 'credit')
     )
     select to_char(attributed.day, 'YYYY-MM-DD') as "day",
            attributed.kind as "kind",

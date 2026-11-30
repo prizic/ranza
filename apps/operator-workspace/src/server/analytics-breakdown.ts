@@ -507,7 +507,7 @@ export async function readDayStays(
            case when ${mayReadMoney}::boolean
                 then (select folio.id::text from public.folios as folio
                        where folio.stay_id = stay.id
-                       order by folio.status = 'open' desc, folio.created_at
+                       order by folio.is_primary desc, folio.status = 'open' desc, folio.created_at
                        limit 1)
            end as "folioId"
       from public.stays as stay

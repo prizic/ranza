@@ -4,7 +4,9 @@ export type { FoliosDeps } from "./ports";
 export {
   BILLING_MODULE,
   FOLIO_CAPABILITY,
+  CHARGE_CATEGORIES,
   FolioAmountError,
+  FolioRuleError,
   FolioWriteError,
   PAYMENT_METHODS,
   POST_CHARGE_PERMISSION,
@@ -13,7 +15,17 @@ export {
   REVERSE_PAYMENT_PERMISSION,
 } from "./contracts";
 export type {
+  AdjustmentKind,
+  CashierShift,
   Charge,
+  ChargeCategory,
+  ChargeItem,
+  DepositEvent,
+  DepositEventType,
+  DepositSummary,
+  ReceiptIssue,
+  TaxRule,
+  TaxedCharge,
   FolioDetail,
   FolioLine,
   FolioLineType,

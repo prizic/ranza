@@ -246,6 +246,47 @@ export function createImportsModule(deps: ImportsDeps) {
     });
   }
 
+  /**
+   * The bookings an import made, for the Portal invitation that follows it
+   * (IMP-DEF-04): one per imported row whose Guest has an email address and has
+   * not already connected. A Guest with no address is counted and not offered,
+   * so the person running the invitation is told how many cannot be reached.
+   * The uploader's only, as the rows are.
+   */
+  async function residentsToInvite(
+    userId: string,
+    importId: string,
+  ): Promise<{ reservationIds: string[]; withoutEmail: number }> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const [summary] = await summaries(tx, userId, { importId });
+      if (!summary || summary.kind !== "people") {
+        throw new ImportRefusedError();
+      }
+      const rows = await tx.$queryRaw<
+        { reservationId: string; hasEmail: boolean }[]
+      >`
+        select distinct on (guest.id)
+               row.result_id as "reservationId",
+               coalesce(btrim(guest.email), '') <> '' as "hasEmail"
+          from public.import_rows as row
+          join public.reservations as booking on booking.id = row.result_id
+          join public.guests as guest on guest.id = booking.guest_id
+         where row.import_id = ${importId}::uuid
+           and row.state = 'imported'
+           and not exists (
+             select 1 from public.guest_portal_invitations as invitation
+              where invitation.guest_id = guest.id and invitation.status = 'accepted')
+         order by guest.id, row.row_number
+      `;
+      return {
+        reservationIds: rows
+          .filter((r) => r.hasEmail)
+          .map((r) => r.reservationId),
+        withoutEmail: rows.filter((r) => !r.hasEmail).length,
+      };
+    });
+  }
+
   /** staged to importing, by its uploader, with a ready row (IMP-S1-06, IMP-S1-07). */
   async function startImport(userId: string, importId: string): Promise<void> {
     try {
@@ -413,6 +454,7 @@ export function createImportsModule(deps: ImportsDeps) {
     settleRow,
     settleRowWithin,
     stageImport,
+    residentsToInvite,
     startImport,
     stopImport,
   };

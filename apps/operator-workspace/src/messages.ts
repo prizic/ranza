@@ -1038,7 +1038,10 @@ export interface Messages {
   chargeRefused: string;
   addPayment: string;
   paymentMethod: string;
-  paymentMethods: Record<"cash" | "card" | "bank_transfer" | "other", string>;
+  paymentMethods: Record<
+    "cash" | "card" | "bank_transfer" | "deposit" | "other",
+    string
+  >;
   reverse: string;
   reversing: string;
   reversed: string;
@@ -1053,6 +1056,255 @@ export interface Messages {
   folioInHouseNoteResident: string;
 
   /** The Finance screen: the Folio list, a Folio, and the four things done to one. */
+  /** Taxes, discounts, refunds, split bills, receipts, deposits, cashier shifts and the go-live checklist (ADR 0072). */
+  billing: {
+    catalogue: {
+      title: string;
+      item: string;
+      custom: string;
+      description: string;
+      amount: string;
+      tax: string;
+      noTax: string;
+      previewInclusive: string;
+      previewExclusive: string;
+      inclusiveRate: string;
+      exclusiveRate: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    adjust: {
+      title: string;
+      kind: string;
+      discount: string;
+      credit: string;
+      amount: string;
+      reason: string;
+      reasonHint: string;
+      appliesTo: string;
+      wholeBill: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    refund: {
+      title: string;
+      amount: string;
+      upTo: string;
+      method: string;
+      reason: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    split: {
+      title: string;
+      heading: string;
+      label: string;
+      party: string;
+      taxId: string;
+      taxIdHint: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    transfer: {
+      title: string;
+      charge: string;
+      target: string;
+      reason: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    undoTransfer: {
+      title: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+    };
+    switcher: {
+      label: string;
+      primary: string;
+    };
+    lineTypes: {
+      tax: string;
+      discount: string;
+      credit: string;
+      refund: string;
+      transfer_out: string;
+      transfer_in: string;
+      reversal: string;
+    };
+    receipt: {
+      open: string;
+      title: string;
+      number: string;
+      billedTo: string;
+      issued: string;
+      room: string;
+      charges: string;
+      tax: string;
+      discounts: string;
+      paid: string;
+      refunded: string;
+      balance: string;
+      print: string;
+    };
+    deposit: {
+      title: string;
+      note: string;
+      held: string;
+      none: string;
+      event: string;
+      record: string;
+      method: string;
+      reason: string;
+      deductionHint: string;
+      refused: string;
+      submit: string;
+      submitting: string;
+      types: {
+        captured: string;
+        deducted: string;
+        refunded: string;
+        applied_to_folio: string;
+      };
+    };
+    shift: {
+      title: string;
+      intro: string;
+      note: string;
+      openSince: string;
+      expectedNow: string;
+      expectedHint: string;
+      close: string;
+      closeSubmit: string;
+      closing: string;
+      counted: string;
+      noteHint: string;
+      none: string;
+      open: string;
+      openSubmit: string;
+      opening: string;
+      float: string;
+      floatHint: string;
+      refused: string;
+      history: string;
+      closedAt: string;
+      expected: string;
+      variance: string;
+    };
+    config: {
+      title: string;
+      hint: string;
+      rules: string;
+      items: string;
+      noRules: string;
+      noItems: string;
+      name: string;
+      code: string;
+      codeHint: string;
+      rate: string;
+      rateHint: string;
+      type: string;
+      appliesTo: string;
+      category: string;
+      amount: string;
+      off: string;
+      edit: string;
+      addRule: string;
+      editRule: string;
+      addItem: string;
+      editItem: string;
+      inclusive: string;
+      inclusiveHint: string;
+      active: string;
+      activeHint: string;
+      save: string;
+      saving: string;
+      refused: string;
+      taxTypes: {
+        vat: string;
+        accommodation_tax: string;
+        city_tax: string;
+        other: string;
+      };
+      appliesToValues: {
+        room: string;
+        incidental: string;
+        all: string;
+      };
+      categories: {
+        minibar: string;
+        laundry: string;
+        parking: string;
+        extra_bed: string;
+        key_card: string;
+        dining: string;
+        other: string;
+      };
+    };
+    onboarding: {
+      title: string;
+      hint: string;
+      progress: string;
+      detectedYes: string;
+      detectedNo: string;
+      detectedNone: string;
+      signedOff: string;
+      status: string;
+      blocker: string;
+      evidence: string;
+      save: string;
+      saving: string;
+      steps: {
+        org_identity: string;
+        units_configured: string;
+        staff_and_roles: string;
+        branding: string;
+        rates_and_taxes: string;
+        business_day_cutoff: string;
+        data_imported: string;
+        integrations_tested: string;
+        go_live_approved: string;
+      };
+      stepHints: {
+        org_identity: string;
+        units_configured: string;
+        staff_and_roles: string;
+        branding: string;
+        rates_and_taxes: string;
+        business_day_cutoff: string;
+        data_imported: string;
+        integrations_tested: string;
+        go_live_approved: string;
+      };
+      statuses: {
+        not_started: string;
+        in_progress: string;
+        blocked: string;
+        completed: string;
+      };
+      outcome: {
+        refused: string;
+        prerequisites: string;
+        blockerRequired: string;
+      };
+    };
+    invite: {
+      action: string;
+      running: string;
+      hint: string;
+      done: string;
+      withoutEmail: string;
+      remaining: string;
+      refused: string;
+      noAddress: string;
+      none: string;
+    };
+  };
   finance: {
     /** The link to this folio's own records in the Audit log. */
     history: string;
@@ -1125,6 +1377,16 @@ export interface Messages {
       methodRequired: string;
       reasonTooShort: string;
       reasonTooLong: string;
+      overCap: string;
+      unavailable: string;
+      alreadyDone: string;
+      hasDependents: string;
+      shiftState: string;
+      labelRequired: string;
+      partyRequired: string;
+      codeFormat: string;
+      nameRequired: string;
+      kindRequired: string;
     };
     paymentFor: string;
     owesNow: string;
@@ -3289,7 +3551,14 @@ export interface Messages {
       | "payment_posted"
       | "line_reversed"
       | "closed"
-      | "reopened",
+      | "reopened"
+      | "refund_posted"
+      | "discount_posted"
+      | "credit_posted"
+      | "split_opened"
+      | "charge_transferred"
+      | "transfer_reversed"
+      | "receipt_issued",
       string
     >;
     staff: Record<
@@ -3372,6 +3641,14 @@ export interface Messages {
     roll_call: Record<"recorded" | "corrected", string>;
     attendance_setting: Record<"changed", string>;
     payment_plan: Record<"created" | "revised", string>;
+    tax_rule: Record<"created" | "changed", string>;
+    charge_item: Record<"created" | "changed", string>;
+    deposit: Record<
+      "captured" | "deducted" | "refunded" | "applied_to_folio",
+      string
+    >;
+    cashier_shift: Record<"opened" | "closed", string>;
+    onboarding: Record<"step_saved", string>;
   };
   auditSubject: Record<
     | "reservation"
@@ -3398,7 +3675,12 @@ export interface Messages {
     | "attendance_leave"
     | "payment_plan"
     | "guest"
-    | "booking_group",
+    | "booking_group"
+    | "tax_rule"
+    | "charge_item"
+    | "folio_transfer"
+    | "cashier_shift"
+    | "onboarding_step",
     string
   >;
 
@@ -4957,6 +5239,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cash: "Nakit",
       card: "Kredi kartı",
       bank_transfer: "Banka havalesi",
+      deposit: "Deposit",
       other: "Diğer",
     },
     reverse: "Ters kaydet",
@@ -4972,6 +5255,263 @@ export const messages: Record<SupportedLocale, Messages> = {
       "Sakin hâlâ konaklıyor, bu yüzden folyo açık kalır. Gecelik ücretlendirilmez: taksitleri vade günlerinde ve eklenen ücretler buraya işlenir. Çıkıştan sonra kapatılabilir.",
     folioClosedNote:
       "Bu folyo kapalı. Satırlar olduğu gibi kalır; kapalı bir folyoya yeni satır işlenemez.",
+    billing: {
+      catalogue: {
+        title: "Katalogdan ücret ekle",
+        item: "Kalem",
+        custom: "Başka bir şey (yazın)",
+        description: "Ne için",
+        amount: "Tutar",
+        tax: "Vergi",
+        noTax: "Vergisiz",
+        previewInclusive: "Toplam {total}, bunun {tax} kadarı vergi.",
+        previewExclusive: "{net} artı {tax} vergi, toplam {total}.",
+        inclusiveRate: "%{rate, number} dahil",
+        exclusiveRate: "%{rate, number} eklenir",
+        refused: "Ücret kaydedilmedi.",
+        submit: "Ücreti kaydet",
+        submitting: "Kaydediliyor…",
+      },
+      adjust: {
+        title: "İndirim veya alacak",
+        kind: "Hangisi",
+        discount: "İndirim",
+        credit: "Alacak",
+        amount: "Tutar",
+        reason: "Gerekçe",
+        reasonHint: "Kayıtla birlikte saklanır. En az 3 karakter.",
+        appliesTo: "Uygulanacağı satır",
+        wholeBill: "Hesabın tamamı",
+        refused: "Düzeltme kaydedilmedi.",
+        submit: "Düzeltmeyi kaydet",
+        submitting: "Kaydediliyor…",
+      },
+      refund: {
+        title: "Ödemeyi iade et",
+        amount: "Tutar",
+        upTo: "En fazla {amount} iade edilebilir.",
+        method: "İade yöntemi",
+        reason: "Gerekçe",
+        refused: "İade kaydedilmedi.",
+        submit: "İadeyi kaydet",
+        submitting: "Kaydediliyor…",
+      },
+      split: {
+        title: "Hesabı böl",
+        heading: "İkinci bir hesap aç",
+        label: "Hesabın adı",
+        party: "Fatura edilecek",
+        taxId: "Vergi numarası (isteğe bağlı)",
+        taxIdHint: "Makbuzunda yazdırılır.",
+        refused: "İkinci hesap açılmadı.",
+        submit: "Hesap aç",
+        submitting: "Açılıyor…",
+      },
+      transfer: {
+        title: "Ücreti taşı",
+        charge: "Taşınacak ücret",
+        target: "Taşınacağı hesap",
+        reason: "Gerekçe",
+        refused: "Ücret taşınmadı.",
+        submit: "Ücreti taşı",
+        submitting: "Taşınıyor…",
+      },
+      undoTransfer: {
+        title: "Taşımayı geri al",
+        refused: "Taşıma geri alınmadı.",
+        submit: "Taşımayı geri al",
+        submitting: "Geri alınıyor…",
+      },
+      switcher: {
+        label: "Bu konaklamanın hesapları",
+        primary: "Ana hesap",
+      },
+      lineTypes: {
+        tax: "Vergi",
+        discount: "İndirim",
+        credit: "Alacak",
+        refund: "İade",
+        transfer_out: "Başka hesaba taşındı",
+        transfer_in: "Buraya taşındı",
+        reversal: "Ters kayıt",
+      },
+      receipt: {
+        open: "Makbuz",
+        title: "Makbuz",
+        number: "No.",
+        billedTo: "Fatura edilen",
+        issued: "Düzenlenme",
+        room: "Oda",
+        charges: "Ücretler",
+        tax: "Vergi",
+        discounts: "İndirim ve alacaklar",
+        paid: "Ödenen",
+        refunded: "İade edilen",
+        balance: "Bakiye",
+        print: "Yazdır",
+      },
+      deposit: {
+        title: "Güvence bedeli",
+        note: "Hasara karşı tutulur. Hesaba uygulanana kadar konaklamanın ödemesi sayılmaz.",
+        held: "{amount} tutuluyor",
+        none: "Güvence bedeli alınmadı.",
+        event: "Ne oldu",
+        record: "Güvence hareketi kaydet",
+        method: "Yöntem",
+        reason: "Gerekçe",
+        deductionHint:
+          "Kesinti için, karşıladığı hasar gibi bir gerekçe gerekir.",
+        refused: "Hareket kaydedilmedi.",
+        submit: "Kaydet",
+        submitting: "Kaydediliyor…",
+        types: {
+          captured: "Alındı",
+          deducted: "Kesildi",
+          refunded: "İade edildi",
+          applied_to_folio: "Hesaba uygulandı",
+        },
+      },
+      shift: {
+        title: "Kasa vardiyası",
+        intro:
+          "Vardiyanın başında ve sonunda kasayı sayın. Fark kaydedilir, silinmez.",
+        note: "Not",
+        openSince: "{time} tarihinden beri açık",
+        expectedNow: "Kasada {amount} olmalı",
+        expectedHint: "Kasada {amount} olmalı.",
+        close: "Vardiyayı kapat",
+        closeSubmit: "Vardiyayı kapat",
+        closing: "Kapatılıyor…",
+        counted: "Sayılan nakit",
+        noteHint: "Tutmuyorsa nedenini yazın.",
+        none: "Henüz kapatılmış vardiya yok.",
+        open: "Vardiya aç",
+        openSubmit: "Vardiya aç",
+        opening: "Açılıyor…",
+        float: "Açılış nakdi",
+        floatHint: "Kasada hâlihazırda bulunan nakit.",
+        refused: "Vardiya kaydedilmedi.",
+        history: "Kapatılan vardiyalar",
+        closedAt: "Kapanış",
+        expected: "Beklenen",
+        variance: "Fark",
+      },
+      config: {
+        title: "Vergiler ve ücret kataloğu",
+        hint: "Bu Tesisin uyguladığı vergi kuralları ve resepsiyonun adıyla ücretlendirebileceği kalemler.",
+        rules: "Vergi kuralları",
+        items: "Ücret kataloğu",
+        noRules: "Henüz vergi kuralı yok. Ücretler vergisiz kaydedilir.",
+        noItems: "Katalogda henüz kalem yok.",
+        name: "Ad",
+        code: "Kod",
+        codeHint:
+          "Harf, rakam ve alt çizgi (2–32 karakter); büyük harfe çevrilir. Sonradan değiştirilemez.",
+        rate: "Oran (%)",
+        rateHint: "İki ondalığa kadar, örneğin 10 veya 7,5.",
+        type: "Vergi türü",
+        appliesTo: "Uygulandığı yer",
+        category: "Kategori",
+        amount: "Varsayılan tutar",
+        off: "kapalı",
+        edit: "Düzenle",
+        addRule: "Vergi kuralı ekle",
+        editRule: "Vergi kuralını düzenle",
+        addItem: "Kalem ekle",
+        editItem: "Kalemi düzenle",
+        inclusive: "Fiyata dahil",
+        inclusiveHint: "Fiyat bu vergiyi zaten içeriyor.",
+        active: "Kullanımda",
+        activeHint:
+          "Kullanımdan kaldırmak için kapatın. Kaydedilmiş satırlar korunur.",
+        save: "Kaydet",
+        saving: "Kaydediliyor…",
+        refused: "Kaydedilmedi.",
+        taxTypes: {
+          vat: "KDV",
+          accommodation_tax: "Konaklama vergisi",
+          city_tax: "Şehir vergisi",
+          other: "Diğer",
+        },
+        appliesToValues: {
+          room: "Oda geceleri",
+          incidental: "Ek ücretler",
+          all: "Her şey",
+        },
+        categories: {
+          minibar: "Minibar",
+          laundry: "Çamaşırhane",
+          parking: "Otopark",
+          extra_bed: "Ek yatak",
+          key_card: "Anahtar kart",
+          dining: "Yemek",
+          other: "Diğer",
+        },
+      },
+      onboarding: {
+        title: "Canlıya geçiş listesi",
+        hint: "Tesis canlıya geçmeden önce sistemin görebildikleri ve bir kişinin onayladıkları.",
+        progress: "{total} adımın {done} tanesi onaylandı",
+        detectedYes: "Sistemde bulundu",
+        detectedNo: "Henüz bir şey bulunamadı",
+        detectedNone: "Bunu yalnızca bir kişi değerlendirebilir",
+        signedOff: "{who} tarafından {date} tarihinde onaylandı",
+        status: "Durum",
+        blocker: "Neyin engellediği",
+        evidence: "Kanıt veya not",
+        save: "Adımı kaydet",
+        saving: "Kaydediliyor…",
+        steps: {
+          org_identity: "Organizasyon kimliği",
+          units_configured: "Odalar ve yataklar",
+          staff_and_roles: "Ekip ve roller",
+          branding: "Marka",
+          rates_and_taxes: "Fiyatlar ve vergiler",
+          business_day_cutoff: "İş günü kesim saati",
+          data_imported: "Veriler aktarıldı",
+          integrations_tested: "Entegrasyonlar denendi",
+          go_live_approved: "Canlıya geçiş onayı",
+        },
+        stepHints: {
+          org_identity: "Makbuz ve faturalarda yazan resmî ad.",
+          units_configured: "Kiralanabilecek her oda veya yatak tanımlı.",
+          staff_and_roles:
+            "Sahibi dışında bir kişi, bir rolle giriş yapabiliyor.",
+          branding: "Misafirlerin ve ekibin gördüğü renk ve logo.",
+          rates_and_taxes:
+            "Gecelik fiyatlar ve en az bir vergi kuralı tanımlı.",
+          business_day_cutoff: "Günün devrildiği saat bu tesise uygun.",
+          data_imported: "Eski sistemdeki kişiler ve rezervasyonlar içeride.",
+          integrations_tested:
+            "E-posta, ödeme ve diğer bağlantılar bir kez denendi.",
+          go_live_approved: "Ancak diğer tüm adımlar onaylandıktan sonra.",
+        },
+        statuses: {
+          not_started: "Başlanmadı",
+          in_progress: "Sürüyor",
+          blocked: "Engelli",
+          completed: "Onaylandı",
+        },
+        outcome: {
+          refused: "Adım kaydedilmedi.",
+          prerequisites:
+            "Canlıya geçiş onaylanmadan önce diğer tüm adımlar onaylanmış olmalı.",
+          blockerRequired: "Neyin engellediğini en az 3 karakterle yazın.",
+        },
+      },
+      invite: {
+        action: "Kişileri Portal'a davet et",
+        running: "Davet ediliyor…",
+        hint: "Bu içe aktarmanın oluşturduğu her kişiye e-postayla bir Portal bağlantısı gönderir.",
+        done: "{invited, plural, one {# davet oluşturuldu} other {# davet oluşturuldu}}; {emailed} tanesi e-postayla gönderildi.",
+        withoutEmail:
+          "{count, plural, one {# kişinin} other {# kişinin}} e-posta adresi yok; bağlantı başka yoldan verilmeli.",
+        remaining: "{count} kişi daha davet edilecek. Yeniden basın.",
+        refused: "Davetler oluşturulmadı.",
+        noAddress: "Bu çalışma alanı için Portal adresi tanımlı değil.",
+        none: "Bu içe aktarmanın oluşturduğu herkese ulaşıldı.",
+      },
+    },
     finance: {
       cancel: "Vazgeç",
       reload: "Yenile",
@@ -5062,6 +5602,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         reasonTooShort:
           "En az 3 karakterlik bir gerekçe yazın. Ters kayıtla birlikte saklanır.",
         reasonTooLong: "Gerekçe en fazla 200 karakter olabilir.",
+        overCap: "That is more than can be taken.",
+        unavailable: "That item or tax rule is not available here.",
+        alreadyDone: "That was already done.",
+        hasDependents:
+          "Something still depends on this, so it cannot be changed that way.",
+        shiftState: "There is no open shift to close, or one is already open.",
+        labelRequired: "Give the bill a name.",
+        partyRequired: "Say who the bill is for.",
+        codeFormat:
+          "Yalnızca harf, rakam ve alt çizgi kullanın (2–32 karakter).",
+        nameRequired: "Give it a name.",
+        kindRequired: "Choose which kind.",
       },
       paymentFor: "{who}, {unit} için alınan parayı kaydedin.",
       owesNow: "Bu misafirin şu an {amount} borcu var.",
@@ -7442,6 +7994,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       resourceTypes: "Veri setleri",
       returnAs: "Odanın dönüş durumu",
       nightsCharged: "Çıkışta ücretlendirilen geceler",
+      code: "Code",
+      rateBps: "Rate (basis points)",
+      isInclusive: "Included in the price",
+      appliesToCategory: "Applies to",
+      isActive: "In use",
+      category: "Category",
+      defaultAmountMinor: "Default amount",
+      netMinor: "Amount before tax",
+      taxMinor: "Tax",
+      receiptNumber: "Receipt number",
+      label: "Name",
+      openingFloatMinor: "Opening float",
+      expectedCashMinor: "Expected cash",
+      countedCashMinor: "Counted cash",
+      varianceMinor: "Difference",
+      stepKey: "Step",
       instalments: "Taksitler",
       instalmentsAdded: "Yazılan taksitler",
       instalmentsWithdrawn: "Geri çekilen taksitler",
@@ -7510,6 +8078,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         line_reversed: "Satır ters kaydedildi",
         closed: "Folyo kapatıldı",
         reopened: "Folyo yeniden açıldı",
+        refund_posted: "Refund recorded",
+        discount_posted: "Discount applied",
+        credit_posted: "Credit applied",
+        split_opened: "Second bill opened",
+        charge_transferred: "Charge moved to another bill",
+        transfer_reversed: "Charge move undone",
+        receipt_issued: "Receipt issued",
       },
       staff: {
         invited: "Ekip üyesi davet edildi",
@@ -7629,6 +8204,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         corrected: "Yoklama cevabı düzeltildi",
       },
       attendance_setting: { changed: "Yurda giriş saati değişti" },
+      tax_rule: {
+        created: "Tax rule added",
+        changed: "Tax rule changed",
+      },
+      charge_item: {
+        created: "Catalogue item added",
+        changed: "Catalogue item changed",
+      },
+      deposit: {
+        captured: "Security deposit taken",
+        deducted: "Deducted from the deposit",
+        refunded: "Security deposit returned",
+        applied_to_folio: "Deposit applied to the bill",
+      },
+      cashier_shift: {
+        opened: "Cashier shift opened",
+        closed: "Cashier shift closed",
+      },
+      onboarding: {
+        step_saved: "Go-live step saved",
+      },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
@@ -7669,6 +8265,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       payment_plan: "Ödeme planı",
       guest: "Misafir",
       booking_group: "Grup rezervasyonu",
+      tax_rule: "Vergi kuralı",
+      charge_item: "Katalog kalemi",
+      folio_transfer: "Ücret taşıma",
+      cashier_shift: "Kasa vardiyası",
+      onboarding_step: "Canlıya geçiş adımı",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9288,6 +9889,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cash: "Cash",
       card: "Credit card",
       bank_transfer: "Bank transfer",
+      deposit: "Güvence bedeli",
       other: "Other",
     },
     reverse: "Reverse",
@@ -9303,6 +9905,262 @@ export const messages: Record<SupportedLocale, Messages> = {
       "The Resident is still in house, so the Folio stays open. They are not charged by the night: their instalments are posted here on each due date, with any charge added. It can be closed after check-out.",
     folioClosedNote:
       "This folio is closed. Its lines stay exactly as they are, and nothing further can be posted to it.",
+    billing: {
+      catalogue: {
+        title: "Charge from the catalogue",
+        item: "Item",
+        custom: "Something else (type it)",
+        description: "What it is for",
+        amount: "Amount",
+        tax: "Tax",
+        noTax: "No tax",
+        previewInclusive: "{total} in all, of which {tax} is tax.",
+        previewExclusive: "{net} plus {tax} tax is {total}.",
+        inclusiveRate: "{rate, number}% included",
+        exclusiveRate: "{rate, number}% added",
+        refused: "That charge was not posted.",
+        submit: "Post charge",
+        submitting: "Posting…",
+      },
+      adjust: {
+        title: "Discount or credit",
+        kind: "Which",
+        discount: "Discount",
+        credit: "Credit",
+        amount: "Amount",
+        reason: "Reason",
+        reasonHint: "Kept with the entry. At least 3 characters.",
+        appliesTo: "Applies to",
+        wholeBill: "The bill as a whole",
+        refused: "That adjustment was not posted.",
+        submit: "Post adjustment",
+        submitting: "Posting…",
+      },
+      refund: {
+        title: "Refund a payment",
+        amount: "Amount",
+        upTo: "Up to {amount} can still be refunded.",
+        method: "Paid back by",
+        reason: "Reason",
+        refused: "That refund was not recorded.",
+        submit: "Record refund",
+        submitting: "Recording…",
+      },
+      split: {
+        title: "Split the bill",
+        heading: "Open a second bill",
+        label: "Name of the bill",
+        party: "Billed to",
+        taxId: "Tax number (optional)",
+        taxIdHint: "Printed on its receipt.",
+        refused: "The second bill was not opened.",
+        submit: "Open bill",
+        submitting: "Opening…",
+      },
+      transfer: {
+        title: "Move a charge",
+        charge: "Charge to move",
+        target: "Move it to",
+        reason: "Reason",
+        refused: "That charge was not moved.",
+        submit: "Move charge",
+        submitting: "Moving…",
+      },
+      undoTransfer: {
+        title: "Undo move",
+        refused: "The move was not undone.",
+        submit: "Undo move",
+        submitting: "Undoing…",
+      },
+      switcher: {
+        label: "Bills of this stay",
+        primary: "Main bill",
+      },
+      lineTypes: {
+        tax: "Tax",
+        discount: "Discount",
+        credit: "Credit",
+        refund: "Refund",
+        transfer_out: "Moved out",
+        transfer_in: "Moved in",
+        reversal: "Reversal",
+      },
+      receipt: {
+        open: "Receipt",
+        title: "Receipt",
+        number: "No.",
+        billedTo: "Billed to",
+        issued: "Issued",
+        room: "Room",
+        charges: "Charges",
+        tax: "Tax",
+        discounts: "Discounts and credits",
+        paid: "Paid",
+        refunded: "Refunded",
+        balance: "Balance",
+        print: "Print",
+      },
+      deposit: {
+        title: "Security deposit",
+        note: "Held against damage. It never counts as payment for the stay until it is applied to the bill.",
+        held: "{amount} held",
+        none: "No deposit has been taken.",
+        event: "What happened",
+        record: "Record a deposit movement",
+        method: "Method",
+        reason: "Reason",
+        deductionHint:
+          "A deduction needs a reason, such as the damage it covers.",
+        refused: "That movement was not recorded.",
+        submit: "Record",
+        submitting: "Recording…",
+        types: {
+          captured: "Taken",
+          deducted: "Deducted",
+          refunded: "Returned",
+          applied_to_folio: "Applied to the bill",
+        },
+      },
+      shift: {
+        title: "Cashier shift",
+        intro:
+          "Count the drawer at the start and the end of a shift. The difference is recorded, never corrected away.",
+        note: "Note",
+        openSince: "Open since {time}",
+        expectedNow: "{amount} should be in the drawer",
+        expectedHint: "The drawer should hold {amount}.",
+        close: "Close shift",
+        closeSubmit: "Close shift",
+        closing: "Closing…",
+        counted: "Cash counted",
+        noteHint: "Say why, if it does not match.",
+        none: "No shift has been closed yet.",
+        open: "Open shift",
+        openSubmit: "Open shift",
+        opening: "Opening…",
+        float: "Opening float",
+        floatHint: "Cash already in the drawer.",
+        refused: "The shift was not saved.",
+        history: "Closed shifts",
+        closedAt: "Closed",
+        expected: "Expected",
+        variance: "Difference",
+      },
+      config: {
+        title: "Taxes and charge catalogue",
+        hint: "The tax rules this Property applies and the things the desk can charge for by name.",
+        rules: "Tax rules",
+        items: "Charge catalogue",
+        noRules: "No tax rules yet. Charges are posted without tax.",
+        noItems: "Nothing in the catalogue yet.",
+        name: "Name",
+        code: "Code",
+        codeHint:
+          "Letters, digits and underscores (2–32 characters), saved in capitals. It cannot be changed later.",
+        rate: "Rate (%)",
+        rateHint: "To two decimals, for example 10 or 7.5.",
+        type: "Kind of tax",
+        appliesTo: "Applies to",
+        category: "Category",
+        amount: "Default amount",
+        off: "switched off",
+        edit: "Edit",
+        addRule: "Add a tax rule",
+        editRule: "Edit tax rule",
+        addItem: "Add an item",
+        editItem: "Edit item",
+        inclusive: "Included in the price",
+        inclusiveHint: "The price already contains this tax.",
+        active: "In use",
+        activeHint:
+          "Switch off to stop using it. Lines already posted keep it.",
+        save: "Save",
+        saving: "Saving…",
+        refused: "That was not saved.",
+        taxTypes: {
+          vat: "VAT",
+          accommodation_tax: "Accommodation tax",
+          city_tax: "City tax",
+          other: "Other",
+        },
+        appliesToValues: {
+          room: "Room nights",
+          incidental: "Extra charges",
+          all: "Everything",
+        },
+        categories: {
+          minibar: "Minibar",
+          laundry: "Laundry",
+          parking: "Parking",
+          extra_bed: "Extra bed",
+          key_card: "Key card",
+          dining: "Dining",
+          other: "Other",
+        },
+      },
+      onboarding: {
+        title: "Go-live checklist",
+        hint: "What the system can see, and what a person has signed off before this Property goes live.",
+        progress: "{done} of {total} steps signed off",
+        detectedYes: "Found in the system",
+        detectedNo: "Nothing found yet",
+        detectedNone: "Only a person can judge this",
+        signedOff: "Signed off by {who} on {date}",
+        status: "Status",
+        blocker: "What is blocking it",
+        evidence: "Evidence or note",
+        save: "Save step",
+        saving: "Saving…",
+        steps: {
+          org_identity: "Organization identity",
+          units_configured: "Rooms and beds",
+          staff_and_roles: "Staff and roles",
+          branding: "Branding",
+          rates_and_taxes: "Rates and taxes",
+          business_day_cutoff: "Business-day cut-off",
+          data_imported: "Data imported",
+          integrations_tested: "Integrations tested",
+          go_live_approved: "Go-live approved",
+        },
+        stepHints: {
+          org_identity: "The legal name the receipts and invoices carry.",
+          units_configured: "Every room or bed that can be let exists.",
+          staff_and_roles:
+            "Somebody besides the owner can sign in, with a role.",
+          branding: "The colour and logo guests and staff see.",
+          rates_and_taxes: "Nightly prices and at least one tax rule are set.",
+          business_day_cutoff: "The hour the day turns over suits this house.",
+          data_imported: "People and bookings from the old system are in.",
+          integrations_tested:
+            "Email, payments and other connections were tried once.",
+          go_live_approved: "Only once every other step is signed off.",
+        },
+        statuses: {
+          not_started: "Not started",
+          in_progress: "In progress",
+          blocked: "Blocked",
+          completed: "Signed off",
+        },
+        outcome: {
+          refused: "That step was not saved.",
+          prerequisites:
+            "Every other step must be signed off before go-live is approved.",
+          blockerRequired: "Say what is blocking it, in at least 3 characters.",
+        },
+      },
+      invite: {
+        action: "Invite people to the Portal",
+        running: "Inviting…",
+        hint: "Emails a Portal link to each person this import created.",
+        done: "{invited, plural, one {# invitation made} other {# invitations made}}; {emailed} emailed.",
+        withoutEmail:
+          "{count, plural, one {# person has} other {# people have}} no email address and must be given the link another way.",
+        remaining: "{count} more to invite. Press again.",
+        refused: "The invitations were not made.",
+        noAddress: "The Portal address is not set for this workspace.",
+        none: "Everyone this import created has been reached.",
+      },
+    },
     finance: {
       cancel: "Cancel",
       reload: "Reload",
@@ -9394,6 +10252,19 @@ export const messages: Record<SupportedLocale, Messages> = {
         reasonTooShort:
           "Give a reason of at least 3 characters. It is kept with the reversal.",
         reasonTooLong: "Keep the reason to 200 characters or fewer.",
+        overCap: "Bu, alınabilecek tutardan fazla.",
+        unavailable: "Bu kalem veya vergi kuralı burada kullanılamıyor.",
+        alreadyDone: "Bu zaten yapılmış.",
+        hasDependents:
+          "Buna bağlı başka kayıtlar var, bu yüzden bu şekilde değiştirilemez.",
+        shiftState:
+          "Kapatılacak açık vardiya yok ya da zaten bir vardiya açık.",
+        labelRequired: "Hesaba bir ad verin.",
+        partyRequired: "Hesabın kime fatura edileceğini yazın.",
+        codeFormat:
+          "Use letters, digits and underscores only (2–32 characters).",
+        nameRequired: "Bir ad verin.",
+        kindRequired: "Türünü seçin.",
       },
       paymentFor: "Record money received from {who}, {unit}.",
       owesNow: "This Guest owes {amount} now.",
@@ -11779,6 +12650,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       resourceTypes: "Datasets",
       returnAs: "Room returns as",
       nightsCharged: "Nights charged at check-out",
+      code: "Kod",
+      rateBps: "Oran (baz puan)",
+      isInclusive: "Fiyata dahil",
+      appliesToCategory: "Uygulandığı yer",
+      isActive: "Kullanımda",
+      category: "Kategori",
+      defaultAmountMinor: "Varsayılan tutar",
+      netMinor: "Vergi öncesi tutar",
+      taxMinor: "Vergi",
+      receiptNumber: "Makbuz numarası",
+      label: "Ad",
+      openingFloatMinor: "Açılış nakdi",
+      expectedCashMinor: "Beklenen nakit",
+      countedCashMinor: "Sayılan nakit",
+      varianceMinor: "Fark",
+      stepKey: "Adım",
       instalments: "Instalments",
       instalmentsAdded: "Instalments written",
       instalmentsWithdrawn: "Instalments withdrawn",
@@ -11847,6 +12734,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         line_reversed: "Line reversed",
         closed: "Folio closed",
         reopened: "Folio reopened",
+        refund_posted: "İade kaydedildi",
+        discount_posted: "İndirim uygulandı",
+        credit_posted: "Alacak uygulandı",
+        split_opened: "İkinci hesap açıldı",
+        charge_transferred: "Ücret başka hesaba taşındı",
+        transfer_reversed: "Ücret taşıma geri alındı",
+        receipt_issued: "Makbuz düzenlendi",
       },
       staff: {
         invited: "Staff Member invited",
@@ -11966,6 +12860,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         corrected: "Roll call answer corrected",
       },
       attendance_setting: { changed: "Curfew changed" },
+      tax_rule: {
+        created: "Vergi kuralı eklendi",
+        changed: "Vergi kuralı değiştirildi",
+      },
+      charge_item: {
+        created: "Katalog kalemi eklendi",
+        changed: "Katalog kalemi değiştirildi",
+      },
+      deposit: {
+        captured: "Güvence bedeli alındı",
+        deducted: "Güvence bedelinden kesildi",
+        refunded: "Güvence bedeli iade edildi",
+        applied_to_folio: "Güvence bedeli hesaba uygulandı",
+      },
+      cashier_shift: {
+        opened: "Kasa vardiyası açıldı",
+        closed: "Kasa vardiyası kapatıldı",
+      },
+      onboarding: {
+        step_saved: "Canlıya geçiş adımı kaydedildi",
+      },
       payment_plan: {
         created: "Payment plan made",
         revised: "Payment plan revised",
@@ -12006,6 +12921,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       payment_plan: "Payment plan",
       guest: "Guest",
       booking_group: "Group booking",
+      tax_rule: "Tax rule",
+      charge_item: "Catalogue item",
+      folio_transfer: "Charge move",
+      cashier_shift: "Cashier shift",
+      onboarding_step: "Go-live step",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -13579,6 +14499,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       cash: "نقداً",
       card: "بطاقة ائتمان",
       bank_transfer: "تحويل بنكي",
+      deposit: "مبلغ التأمين",
       other: "أخرى",
     },
     reverse: "عكس القيد",
@@ -13594,6 +14515,258 @@ export const messages: Record<SupportedLocale, Messages> = {
       "المقيم ما زال في المنشأة، لذا يبقى الحساب مفتوحًا. لا يُحاسب بالليلة: تُسجَّل أقساطه هنا في موعد استحقاق كل منها، مع أي رسوم تُضاف. يمكن إغلاقه بعد المغادرة.",
     folioClosedNote:
       "هذا الحساب مغلق. تبقى بنوده كما هي، ولا يمكن قيد أي شيء جديد عليه.",
+    billing: {
+      catalogue: {
+        title: "إضافة رسم من الكتالوج",
+        item: "البند",
+        custom: "شيء آخر (اكتبه)",
+        description: "سبب الرسم",
+        amount: "المبلغ",
+        tax: "الضريبة",
+        noTax: "بلا ضريبة",
+        previewInclusive: "الإجمالي {total}، منه {tax} ضريبة.",
+        previewExclusive: "{net} زائد {tax} ضريبة يساوي {total}.",
+        inclusiveRate: "{rate, number}٪ شاملة",
+        exclusiveRate: "{rate, number}٪ تُضاف",
+        refused: "لم يُسجَّل الرسم.",
+        submit: "تسجيل الرسم",
+        submitting: "جارٍ التسجيل…",
+      },
+      adjust: {
+        title: "خصم أو رصيد",
+        kind: "النوع",
+        discount: "خصم",
+        credit: "رصيد",
+        amount: "المبلغ",
+        reason: "السبب",
+        reasonHint: "يُحفظ مع القيد. ٣ أحرف على الأقل.",
+        appliesTo: "ينطبق على",
+        wholeBill: "الفاتورة كاملة",
+        refused: "لم يُسجَّل التعديل.",
+        submit: "تسجيل التعديل",
+        submitting: "جارٍ التسجيل…",
+      },
+      refund: {
+        title: "استرداد دفعة",
+        amount: "المبلغ",
+        upTo: "يمكن استرداد {amount} كحدٍّ أقصى.",
+        method: "طريقة الإرجاع",
+        reason: "السبب",
+        refused: "لم يُسجَّل الاسترداد.",
+        submit: "تسجيل الاسترداد",
+        submitting: "جارٍ التسجيل…",
+      },
+      split: {
+        title: "تقسيم الفاتورة",
+        heading: "فتح فاتورة ثانية",
+        label: "اسم الفاتورة",
+        party: "تُحرَّر باسم",
+        taxId: "الرقم الضريبي (اختياري)",
+        taxIdHint: "يُطبع على إيصالها.",
+        refused: "لم تُفتح الفاتورة الثانية.",
+        submit: "فتح الفاتورة",
+        submitting: "جارٍ الفتح…",
+      },
+      transfer: {
+        title: "نقل رسم",
+        charge: "الرسم المراد نقله",
+        target: "نقله إلى",
+        reason: "السبب",
+        refused: "لم يُنقل الرسم.",
+        submit: "نقل الرسم",
+        submitting: "جارٍ النقل…",
+      },
+      undoTransfer: {
+        title: "التراجع عن النقل",
+        refused: "لم يُتراجع عن النقل.",
+        submit: "التراجع عن النقل",
+        submitting: "جارٍ التراجع…",
+      },
+      switcher: {
+        label: "فواتير هذه الإقامة",
+        primary: "الفاتورة الرئيسية",
+      },
+      lineTypes: {
+        tax: "ضريبة",
+        discount: "خصم",
+        credit: "رصيد",
+        refund: "استرداد",
+        transfer_out: "نُقل إلى فاتورة أخرى",
+        transfer_in: "نُقل إلى هنا",
+        reversal: "قيد عكسي",
+      },
+      receipt: {
+        open: "الإيصال",
+        title: "إيصال",
+        number: "رقم",
+        billedTo: "صادر باسم",
+        issued: "تاريخ الإصدار",
+        room: "الغرفة",
+        charges: "الرسوم",
+        tax: "الضريبة",
+        discounts: "الخصومات والأرصدة",
+        paid: "المدفوع",
+        refunded: "المسترد",
+        balance: "الرصيد",
+        print: "طباعة",
+      },
+      deposit: {
+        title: "مبلغ التأمين",
+        note: "يُحتجز تحسبًا للتلف. لا يُعدّ دفعًا للإقامة حتى يُطبَّق على الفاتورة.",
+        held: "{amount} محتجز",
+        none: "لم يُؤخذ أي مبلغ تأمين.",
+        event: "ما الذي حدث",
+        record: "تسجيل حركة تأمين",
+        method: "الطريقة",
+        reason: "السبب",
+        deductionHint: "الخصم من التأمين يحتاج إلى سبب، مثل التلف الذي يغطيه.",
+        refused: "لم تُسجَّل الحركة.",
+        submit: "تسجيل",
+        submitting: "جارٍ التسجيل…",
+        types: {
+          captured: "مأخوذ",
+          deducted: "مخصوم",
+          refunded: "مُعاد",
+          applied_to_folio: "مطبَّق على الفاتورة",
+        },
+      },
+      shift: {
+        title: "وردية الصندوق",
+        intro:
+          "عُدّ النقد في الدرج في بداية الوردية ونهايتها. يُسجَّل الفرق ولا يُمحى.",
+        note: "ملاحظة",
+        openSince: "مفتوحة منذ {time}",
+        expectedNow: "يجب أن يكون في الدرج {amount}",
+        expectedHint: "يجب أن يحتوي الدرج على {amount}.",
+        close: "إغلاق الوردية",
+        closeSubmit: "إغلاق الوردية",
+        closing: "جارٍ الإغلاق…",
+        counted: "النقد المعدود",
+        noteHint: "اذكر السبب إن لم يتطابق.",
+        none: "لم تُغلق أي وردية بعد.",
+        open: "فتح وردية",
+        openSubmit: "فتح وردية",
+        opening: "جارٍ الفتح…",
+        float: "النقد الافتتاحي",
+        floatHint: "النقد الموجود في الدرج مسبقًا.",
+        refused: "لم تُحفظ الوردية.",
+        history: "الورديات المغلقة",
+        closedAt: "وقت الإغلاق",
+        expected: "المتوقع",
+        variance: "الفرق",
+      },
+      config: {
+        title: "الضرائب وكتالوج الرسوم",
+        hint: "قواعد الضريبة التي تطبّقها هذه المنشأة والبنود التي يستطيع المكتب تحميلها بالاسم.",
+        rules: "قواعد الضريبة",
+        items: "كتالوج الرسوم",
+        noRules: "لا توجد قواعد ضريبة بعد. تُسجَّل الرسوم بلا ضريبة.",
+        noItems: "لا توجد بنود في الكتالوج بعد.",
+        name: "الاسم",
+        code: "الرمز",
+        codeHint:
+          "أحرف وأرقام وشرطة سفلية (٢–٣٢ حرفًا)، وتُحفظ بأحرف كبيرة. لا يمكن تغييره لاحقًا.",
+        rate: "النسبة (٪)",
+        rateHint: "حتى منزلتين عشريتين، مثل 10 أو 7.5.",
+        type: "نوع الضريبة",
+        appliesTo: "تنطبق على",
+        category: "الفئة",
+        amount: "المبلغ الافتراضي",
+        off: "موقوفة",
+        edit: "تعديل",
+        addRule: "إضافة قاعدة ضريبة",
+        editRule: "تعديل قاعدة الضريبة",
+        addItem: "إضافة بند",
+        editItem: "تعديل البند",
+        inclusive: "شاملة في السعر",
+        inclusiveHint: "السعر يتضمن هذه الضريبة أصلًا.",
+        active: "قيد الاستخدام",
+        activeHint: "أوقفها لإنهاء استخدامها. تبقى السطور المسجلة كما هي.",
+        save: "حفظ",
+        saving: "جارٍ الحفظ…",
+        refused: "لم يُحفظ.",
+        taxTypes: {
+          vat: "ضريبة القيمة المضافة",
+          accommodation_tax: "ضريبة الإقامة",
+          city_tax: "ضريبة المدينة",
+          other: "أخرى",
+        },
+        appliesToValues: {
+          room: "ليالي الغرف",
+          incidental: "الرسوم الإضافية",
+          all: "كل شيء",
+        },
+        categories: {
+          minibar: "الميني بار",
+          laundry: "الغسيل",
+          parking: "موقف السيارات",
+          extra_bed: "سرير إضافي",
+          key_card: "بطاقة المفتاح",
+          dining: "الطعام",
+          other: "أخرى",
+        },
+      },
+      onboarding: {
+        title: "قائمة الجاهزية للتشغيل",
+        hint: "ما يستطيع النظام رؤيته وما اعتمده شخص قبل تشغيل هذه المنشأة.",
+        progress: "اعتُمدت {done} من {total} خطوات",
+        detectedYes: "موجود في النظام",
+        detectedNo: "لم يُعثر على شيء بعد",
+        detectedNone: "لا يحكم على هذا إلا شخص",
+        signedOff: "اعتمده {who} بتاريخ {date}",
+        status: "الحالة",
+        blocker: "ما الذي يعيقه",
+        evidence: "دليل أو ملاحظة",
+        save: "حفظ الخطوة",
+        saving: "جارٍ الحفظ…",
+        steps: {
+          org_identity: "هوية المؤسسة",
+          units_configured: "الغرف والأسرّة",
+          staff_and_roles: "الفريق والأدوار",
+          branding: "الهوية البصرية",
+          rates_and_taxes: "الأسعار والضرائب",
+          business_day_cutoff: "موعد انتهاء يوم العمل",
+          data_imported: "استيراد البيانات",
+          integrations_tested: "اختبار التكاملات",
+          go_live_approved: "اعتماد التشغيل",
+        },
+        stepHints: {
+          org_identity: "الاسم القانوني الذي تحمله الإيصالات والفواتير.",
+          units_configured: "كل غرفة أو سرير يمكن تأجيره موجود.",
+          staff_and_roles: "يستطيع شخص غير المالك تسجيل الدخول بدور.",
+          branding: "اللون والشعار اللذان يراهما النزلاء والفريق.",
+          rates_and_taxes:
+            "الأسعار الليلية وقاعدة ضريبة واحدة على الأقل محددة.",
+          business_day_cutoff: "ساعة تبدّل اليوم تناسب هذا المكان.",
+          data_imported: "الأشخاص والحجوزات من النظام القديم موجودون.",
+          integrations_tested: "جُرّب البريد والدفع وغيرهما مرة واحدة.",
+          go_live_approved: "لا يكون إلا بعد اعتماد كل الخطوات الأخرى.",
+        },
+        statuses: {
+          not_started: "لم تبدأ",
+          in_progress: "قيد التنفيذ",
+          blocked: "معطّلة",
+          completed: "معتمدة",
+        },
+        outcome: {
+          refused: "لم تُحفظ الخطوة.",
+          prerequisites: "يجب اعتماد كل الخطوات الأخرى قبل اعتماد التشغيل.",
+          blockerRequired: "اذكر ما يعيقها في ٣ أحرف على الأقل.",
+        },
+      },
+      invite: {
+        action: "دعوة الأشخاص إلى البوابة",
+        running: "جارٍ الإرسال…",
+        hint: "يرسل بالبريد رابط البوابة إلى كل شخص أنشأه هذا الاستيراد.",
+        done: "{invited, plural, one {أُنشئت # دعوة} other {أُنشئت # دعوات}}؛ أُرسلت {emailed} بالبريد.",
+        withoutEmail:
+          "{count, plural, one {شخص واحد ليس لديه} other {# أشخاص ليس لديهم}} عنوان بريد، ويجب تسليمهم الرابط بطريقة أخرى.",
+        remaining: "بقي {count} للدعوة. اضغط مرة أخرى.",
+        refused: "لم تُنشأ الدعوات.",
+        noAddress: "عنوان البوابة غير مضبوط لمساحة العمل هذه.",
+        none: "وصلنا إلى كل من أنشأهم هذا الاستيراد.",
+      },
+    },
     finance: {
       cancel: "إلغاء",
       reload: "إعادة التحميل",
@@ -13681,6 +14854,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         methodRequired: "اختر طريقة الدفع.",
         reasonTooShort: "اكتب سببًا من 3 أحرف على الأقل. يُحفظ مع العكس.",
         reasonTooLong: "اجعل السبب 200 حرف أو أقل.",
+        overCap: "هذا أكثر من المبلغ المسموح به.",
+        unavailable: "هذا البند أو قاعدة الضريبة غير متاح هنا.",
+        alreadyDone: "تم ذلك من قبل.",
+        hasDependents:
+          "هناك ما يعتمد على هذا، لذا لا يمكن تغييره بهذه الطريقة.",
+        shiftState:
+          "لا توجد وردية مفتوحة لإغلاقها، أو توجد وردية مفتوحة بالفعل.",
+        labelRequired: "أعطِ الفاتورة اسمًا.",
+        partyRequired: "اذكر الجهة التي تُحرَّر الفاتورة باسمها.",
+        codeFormat: "استخدم الأحرف والأرقام والشرطة السفلية فقط (٢–٣٢ حرفًا).",
+        nameRequired: "أعطه اسمًا.",
+        kindRequired: "اختر النوع.",
       },
       paymentFor: "سجّل المبلغ المستلم من {who}، {unit}.",
       owesNow: "على هذا النزيل الآن {amount}.",
@@ -16022,6 +17207,22 @@ export const messages: Record<SupportedLocale, Messages> = {
       resourceTypes: "مجموعات البيانات",
       returnAs: "حالة الغرفة عند إعادتها",
       nightsCharged: "الليالي المحتسبة عند المغادرة",
+      code: "الرمز",
+      rateBps: "النسبة (نقاط أساس)",
+      isInclusive: "شاملة في السعر",
+      appliesToCategory: "تنطبق على",
+      isActive: "قيد الاستخدام",
+      category: "الفئة",
+      defaultAmountMinor: "المبلغ الافتراضي",
+      netMinor: "المبلغ قبل الضريبة",
+      taxMinor: "الضريبة",
+      receiptNumber: "رقم الإيصال",
+      label: "الاسم",
+      openingFloatMinor: "النقد الافتتاحي",
+      expectedCashMinor: "النقد المتوقع",
+      countedCashMinor: "النقد المعدود",
+      varianceMinor: "الفرق",
+      stepKey: "الخطوة",
       instalments: "الأقساط",
       instalmentsAdded: "الأقساط المضافة",
       instalmentsWithdrawn: "الأقساط المسحوبة",
@@ -16090,6 +17291,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         line_reversed: "تم عكس بند",
         closed: "تم إغلاق الفوليو",
         reopened: "أُعيد فتح الفوليو",
+        refund_posted: "سُجّل استرداد",
+        discount_posted: "طُبّق خصم",
+        credit_posted: "طُبّق رصيد",
+        split_opened: "فُتحت فاتورة ثانية",
+        charge_transferred: "نُقل رسم إلى فاتورة أخرى",
+        transfer_reversed: "أُلغي نقل الرسم",
+        receipt_issued: "صدر إيصال",
       },
       staff: {
         invited: "تمت دعوة عضو فريق",
@@ -16209,6 +17417,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         corrected: "صُحّح جواب التحضير",
       },
       attendance_setting: { changed: "تغيّر موعد العودة إلى السكن" },
+      tax_rule: {
+        created: "أُضيفت قاعدة ضريبة",
+        changed: "عُدّلت قاعدة ضريبة",
+      },
+      charge_item: {
+        created: "أُضيف بند إلى الكتالوج",
+        changed: "عُدّل بند في الكتالوج",
+      },
+      deposit: {
+        captured: "أُخذ مبلغ تأمين",
+        deducted: "خُصم من التأمين",
+        refunded: "أُعيد مبلغ التأمين",
+        applied_to_folio: "طُبّق التأمين على الفاتورة",
+      },
+      cashier_shift: {
+        opened: "فُتحت وردية الصندوق",
+        closed: "أُغلقت وردية الصندوق",
+      },
+      onboarding: {
+        step_saved: "حُفظت خطوة الجاهزية للتشغيل",
+      },
       payment_plan: {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
@@ -16249,6 +17478,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       payment_plan: "خطة دفع",
       guest: "ضيف",
       booking_group: "حجز مجموعة",
+      tax_rule: "قاعدة ضريبة",
+      charge_item: "بند الكتالوج",
+      folio_transfer: "نقل رسم",
+      cashier_shift: "وردية الصندوق",
+      onboarding_step: "خطوة الجاهزية",
     },
     attendance: {
       tonight: "الليلة، {date}",

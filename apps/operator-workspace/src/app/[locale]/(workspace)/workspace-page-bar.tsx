@@ -113,6 +113,15 @@ export function WorkspacePageBar({
     upHref = query ? `${list}?${query}` : list;
   }
 
+  // A receipt is a view of one Folio: its way up is that Folio, on its Property.
+  const receipt = /^(.*)\/([0-9a-f-]{36})\/receipt$/i.exec(pathname);
+  if (receipt) {
+    const up = new URLSearchParams({ folio: receipt[2] ?? "" });
+    const property = searchParams.get("property");
+    if (property) up.set("property", property);
+    upHref = `${receipt[1]}?${up.toString()}`;
+  }
+
   const back = isInnerPage ? (
     <BackButton href={upHref} label={t("back")} />
   ) : undefined;

@@ -43,6 +43,7 @@ import {
 } from "../../../server/imports";
 import { inReadingOrder, reasonsOf } from "../wording";
 import { ImportCountsLine } from "./import-counts";
+import { ImportInvite } from "./import-invite";
 import { IMPORT_STATUS } from "./import-list";
 import type { ImportColumn } from "./import-upload";
 
@@ -323,6 +324,13 @@ export function ImportDetailView({
                     : t("detail.openRooms")}
                 </Link>
               </Button>
+            ) : null}
+
+            {status === "finished" &&
+            detail.kind === "people" &&
+            detail.mine &&
+            counts.imported > 0 ? (
+              <ImportInvite importId={detail.id} locale={locale} />
             ) : null}
 
             {downloadable && status !== "staged" && !running ? (

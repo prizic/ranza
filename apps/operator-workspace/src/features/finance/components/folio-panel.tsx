@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { Clock } from "lucide-react";
 import { useTranslations } from "next-intl";
-import type { FolioDetail } from "@ranza/folios";
+import type {
+  ChargeItem,
+  DepositSummary,
+  FolioDetail,
+  FolioSummary,
+  TaxRule,
+} from "@ranza/folios";
 import { owedOnFolio } from "../../../lib/owed";
 import {
   Fact,
@@ -25,6 +31,16 @@ import {
   type SupportedLocale,
 } from "@ranza/i18n";
 import { cancelledLine, folioOverdueDays, nightsNote } from "../derive";
+import {
+  AdjustmentDialog,
+  CatalogueChargeDialog,
+  RefundDialog,
+  SplitFolioDialog,
+  TransferDialog,
+  UndoTransferDialog,
+} from "./billing-forms";
+import { DepositPanel } from "./deposit-panel";
+import { FolioSwitcher } from "./folio-switcher";
 import {
   ChargeForm,
   CloseDialog,
@@ -57,8 +73,25 @@ function day(iso: string, locale: SupportedLocale): string {
   });
 }
 
+/** What the billing actions of ADR 0072 need beyond the Folio itself. */
+export interface FolioBilling {
+  items: readonly ChargeItem[];
+  rules: readonly TaxRule[];
+  /** Every Folio the Stay holds, the primary first. */
+  siblings: readonly FolioSummary[];
+  deposit: DepositSummary | null;
+  /** Where the viewer reads and prints this Folio's receipt; null when they may not. */
+  receiptHref: string | null;
+  switchBaseHref: string;
+  mayAdjust: boolean;
+  mayRefund: boolean;
+  mayManage: boolean;
+  mayRecordDeposit: boolean;
+}
+
 export function FolioPanel({
   auditHref = null,
+  billing = null,
   folio,
   locale,
   mayOpenReservation = false,
@@ -77,6 +110,7 @@ export function FolioPanel({
    * away (AUDIT-03).
    */
   auditHref?: string | null;
+  billing?: FolioBilling | null;
   folio: FolioDetail;
   locale: SupportedLocale;
   /** The Property the Folio is at, for the link to its booking. */
@@ -96,6 +130,7 @@ export function FolioPanel({
 }) {
   const t = useTranslations();
   const f = useTranslations("finance");
+  const b = useTranslations("billing");
   const open = folio.status === "open";
   const canReverseCharge = mayReverseCharge ?? mayReverse ?? false;
   const canReversePayment = mayReversePayment ?? false;
@@ -205,6 +240,15 @@ export function FolioPanel({
           />
         ) : null}
       </p>
+
+      {billing ? (
+        <FolioSwitcher
+          currentId={folio.folioId}
+          folios={billing.siblings}
+          baseHref={billing.switchBaseHref}
+          locale={locale}
+        />
+      ) : null}
 
       <FactList className="pt-6">
         <Fact label={t("status")}>{t(`folioStatus.${folio.status}`)}</Fact>
@@ -322,6 +366,13 @@ export function FolioPanel({
                     >
                       {label}
                     </span>
+                    {line.lineType !== "charge" &&
+                    line.lineType !== "payment" &&
+                    line.lineType !== "reversal" ? (
+                      <span className="ms-2 text-step--1 text-muted-foreground">
+                        {b(`lineTypes.${line.lineType}`)}
+                      </span>
+                    ) : null}
                     {line.paymentMethod ? (
                       <span className="ms-2 rounded-xs border border-border px-1.5 py-0.5 text-step--2 text-muted-foreground">
                         {t(`paymentMethods.${line.paymentMethod}`)}
@@ -356,13 +407,27 @@ export function FolioPanel({
                   <TableCell className="text-end">
                     {open &&
                     !line.reversed &&
-                    ((line.lineType === "charge" && canReverseCharge) ||
+                    ((["charge", "discount", "credit"].includes(
+                      line.lineType,
+                    ) &&
+                      canReverseCharge) ||
                       (line.lineType === "payment" && canReversePayment)) ? (
                       <ReverseDialog
                         describe={described(line)}
                         folio={subject}
                         line={line}
                         locale={locale}
+                      />
+                    ) : null}
+                    {open &&
+                    billing?.mayManage &&
+                    line.lineType === "transfer_out" &&
+                    !line.reversed &&
+                    line.transferPairId ? (
+                      <UndoTransferDialog
+                        folio={subject}
+                        locale={locale}
+                        transferPairId={line.transferPairId}
                       />
                     ) : null}
                   </TableCell>
@@ -383,6 +448,61 @@ export function FolioPanel({
           ) : null}
           {mayPostPayment ? (
             <PaymentDialog folio={subject} locale={locale} owed={owed} />
+          ) : null}
+          {billing ? (
+            <div
+              className="mt-4 flex flex-wrap items-center gap-2"
+              data-testid="billing-actions"
+            >
+              {mayPostCharge ? (
+                <CatalogueChargeDialog
+                  folio={subject}
+                  items={billing.items}
+                  locale={locale}
+                  rules={billing.rules}
+                />
+              ) : null}
+              {billing.mayAdjust ? (
+                <AdjustmentDialog
+                  charges={folio.lines.filter(
+                    (line) => line.lineType === "charge" && !line.reversed,
+                  )}
+                  folio={subject}
+                  locale={locale}
+                />
+              ) : null}
+              {billing.mayRefund ? (
+                <RefundDialog
+                  folio={subject}
+                  locale={locale}
+                  refundableMinor={Math.max(
+                    0,
+                    Math.min(folio.paidMinor, -folio.balanceMinor),
+                  )}
+                />
+              ) : null}
+              {billing.mayManage ? (
+                <>
+                  <TransferDialog
+                    charges={folio.lines.filter(
+                      (line) => line.lineType === "charge" && !line.reversed,
+                    )}
+                    folio={subject}
+                    locale={locale}
+                    targets={billing.siblings.filter(
+                      (sibling) =>
+                        sibling.folioId !== folio.folioId &&
+                        sibling.status === "open",
+                    )}
+                  />
+                  <SplitFolioDialog
+                    currency={folio.currency}
+                    locale={locale}
+                    stayId={folio.stayId}
+                  />
+                </>
+              ) : null}
+            </div>
           ) : null}
           {lacks.length > 0 ? (
             <p
@@ -430,6 +550,28 @@ export function FolioPanel({
         // that is not built, and a disabled button for it would imply it is.
         <p className="mt-6 text-muted-foreground">{t("folioClosedNote")}</p>
       )}
+      {billing?.receiptHref ? (
+        <p className="mt-6">
+          <Link
+            className="font-medium text-primary hover:underline"
+            data-testid="receipt-link"
+            href={billing.receiptHref}
+            prefetch={false}
+          >
+            {b("receipt.open")}
+          </Link>
+        </p>
+      ) : null}
+      {billing && folio.isPrimary ? (
+        <DepositPanel
+          currency={folio.currency}
+          locale={locale}
+          mayRecord={billing.mayRecordDeposit && open}
+          stayId={folio.stayId}
+          summary={billing.deposit}
+          timeZone={timeZone}
+        />
+      ) : null}
     </section>
   );
 }

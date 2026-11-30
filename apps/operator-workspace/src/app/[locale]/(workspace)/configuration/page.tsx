@@ -22,6 +22,14 @@ import {
   SectionNav,
   type Section,
 } from "../../../../features/configuration/components/section-nav";
+import { OnboardingCard } from "../../../../features/configuration/components/onboarding-card";
+import { TaxCatalogueCard } from "../../../../features/configuration/components/tax-catalogue-card";
+import {
+  CHARGE_CATEGORIES,
+  chargeItemsAt,
+  currencyOfProperty,
+  taxRulesAt,
+} from "../../../../server/billing-reads";
 import { screenLinks } from "../../../../server/screen-links";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { stayoverViewOf } from "../../../../server/stayover";
@@ -30,6 +38,8 @@ import {
   entitledPropertiesByCapability,
   housekeepingInspection,
   maintenanceSettings,
+  ONBOARDING_STATUSES,
+  onboardingChecklist,
   priceList,
   propertySettings,
   requireViewer,
@@ -79,7 +89,7 @@ export default async function ConfigurationPage({
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
   setRequestLocale(locale);
-  await requireViewer(locale);
+  const viewer = await requireViewer(locale);
 
   const t = await getTranslations();
   const properties = await screenProperties(gateOf("configuration"));
@@ -104,20 +114,34 @@ export default async function ConfigurationPage({
     );
   }
 
-  const [inspection, stayover, maintenance, prices, timezones, capabilities] =
-    await Promise.all([
-      housekeepingInspection(property.propertyId),
-      stayoverViewOf(property.propertyId),
-      maintenanceSettings(property.propertyId),
-      priceList(property.propertyId),
-      timezoneNames(),
-      entitledPropertiesByCapability(
-        GATED_SCREENS.map((screen) => ({
-          moduleKey: screen.module,
-          capabilityKey: screen.requires ?? screen.capability,
-        })),
-      ),
-    ]);
+  const [
+    inspection,
+    stayover,
+    maintenance,
+    prices,
+    timezones,
+    capabilities,
+    taxRules,
+    chargeItems,
+    currency,
+    checklist,
+  ] = await Promise.all([
+    housekeepingInspection(property.propertyId),
+    stayoverViewOf(property.propertyId),
+    maintenanceSettings(property.propertyId),
+    priceList(property.propertyId),
+    timezoneNames(),
+    entitledPropertiesByCapability(
+      GATED_SCREENS.map((screen) => ({
+        moduleKey: screen.module,
+        capabilityKey: screen.requires ?? screen.capability,
+      })),
+    ),
+    taxRulesAt(property.propertyId),
+    chargeItemsAt(property.propertyId),
+    currencyOfProperty(property.propertyId),
+    onboardingChecklist(property.propertyId),
+  ]);
 
   const switched = GATED_SCREENS.filter((_, index) =>
     capabilities[index]?.properties.some(
@@ -161,6 +185,12 @@ export default async function ConfigurationPage({
               : {}),
           },
         ]
+      : []),
+    ...(currency
+      ? [{ id: "taxes" as const, label: t("billing.config.title") }]
+      : []),
+    ...(checklist
+      ? [{ id: "readiness" as const, label: t("billing.onboarding.title") }]
       : []),
     ...(inspection
       ? [
@@ -220,6 +250,27 @@ export default async function ConfigurationPage({
               key={`rates-${prices.propertyId}`}
               locale={locale}
               priceList={prices}
+            />
+          ) : null}
+          {currency ? (
+            <TaxCatalogueCard
+              categories={CHARGE_CATEGORIES}
+              currency={currency}
+              items={chargeItems}
+              key={`taxes-${property.propertyId}`}
+              locale={locale}
+              mayConfigure={settings.mayConfigure}
+              propertyId={property.propertyId}
+              rules={taxRules}
+            />
+          ) : null}
+          {checklist ? (
+            <OnboardingCard
+              checklist={checklist}
+              key={`readiness-${property.propertyId}`}
+              locale={locale}
+              statuses={ONBOARDING_STATUSES}
+              userId={viewer.userId}
             />
           ) : null}
           {inspection ? (

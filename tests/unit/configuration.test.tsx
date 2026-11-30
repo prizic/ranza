@@ -116,6 +116,8 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   housekeepingInspection: () => inspectionFor(),
   maintenanceSettings: () => maintenanceFor(),
   priceList: () => pricesFor(),
+  ONBOARDING_STATUSES: [],
+  onboardingChecklist: async () => null,
   timezoneNames: async () => [
     "Europe/Istanbul",
     "Pacific/Kiritimati",
@@ -123,6 +125,14 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
     "Asia/Yekaterinburg",
     "UTC",
   ],
+}));
+// Taxes and the go-live checklist have suites of their own; here the Property
+// has no currency, so their sections are not drawn.
+vi.mock("../../apps/operator-workspace/src/server/billing-reads", () => ({
+  CHARGE_CATEGORIES: [],
+  taxRulesAt: async () => [],
+  chargeItemsAt: async () => [],
+  currencyOfProperty: async () => null,
 }));
 vi.mock("../../apps/operator-workspace/src/server/configuration", () => ({
   saveProperty,

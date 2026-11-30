@@ -68,6 +68,14 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
     userId: "d9100001-0000-4000-8000-000000000001",
   }),
 }));
+vi.mock("../../apps/operator-workspace/src/server/billing-reads", () => ({
+  stayFolios: async () => [],
+  taxRulesAt: async () => [],
+  chargeItemsAt: async () => [],
+  depositOfStay: async () => null,
+  shiftsAt: async () => [],
+  currencyOfProperty: async () => "TRY",
+}));
 // Both are tested on their own; here only whether the page reaches them.
 vi.mock(
   "../../apps/operator-workspace/src/features/finance/components/folios-table",

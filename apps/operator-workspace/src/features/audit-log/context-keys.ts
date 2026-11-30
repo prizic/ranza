@@ -130,6 +130,22 @@ export const CONTEXT_KEYS = [
   "children",
   "bookingSource",
   "rooms",
+  "code",
+  "rateBps",
+  "isInclusive",
+  "appliesToCategory",
+  "isActive",
+  "category",
+  "defaultAmountMinor",
+  "netMinor",
+  "taxMinor",
+  "receiptNumber",
+  "label",
+  "openingFloatMinor",
+  "expectedCashMinor",
+  "countedCashMinor",
+  "varianceMinor",
+  "stepKey",
 ] as const;
 
 export type ContextKey = (typeof CONTEXT_KEYS)[number];
@@ -162,6 +178,14 @@ export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "bookingGroupId",
   "contactGuestId",
   "reservationIds",
+  "taxRuleId",
+  "taxLineId",
+  "parentLineId",
+  "chargeLineId",
+  "targetFolioId",
+  "transferPairId",
+  "receiptId",
+  "eventId",
 ]);
 
 /**

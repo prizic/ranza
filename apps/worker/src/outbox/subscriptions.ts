@@ -1,4 +1,5 @@
 import type { OutboxSubscription } from "@ranza/platform-outbox";
+import { depositEventRecordedSubscription } from "./deposit-event";
 import { folioLinePostedSubscription } from "./folio-line";
 import { roomDirtySubscription } from "./room-dirty";
 import { roomMovedSubscription } from "./room-moved";
@@ -63,5 +64,6 @@ export const subscriptions: readonly OutboxSubscription[] = [
   roomMovedSubscription,
   roomReturnedSubscription,
   folioLinePostedSubscription,
+  depositEventRecordedSubscription,
   ...webhookSubscriptions,
 ];

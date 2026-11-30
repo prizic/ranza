@@ -34,3 +34,38 @@ export function raisedOneOf(error: unknown, codes: readonly string[]): boolean {
       (typeof message === "string" && message.includes(expected)),
   );
 }
+
+/**
+ * What a billing function says no with beyond the standard refusals: a rule the
+ * database enforces and names with its own SQLSTATE (ADR 0072).
+ *
+ *   RZT01 an input the function will not take      RZT05 not in the same scope
+ *   RZT03 more than is held, paid or owed          RZT06 already moved or undone
+ *   RZT04 a rule or item that is not available     RZT07 a correction with a dependant
+ *   RZT08 a shift in the wrong state               RZT09 go-live prerequisites unmet
+ */
+export const BILLING_RULES = {
+  RZT01: "input",
+  RZT03: "cap",
+  RZT04: "unavailable",
+  RZT05: "scope",
+  RZT06: "done",
+  RZT07: "dependent",
+  RZT08: "shift",
+  RZT09: "readiness",
+} as const;
+
+export type BillingRule = (typeof BILLING_RULES)[keyof typeof BILLING_RULES];
+
+export const BILLING_REFUSED = [
+  ...REVERSAL_REFUSED,
+  ...Object.keys(BILLING_RULES),
+] as const;
+
+/** Which billing rule refused, or null when it was not one of ours. */
+export function billingRuleOf(error: unknown): BillingRule | null {
+  for (const [code, rule] of Object.entries(BILLING_RULES)) {
+    if (raisedOneOf(error, [code])) return rule;
+  }
+  return null;
+}

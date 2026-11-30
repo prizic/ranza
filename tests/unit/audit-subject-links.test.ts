@@ -36,6 +36,10 @@ const OPENS: Record<string, string> = {
   accommodation_unit: "/en/rooms?property=p1&unit=s1",
   property: "/en/configuration?property=p1",
   organization: "/en/configuration?property=p1",
+  tax_rule: "/en/configuration?property=p1",
+  charge_item: "/en/configuration?property=p1",
+  onboarding_step: "/en/configuration?property=p1",
+  cashier_shift: "/en/finance?property=p1",
   data_export: "/en/data-export?property=p1&show=s1",
   import: "/en/import?property=p1&record=s1",
   reservation: "/en/reservations?property=p1&open=s1",
@@ -60,6 +64,7 @@ const OPENS_NOWHERE = [
   "payment_plan",
   "announcement",
   "booking_group",
+  "folio_transfer",
 ];
 
 describe("a record's subject opens where it lives", () => {
