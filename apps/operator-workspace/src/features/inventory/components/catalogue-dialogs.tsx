@@ -119,6 +119,16 @@ export function ItemDialog({
           <input name="itemId" type="hidden" value={item?.id ?? ""} />
           <input name="uom" type="hidden" value={uom} />
           <input name="currency" type="hidden" value={currency.toUpperCase()} />
+          <input
+            name="reorderLevel"
+            type="hidden"
+            value={reorder.trim() === "" ? "0" : reorder}
+          />
+          <input
+            name="unitCost"
+            type="hidden"
+            value={cost.trim() === "" ? "0" : cost}
+          />
           <DialogBody>
             <DialogDescription className="sr-only">
               {t("items.newItemHeading")}
@@ -218,7 +228,6 @@ export function ItemDialog({
                 className={fieldClassName}
                 id="item-reorder"
                 inputMode="decimal"
-                name="reorderLevel"
                 onChange={(event) => setReorder(event.target.value)}
                 value={reorder}
               />
@@ -234,7 +243,6 @@ export function ItemDialog({
                 className={fieldClassName}
                 id="item-cost"
                 inputMode="decimal"
-                name="unitCost"
                 onChange={(event) => setCost(event.target.value)}
                 value={cost}
               />

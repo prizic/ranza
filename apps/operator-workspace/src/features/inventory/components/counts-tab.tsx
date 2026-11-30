@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import type {
@@ -274,7 +280,7 @@ function CountLineRow({
     form.set("countId", sheet.id);
     form.set("itemId", line.itemId);
     form.set("counted", typed);
-    act(form);
+    startTransition(() => act(form));
   }
 
   return (
@@ -347,6 +353,7 @@ function CountSheetView({
   onPosted: (adjustments: number) => void;
 }) {
   const t = useTranslations("inventory");
+  const permissionNames = useTranslations("staff.permissions");
   const pickers = usePickerLabels(t("counts.addItemPlaceholder"));
   const [added, setAdded] = useState<readonly string[]>([]);
   const [posting, setPosting] = useState(false);
@@ -453,7 +460,9 @@ function CountSheetView({
       <OutcomeLine outcome={cancelOutcome} />
       {draft && !mayAdjust ? (
         <p className="text-step--1 text-muted-foreground">
-          {t("counts.mayNotAdjust")}
+          {t("counts.mayNotAdjust", {
+            permission: permissionNames("adjustInventory"),
+          })}
         </p>
       ) : null}
       {draft ? (

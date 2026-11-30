@@ -54,7 +54,10 @@ export function StockTab({
   lowOnly: boolean;
   locale: SupportedLocale;
   mayManage: boolean;
-  onFilter: (name: "location" | "low", value: string | null) => void;
+  onFilter: (changes: {
+    location?: string | null;
+    low?: string | null;
+  }) => void;
   onMove: (kind: MovementKind, itemId?: string, locationId?: string) => void;
   onGoToItems: () => void;
 }) {
@@ -121,7 +124,7 @@ export function StockTab({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <Select
           onValueChange={(value) =>
-            onFilter("location", value === ALL ? null : value)
+            onFilter({ location: value === ALL ? null : value })
           }
           value={locationId ?? ALL}
         >
@@ -142,7 +145,7 @@ export function StockTab({
             checked={lowOnly}
             id="stock-low-only"
             onCheckedChange={(checked) =>
-              onFilter("low", checked === true ? "1" : null)
+              onFilter({ low: checked === true ? "1" : null })
             }
           />
           <Label htmlFor="stock-low-only">{t("stock.lowOnly")}</Label>
@@ -150,8 +153,7 @@ export function StockTab({
         {filtered ? (
           <Button
             onClick={() => {
-              onFilter("location", null);
-              onFilter("low", null);
+              onFilter({ location: null, low: null });
             }}
             variant="ghost"
           >

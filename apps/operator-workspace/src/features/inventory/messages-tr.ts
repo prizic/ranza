@@ -3,7 +3,9 @@ import type { InventoryMessages } from "./messages-en";
 export const tr: InventoryMessages = {
   lead: "{property} tesisinin elinde ne var, nerede duruyor ve her değişiklik. Stok, değiştirilemeyen bir defterin toplamıdır: hata, silinerek değil bir iptal hareketiyle düzeltilir.",
   readOnly:
-    "Burada stoku görebilirsiniz ama değiştiremezsiniz. Bir sahip rolünüze inventory.manage izni ekleyebilir.",
+    "Burada stoku görebilirsiniz ama değiştiremezsiniz. Değiştirmek için rolünüzün “{permission}” yetkisi olmalı.",
+  noView:
+    "Rolünüz stoku değiştirebiliyor ama okuyamıyor, bu yüzden burada gösterilecek bir şey yok. Stoku görmek için “{permission}” yetkisi gerekir.",
   cancel: "Vazgeç",
   tabs: {
     label: "Stok bölümleri",
@@ -279,7 +281,8 @@ export const tr: InventoryMessages = {
       "Sayım işlendi: {count, plural, =0 {düzeltme gerekmedi} one {# düzeltme kaydedildi} other {# düzeltme kaydedildi}}.",
     noLines:
       "Bu konumda stok yok ve eklenen kalem yok. Bulduğunuz bir kalemi ekleyin.",
-    mayNotAdjust: "İşlemek için inventory.adjust izni gerekir.",
+    mayNotAdjust:
+      "Sayımı işlemek için rolünüzün “{permission}” yetkisi olmalı.",
   },
   outcomes: {
     done: "Tamam.",

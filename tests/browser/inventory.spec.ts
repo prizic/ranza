@@ -18,6 +18,9 @@ import { aStaffMemberHolding, signIn, testProperty } from "./front-desk";
  * that is never deleted.
  */
 
+// The role tests below read movements the first test posted, so the file runs in order.
+test.describe.configure({ mode: "serial" });
+
 let propertyId = "";
 
 test.beforeAll(() => {
@@ -139,8 +142,15 @@ test("a store is set up, stocked, moved, reversed and counted from the four tabs
   await page.getByLabel("Low stock only").click();
   await expect(page).toHaveURL(/low=1/);
   await expect(stockRow(main)).toBeVisible();
+  await page.getByRole("combobox", { name: "Location" }).click();
+  await page.getByRole("option", { name: main }).click();
+  await expect(page).toHaveURL(/location=/);
+  await expect(page).toHaveURL(/low=1/);
+  // One press clears both: each filter used to navigate on its own, and the
+  // last navigation won, leaving the location behind.
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page).not.toHaveURL(/low=1/);
+  await expect(page).not.toHaveURL(/location=/);
 
   // INV-S3-01: a transfer lands in both places.
   await record(page, "Transfer", {
@@ -252,6 +262,134 @@ test("a repeated confirm posts one movement", async ({ page }) => {
       .filter({ hasText: item })
       .filter({ hasText: "Receipt" }),
   ).toHaveCount(1);
+});
+
+async function addLocation(page: Page, code: string, name: string) {
+  await page.getByRole("button", { name: "Add location" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("#location-code").fill(code);
+  await dialog.locator("#location-name").fill(name);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test("an item and a location are edited, retired and restored without losing their other fields", async ({
+  page,
+}) => {
+  // INV-S10-09: a retired item keeps its history and takes no new movements; an
+  // edit that clears the reorder level really clears it.
+  const stamp = randomUUID().slice(0, 6).toUpperCase();
+  const item = `Sugar ${stamp}`;
+  const renamed = `Sugar fine ${stamp}`;
+  const place = `Dry ${stamp}`;
+
+  await signIn(page);
+  await page.goto(`/en/inventory?property=${propertyId}&tab=items`);
+  await addLocation(page, `D${stamp}`, place);
+
+  await page.getByRole("button", { name: "Add item" }).first().click();
+  const created = page.getByRole("dialog");
+  await created.locator("#item-sku").fill(`SG-${stamp}`);
+  await created.locator("#item-name").fill(item);
+  await created.locator("#item-category").fill("Dry goods");
+  await created.locator("#item-reorder").fill("5");
+  await created.locator("#item-cost").fill("3.00");
+  await created.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+  await expect(row(item)).toContainText("5");
+
+  await page.getByRole("button", { name: `Edit: ${item}` }).click();
+  const edit = page.getByRole("dialog");
+  await edit.locator("#item-name").fill(renamed);
+  await edit.locator("#item-reorder").fill("");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row(renamed)).toContainText("—");
+  await expect(row(renamed)).toContainText("TRY 3.00");
+  await expect(row(renamed)).toContainText("Dry goods");
+
+  await page.getByRole("button", { name: `Retire: ${renamed}` }).click();
+  await expect(row(renamed)).toContainText("Retired");
+  await page.getByRole("button", { name: `Restore: ${renamed}` }).click();
+  await expect(row(renamed)).toContainText("In use");
+
+  await page.getByRole("button", { name: `Edit: ${place}` }).click();
+  await page.getByRole("dialog").locator("#location-name").fill(`${place} 2`);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: `Retire: ${place} 2` }).click();
+  await expect(row(`${place} 2`)).toContainText("Retired");
+});
+
+test.describe("a role holding only some of the three permissions", () => {
+  test("inventory.manage without inventory.view is told it cannot read, not shown empty lists", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // INV-S10-08: the page opens for any of the three, but reads need view.
+    const writer = await aStaffMemberHolding(request, baseURL!, propertyId, [
+      "inventory.manage",
+    ]);
+    await signIn(page, writer.email);
+    await page.goto(`/en/inventory?property=${propertyId}`);
+    await expect(
+      page.getByText("Your role can change inventory but cannot read it"),
+    ).toBeVisible();
+    await expect(page.getByRole("tablist")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Receive stock" }),
+    ).toHaveCount(0);
+  });
+
+  test("view and manage may stock but not reverse; view and adjust may reverse but not stock", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    // INV-S10-01: each permission adds exactly its own buttons.
+    const storekeeper = await aStaffMemberHolding(
+      request,
+      baseURL!,
+      propertyId,
+      ["inventory.view", "inventory.manage"],
+    );
+    await signIn(page, storekeeper.email);
+    await page.goto(`/en/inventory?property=${propertyId}&tab=movements`);
+    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Reverse/ })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Stock on hand" }).click();
+    await expect(
+      page.getByRole("button", { name: "Receive stock" }),
+    ).toBeVisible();
+  });
+
+  test("view and adjust sees Reverse and Post count and no stocking button", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const reviewer = await aStaffMemberHolding(request, baseURL!, propertyId, [
+      "inventory.view",
+      "inventory.adjust",
+    ]);
+    await signIn(page, reviewer.email);
+    await page.goto(`/en/inventory?property=${propertyId}&tab=movements`);
+    await expect(
+      page.getByRole("button", { name: /^Reverse/ }).first(),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: "Stock on hand" }).click();
+    await expect(
+      page.getByRole("button", { name: "Receive stock" }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Issue" })).toHaveCount(0);
+    await page.getByRole("tab", { name: "Stock counts" }).click();
+    await expect(
+      page.getByRole("button", { name: "Start a count" }),
+    ).toHaveCount(0);
+  });
 });
 
 test("the screen draws only what each permission allows", async ({

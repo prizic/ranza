@@ -162,7 +162,7 @@ test("a Planned screen says it is coming later and sends nobody to a repository"
   await signedInAs(page, request, baseURL!, "owner");
   // The Property has neither switched on; the page answers with its refusal, so
   // the Planned screen is drawn only where it is open. Asserted on both.
-  await page.goto(`/en/inventory?property=${testProperty()}`);
+  await page.goto(`/en/food-and-beverage?property=${testProperty()}`);
   await expect(page.locator("main a[href*='github']")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("Blueprint");
   await expect(page.locator("main")).not.toContainText("handover");

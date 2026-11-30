@@ -71,6 +71,7 @@ export function InventoryScreen({
   limits: InventoryLimits;
 }) {
   const t = useTranslations("inventory");
+  const permissionNames = useTranslations("staff.permissions");
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -125,6 +126,18 @@ export function InventoryScreen({
     locationId?: string,
   ) => open({ type: "movement", draft: { kind, itemId, locationId } });
 
+  if (!access.mayView) {
+    return (
+      <div className="grid gap-6">
+        <PageHeader>
+          <p className="max-w-prose text-muted-foreground">
+            {t("noView", { permission: permissionNames("viewInventory") })}
+          </p>
+        </PageHeader>
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-6" data-busy={navigating}>
       <PageHeader>
@@ -133,8 +146,10 @@ export function InventoryScreen({
         </p>
       </PageHeader>
 
-      {access.mayView && !access.mayManage ? (
-        <p className="text-step--1 text-muted-foreground">{t("readOnly")}</p>
+      {!access.mayManage ? (
+        <p className="text-step--1 text-muted-foreground">
+          {t("readOnly", { permission: permissionNames("manageInventory") })}
+        </p>
       ) : null}
       {notice ? (
         <p className="text-step--1 text-muted-foreground" role="status">
@@ -174,7 +189,7 @@ export function InventoryScreen({
           locations={data.locations}
           lowOnly={query.lowOnly}
           mayManage={access.mayManage}
-          onFilter={(name, value) => go({ [name]: value })}
+          onFilter={go}
           onGoToItems={() => go({ tab: "items" })}
           onMove={openMovement}
         />
@@ -209,7 +224,7 @@ export function InventoryScreen({
               ? hrefWith({ cursor: data.movements.nextCursor })
               : null
           }
-          onFilter={(name, value) => go({ [name]: value, cursor: null })}
+          onFilter={(changes) => go({ ...changes, cursor: null })}
           onReverse={(movement) => open({ type: "reverse", movement })}
           page={data.movements}
           timeZone={timeZone}

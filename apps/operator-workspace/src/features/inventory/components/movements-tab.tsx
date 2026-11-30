@@ -66,7 +66,11 @@ export function MovementsTab({
   mayAdjust: boolean;
   nextHref: string | null;
   newestHref: string;
-  onFilter: (name: "item" | "location" | "type", value: string | null) => void;
+  onFilter: (changes: {
+    item?: string | null;
+    location?: string | null;
+    type?: string | null;
+  }) => void;
   onReverse: (movement: MovementSummary) => void;
 }) {
   const t = useTranslations("inventory");
@@ -84,7 +88,7 @@ export function MovementsTab({
             aria-label={t("movements.item")}
             labels={itemPickers}
             onValueChange={(value) =>
-              onFilter("item", value === "" ? null : value)
+              onFilter({ item: value === "" ? null : value })
             }
             options={items.map((item) => ({
               value: item.id,
@@ -96,7 +100,7 @@ export function MovementsTab({
         </div>
         <Select
           onValueChange={(value) =>
-            onFilter("location", value === ALL ? null : value)
+            onFilter({ location: value === ALL ? null : value })
           }
           value={locationId ?? ALL}
         >
@@ -114,7 +118,7 @@ export function MovementsTab({
         </Select>
         <Select
           onValueChange={(value) =>
-            onFilter("type", value === ALL ? null : value)
+            onFilter({ type: value === ALL ? null : value })
           }
           value={movementType ?? ALL}
         >
@@ -133,9 +137,7 @@ export function MovementsTab({
         {filtered ? (
           <Button
             onClick={() => {
-              onFilter("item", null);
-              onFilter("location", null);
-              onFilter("type", null);
+              onFilter({ item: null, location: null, type: null });
             }}
             variant="ghost"
           >

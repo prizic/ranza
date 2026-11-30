@@ -6,7 +6,9 @@
 export const en = {
   lead: "What {property} holds, where it is, and every change to it. Stock is the sum of an unalterable ledger: a mistake is answered by a reversal, never edited away.",
   readOnly:
-    "You can see stock here but not change it. An owner can add inventory.manage to your role.",
+    "You can see stock here but not change it. To change it, your role needs “{permission}”.",
+  noView:
+    "Your role can change inventory but cannot read it, so there is nothing to show here. To see stock, it needs “{permission}”.",
   cancel: "Cancel",
   tabs: {
     label: "Inventory sections",
@@ -281,7 +283,7 @@ export const en = {
       "Count posted: {count, plural, =0 {nothing needed adjusting} one {# adjustment recorded} other {# adjustments recorded}}.",
     noLines:
       "Nothing in stock at this location and nothing added. Add an item you found.",
-    mayNotAdjust: "Posting needs the inventory.adjust permission.",
+    mayNotAdjust: "To post a count, your role needs “{permission}”.",
   },
   outcomes: {
     done: "Done.",
