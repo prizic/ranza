@@ -67,7 +67,6 @@ import {
   BOOKING_SOURCES,
   BookingDetailError,
   BookingGroupRoomError,
-  type BookingSource,
   type DeskBookingSource,
   ExistingGuestMatchError,
   type ExistingGuestMatch,
