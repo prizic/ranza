@@ -96,7 +96,6 @@ create function control_plane.create_organization_and_property(
   p_property_name text,
   p_timezone text,
   p_currency text,
-  p_operating_model text,
   p_subscription_status text,
   p_entitlement_keys text[],
   p_capability_keys text[],
@@ -136,10 +135,6 @@ begin
     raise exception 'the default language must be tr, en or ar'
       using errcode = 'CP005';
   end if;
-  if p_operating_model is null or p_operating_model not in ('hotel', 'dormitory') then
-    raise exception 'the operating model must be hotel or dormitory'
-      using errcode = 'CP005';
-  end if;
   -- A new Organization starts on trial or paid. suspended and cancelled are
   -- states it can reach, not ones it is born in.
   if p_subscription_status is null or p_subscription_status not in ('trialing', 'active') then
@@ -177,11 +172,13 @@ begin
   values (btrim(p_organization_name), 'active', p_default_locale)
   returning id into new_organization;
 
+  -- The operating model is not named here: nothing in the database may decide
+  -- by it (CF-S4-05), so a new Property takes the column's default and its
+  -- Owner switches it in Configuration, as any Property's manager can.
   insert into public.properties
-    (organization_id, name, timezone, currency, operating_model)
+    (organization_id, name, timezone, currency)
   values
-    (new_organization, btrim(p_property_name), p_timezone, p_currency,
-     p_operating_model)
+    (new_organization, btrim(p_property_name), p_timezone, p_currency)
   returning id into new_property;
 
   insert into public.subscriptions (organization_id, status)
@@ -241,7 +238,6 @@ begin
       'status', 'active',
       'default_locale', p_default_locale,
       'property_id', new_property,
-      'operating_model', p_operating_model,
       'subscription_status', p_subscription_status,
       'entitlements', coalesce(to_jsonb(p_entitlement_keys), '[]'::jsonb),
       'capabilities', coalesce(to_jsonb(p_capability_keys), '[]'::jsonb),
@@ -503,7 +499,7 @@ $$;
 -- ---------------------------------------------------------------------------
 
 revoke execute on function control_plane.create_organization_and_property(
-  uuid, text, text, text, text, text, text, text, text[], text[], text, text,
+  uuid, text, text, text, text, text, text, text[], text[], text, text,
   timestamptz, text, text) from public;
 revoke execute on function control_plane.set_organization_status(
   uuid, uuid, text, text, text) from public;
@@ -511,7 +507,7 @@ revoke execute on function control_plane.update_subscription_and_entitlements(
   uuid, uuid, text, jsonb, jsonb, text, text) from public;
 
 grant execute on function control_plane.create_organization_and_property(
-  uuid, text, text, text, text, text, text, text, text[], text[], text, text,
+  uuid, text, text, text, text, text, text, text[], text[], text, text,
   timestamptz, text, text) to ranza_control_plane;
 grant execute on function control_plane.set_organization_status(
   uuid, uuid, text, text, text) to ranza_control_plane;

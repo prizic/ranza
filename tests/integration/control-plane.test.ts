@@ -207,7 +207,6 @@ describe("an Organization from nothing to a working Owner", () => {
       propertyName: "Main building",
       timezone: "Europe/Istanbul",
       currency: "TRY",
-      operatingModel: "hotel",
       subscriptionStatus: "trialing",
       entitlements: ["platform_core", "front_office"],
       capabilities: ["today", "configuration", "staff_administration"],

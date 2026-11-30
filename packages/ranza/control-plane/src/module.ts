@@ -140,7 +140,6 @@ export function createControlPlaneModule(deps: ControlPlaneDeps) {
         status: text(property.status),
         timezone: text(property.timezone),
         currency: text(property.currency),
-        operatingModel: text(property.operating_model),
         capabilities: (property.capabilities as Row[]).map((capability) => ({
           capabilityKey: text(capability.capability_key),
           enabled: capability.enabled === true,
@@ -172,15 +171,14 @@ export function createControlPlaneModule(deps: ControlPlaneDeps) {
       db.$queryRawUnsafe<Row[]>(
         `select * from control_plane.create_organization_and_property(
            $1::uuid, $2::text, $3::text, $4::text, $5::text, $6::text,
-           $7::text, $8::text, $9::text[], $10::text[], $11::text, $12::text,
-           $13::timestamptz, $14::text, $15::text)`,
+           $7::text, $8::text[], $9::text[], $10::text, $11::text,
+           $12::timestamptz, $13::text, $14::text)`,
         operatorUserId,
         input.organizationName,
         input.defaultLocale,
         input.propertyName,
         input.timezone,
         input.currency,
-        input.operatingModel,
         input.subscriptionStatus,
         [...input.entitlements],
         [...input.capabilities],

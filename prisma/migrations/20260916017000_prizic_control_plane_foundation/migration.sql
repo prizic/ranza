@@ -438,7 +438,6 @@ begin
                         'status', property.status,
                         'timezone', property.timezone,
                         'currency', property.currency,
-                        'operating_model', property.operating_model,
                         'capabilities', coalesce((
                           select jsonb_agg(
                                    jsonb_build_object(

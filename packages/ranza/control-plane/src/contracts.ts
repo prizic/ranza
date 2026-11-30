@@ -115,7 +115,6 @@ export interface PropertyDetail {
   status: string;
   timezone: string;
   currency: string;
-  operatingModel: string;
   capabilities: { capabilityKey: string; enabled: boolean }[];
 }
 
@@ -143,7 +142,6 @@ export interface CreateOrganizationInput {
   propertyName: string;
   timezone: string;
   currency: string;
-  operatingModel: "hotel" | "dormitory";
   subscriptionStatus: "trialing" | "active";
   entitlements: readonly string[];
   capabilities: readonly string[];

@@ -19,6 +19,15 @@
 begin;
 select plan(145);
 
+-- The suite runs on a database that may already hold operator history (a
+-- developer's, or the hosted one), so what it asserts about the audit trail is
+-- what it ADDED. The baseline lives in a setting because a temporary table
+-- would not be readable once a test has switched to the Control Plane's role.
+select set_config('cp.baseline_acts',
+  (select count(*)::text from control_plane.audit_records where action <> 'fixture.recorded'), true);
+select set_config('cp.baseline_resets',
+  (select count(*)::text from control_plane.audit_records where action = 'user.mfa_reset'), true);
+
 -- ---------------------------------------------------------------------------
 -- Fixtures
 -- ---------------------------------------------------------------------------
@@ -367,7 +376,7 @@ select throws_ok($$select * from control_plane.reset_user_mfa('c0000007-0000-400
   'CP001', NULL, 'reset_user_mfa: not an operator');
 select throws_ok($$select * from control_plane.replay_dead_letter('c0000007-0000-4000-8000-000000000007', 'c3000000-0000-4000-8000-000000000001', 'an owner replaying')$$,
   'CP001', NULL, 'replay_dead_letter: not an operator');
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000007-0000-4000-8000-000000000007', 'Rogue', 'en', 'Rogue', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', null, null, null, 'an owner making an organization')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000007-0000-4000-8000-000000000007', 'Rogue', 'en', 'Rogue', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', null, null, null, 'an owner making an organization')$$,
   'CP001', NULL, 'create_organization_and_property: not an operator');
 
 -- A suspended operator, and an operator whose person is suspended, are refused too.
@@ -389,7 +398,7 @@ select lives_ok($$select * from control_plane.list_organizations('c0000004-0000-
   'ops_readonly may read the Organizations');
 select lives_ok($$select * from control_plane.list_dead_letters('c0000004-0000-4000-8000-000000000004')$$,
   'and the dead letters');
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000004-0000-4000-8000-000000000004', 'Nope Hotel', 'en', 'Nope', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', null, null, null, 'read only trying')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000004-0000-4000-8000-000000000004', 'Nope Hotel', 'en', 'Nope', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', null, null, null, 'read only trying')$$,
   'CP002', NULL, 'ops_readonly cannot create an Organization');
 select throws_ok($$select * from control_plane.set_organization_status('c0000004-0000-4000-8000-000000000004', 'c1000000-0000-4000-8000-000000000001', 'suspended', 'read only trying')$$,
   'CP002', NULL, 'cannot suspend one');
@@ -411,14 +420,14 @@ select throws_ok($$select control_plane.update_subscription_and_entitlements('c0
   'CP002', NULL, 'support_agent cannot change a subscription');
 select throws_ok($$select * from control_plane.set_organization_status('c0000002-0000-4000-8000-000000000002', 'c1000000-0000-4000-8000-000000000001', 'suspended', 'support trying')$$,
   'CP002', NULL, 'nor suspend an Organization');
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000003-0000-4000-8000-000000000003', 'Nope Hotel', 'en', 'Nope', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', null, null, null, 'billing trying')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000003-0000-4000-8000-000000000003', 'Nope Hotel', 'en', 'Nope', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', null, null, null, 'billing trying')$$,
   'CP002', NULL, 'only a platform_admin creates an Organization');
 
 -- ---------------------------------------------------------------------------
 -- 7. A reason, always, for anything that changes something
 -- ---------------------------------------------------------------------------
 
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Reasonless Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', null, null, null, null)$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Reasonless Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', null, null, null, null)$$,
   'CP003', NULL, 'creating an Organization with no reason is refused');
 select throws_ok($$select * from control_plane.set_organization_status('c0000001-0000-4000-8000-000000000001', 'c1000000-0000-4000-8000-000000000001', 'suspended', 'abcd')$$,
   'CP003', NULL, 'suspending on a four-character reason is refused');
@@ -436,7 +445,8 @@ select throws_ok($$select * from control_plane.replay_dead_letter('c0000001-0000
 reset role;
 
 select is(
-  (select count(*)::int from control_plane.audit_records where action <> 'fixture.recorded'),
+  (select count(*)::int from control_plane.audit_records where action <> 'fixture.recorded')
+    - current_setting('cp.baseline_acts')::int,
   0, 'every refusal above left no audit record and no change behind');
 
 -- ---------------------------------------------------------------------------
@@ -445,17 +455,17 @@ select is(
 
 set local role ranza_control_plane;
 
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Frozen Owner Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', array['platform_core'], array['today'], 'cp-frozen-owner@hotel.test', repeat('b', 64), now() + interval '7 days', 'owner is suspended')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Frozen Owner Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'trialing', array['platform_core'], array['today'], 'cp-frozen-owner@hotel.test', repeat('b', 64), now() + interval '7 days', 'owner is suspended')$$,
   'CP006', NULL, 'an Owner who is a suspended person cannot be invited');
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Bad Locale Hotel', 'de', 'Main', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', null, null, null, 'bad locale')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Bad Locale Hotel', 'de', 'Main', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', null, null, null, 'bad locale')$$,
   'CP005', NULL, 'a language outside tr, en and ar is refused');
-select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Bad Hash Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing', '{}', '{}', 'someone@hotel.test', 'not-a-digest', now() + interval '7 days', 'bad digest')$$,
+select throws_ok($$select * from control_plane.create_organization_and_property('c0000001-0000-4000-8000-000000000001', 'Bad Hash Hotel', 'en', 'Main', 'Europe/Istanbul', 'TRY', 'trialing', '{}', '{}', 'someone@hotel.test', 'not-a-digest', now() + interval '7 days', 'bad digest')$$,
   'CP005', NULL, 'an invitation without the digest of a token is refused');
 
 select lives_ok(
   $$select * from control_plane.create_organization_and_property(
       'c0000001-0000-4000-8000-000000000001', 'Provisioned Hotel', 'en',
-      'Provisioned Main', 'Europe/Istanbul', 'TRY', 'hotel', 'trialing',
+      'Provisioned Main', 'Europe/Istanbul', 'TRY', 'trialing',
       array['platform_core', 'front_office'], array['today', 'front_desk'],
       'New-Owner@Provisioned.test',
       '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -751,7 +761,8 @@ select is(
 set local role ranza_control_plane;
 select is(
   (select count(*)::int from control_plane.list_audit_records(
-     'c0000004-0000-4000-8000-000000000004', 'user.mfa_reset')),
+     'c0000004-0000-4000-8000-000000000004', 'user.mfa_reset'))
+    - current_setting('cp.baseline_resets')::int,
   2, 'the audit trail filters by action, and ops_readonly may read it');
 select is(
   (select count(*)::int from control_plane.list_audit_records(
