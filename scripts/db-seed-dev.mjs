@@ -26,6 +26,8 @@ const EMAIL = "deniz@example.test";
 const PASSWORD = "correct-horse-battery-staple";
 const ORGANIZATION = "Deniz Otelleri";
 const PROPERTIES = ["Deniz Otel Kadıköy", "Deniz Rezidans Beşiktaş"];
+// The first Property sells direct here: open /en/p/deniz-otel-kadikoy on the storefront.
+const STOREFRONT_SLUG = "deniz-otel-kadikoy";
 
 // Enough to make Front Office show something. Arrivals are dated in the
 // Property's own timezone by the statement below rather than from this
@@ -172,7 +174,7 @@ psql(`
     insert into public.properties (organization_id, name)
     select organization.id, wanted.name
     from organization, (values ${values}) as wanted (name)
-    returning id, organization_id, timezone, business_date_cutoff
+    returning id, organization_id, name, timezone, business_date_cutoff, currency
   ), guest as (
     insert into public.guests (organization_id, full_name, email)
     select organization.id, wanted.name, wanted.email
@@ -214,8 +216,37 @@ psql(`
                  ('food_and_beverage'), ('inventory'), ('finance'),
                  ('people'), ('staff_administration'), ('analytics'),
                  ('configuration'), ('maintenance'), ('integrations'), ('human_resources'),
-                 ('turkey_pack'), ('crm'))
+                 ('turkey_pack'), ('crm'), ('direct_booking'))
            as wanted (capability_key)
+  ), nightly_rate as (
+    -- A price per kind of room: the storefront offers only rooms it can price.
+    insert into public.property_rates
+      (organization_id, property_id, unit_type, amount_minor, currency)
+    select property.organization_id, property.id, wanted.unit_type,
+           wanted.amount_minor, property.currency::text
+    from property,
+         (values ('room', 250000), ('suite', 450000))
+           as wanted (unit_type, amount_minor)
+  ), storefront as (
+    -- The first Property sells direct at ${STOREFRONT_SLUG}; the second stays
+    -- unpublished, which is what a Property that has not set one up looks like.
+    insert into public.storefront_properties
+      (property_id, organization_id, slug, is_published,
+       headline_tr, headline_en, headline_ar,
+       description_tr, description_en, description_ar,
+       city, cancellation_policy_en, updated_by)
+    select property.id, property.organization_id, '${STOREFRONT_SLUG}', true,
+           'Kadıköy''de denize yakın odalar',
+           'Rooms by the sea in Kadıköy',
+           'غرف قرب البحر في قاضي كوي',
+           'Vapur iskelesine beş dakika; kahvaltı dahil değildir.',
+           'Five minutes from the ferry. Breakfast is not included.',
+           'خمس دقائق من محطة العبّارات. الإفطار غير مشمول.',
+           'Istanbul',
+           'Free cancellation up to 48 hours before arrival.',
+           '${userId}'
+    from property
+    where property.id = (select id from property order by name limit 1)
   ), unit as (
     insert into public.accommodation_units
       (property_id, organization_id, name, unit_type, capacity)
@@ -308,5 +339,8 @@ psql(`
 console.log(`Seeded ${ORGANIZATION} with ${PROPERTIES.length} Properties.`);
 console.log(
   `${ARRIVALS.length} Reservations arrive today at the first one, 2 Stays are due to leave, and room 102 is waiting for cleaning.`,
+);
+console.log(
+  `Storefront: http://localhost:3003/en/p/${STOREFRONT_SLUG} (pnpm --filter @ranza/storefront dev)`,
 );
 console.log(`Sign in at ${APP}/tr/today as ${EMAIL} / ${PASSWORD}`);
