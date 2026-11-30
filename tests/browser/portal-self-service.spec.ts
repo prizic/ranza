@@ -7,7 +7,7 @@ import { test } from "./hydration";
 import { messages as portalMessages } from "../../apps/guest-portal/src/messages";
 import { aFreshProperty } from "./fresh-property";
 import { psql } from "./local-database";
-import { PASSWORD } from "./front-desk";
+import { OWNER_EMAIL, PASSWORD, signIn } from "./front-desk";
 import { aResident, PORTAL_URL, signInToThePortal } from "./portal";
 
 /**
@@ -289,4 +289,46 @@ test("a Property that keeps no attendance shows no nights-away page, and says no
   // A Property that offers no services or faults has no such page either.
   expect((await page.goto(`${PORTAL_URL}/en/requests`))?.status()).toBe(404);
   await context.close();
+});
+
+test("a Resident asks for nights away on the phone and the desk approves it on the roll call, and the Resident sees it approved", async ({
+  browser,
+  request,
+  page,
+}) => {
+  const words = portalMessages.en;
+  const property = aPropertyThatOffersEverything("portal leave decision");
+  const resident = await aResident(request, property.propertyId);
+
+  const phone = await browser.newContext(PHONE);
+  const portal = await phone.newPage();
+  await signInInto(portal, resident.email, "en");
+  await portal.goto(`${PORTAL_URL}/en/leave`);
+  await portal
+    .getByLabel(words.leave.reasonLabel)
+    .fill("Brother's graduation in Izmir");
+  await portal.getByRole("button", { name: words.leave.submit }).click();
+  await expect(portal.getByText("Brother's graduation in Izmir")).toBeVisible();
+
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(`/en/roll-call?property=${property.propertyId}`);
+  await page.getByRole("button", { name: /^Approve leave for / }).click();
+  await expect
+    .poll(() =>
+      psql(
+        `select status from public.attendance_leave_requests
+          where stay_id = '${resident.stayId}'`,
+      ),
+    )
+    .toBe("approved");
+  await page.screenshot({
+    path: path.join(EVIDENCE, "en-desk-leave-decided.png"),
+    ...WITHOUT_DEV_BADGE,
+  });
+
+  await portal.reload();
+  await expect(
+    portal.getByText(words.leave.status.approved).first(),
+  ).toBeVisible();
+  await phone.close();
 });
