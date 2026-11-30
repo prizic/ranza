@@ -17,4 +17,9 @@ everything lands under Unreleased.
   `bookingOf`, `placeOf` and `admissionOf`, for a file of people each booked
   into a room or bed (IMP-S2-*).
 - `settleRowWithin(tx, …)`, to settle a row inside the command that made its
-  record, and `businessDate(userId, propertyId)`.
+  record, and `propertyDay(userId, propertyId)`: the Property's today and its
+  currency.
+- Money in a people file (IMP-S3-*): the columns still to pay, instalments,
+  first instalment due and owed from before; `PeopleDefaults.amount` and
+  `PeopleContext.keepsAccounts` and `.schedule`; `instalmentsOf`, which names
+  the cell a schedule does not fit.

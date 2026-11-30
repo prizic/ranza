@@ -9,8 +9,11 @@ import { describe, expect, it } from "vitest";
 import { INSTALMENTS } from "../../packages/ranza/payment-plans/src";
 import {
   addMonths,
+  importedSchedule,
   MAX_INSTALMENTS,
+  nextMonthlyDay,
   nightsBetween,
+  splitInto,
   splitTerm,
 } from "../../apps/operator-workspace/src/features/front-office/payment-plan-split";
 
@@ -76,5 +79,52 @@ describe("the monthly split", () => {
     // The night the clocks go back is still one night.
     expect(nightsBetween("2026-10-24", "2026-10-26")).toBe(2);
     expect(nightsBetween("2026-12-31", "2027-01-02")).toBe(2);
+  });
+});
+
+describe("an imported plan (IMP-S3-01)", () => {
+  const TODAY = "2026-11-30";
+
+  it("IMP-S3-01: somebody who already lives there next pays on the day of the month they moved in", () => {
+    expect(nextMonthlyDay("2026-09-01", TODAY)).toBe("2026-12-01");
+    // The day itself, when it is today: that month is due now.
+    expect(nextMonthlyDay("2026-09-30", TODAY)).toBe("2026-11-30");
+    // A day the month does not have falls on its last, counted from the start.
+    expect(nextMonthlyDay("2026-08-31", "2027-02-01")).toBe("2027-02-28");
+    // Somebody arriving later pays on arrival, as the booking dialog suggests.
+    expect(nextMonthlyDay("2027-01-15", TODAY)).toBe("2027-01-15");
+  });
+
+  it("IMP-S3-01: a number of instalments is that many, a month apart, the remainder on the first", () => {
+    expect(splitInto(100_000, 3, "2026-12-01")).toEqual([
+      { amountMinor: 33_334, dueOn: "2026-12-01" },
+      { amountMinor: 33_333, dueOn: "2027-01-01" },
+      { amountMinor: 33_333, dueOn: "2027-02-01" },
+    ]);
+    expect(splitInto(0, 3, "2026-12-01")).toEqual([]);
+    expect(splitInto(100_000, 0, "2026-12-01")).toEqual([]);
+  });
+
+  it("IMP-S3-01: the file's date and number win; without them it is the dialog's split from the next monthly day", () => {
+    const nights = {
+      firstNight: "2026-09-01",
+      today: TODAY,
+      leaving: "2027-03-15",
+    };
+    expect(
+      importedSchedule(
+        { totalMinor: 90_000, count: null, firstDue: null },
+        nights,
+      ),
+    ).toEqual(splitTerm(90_000, "2026-12-01", "2027-03-15"));
+    expect(
+      importedSchedule(
+        { totalMinor: 90_000, count: 2, firstDue: "2026-12-10" },
+        nights,
+      ),
+    ).toEqual([
+      { amountMinor: 45_000, dueOn: "2026-12-10" },
+      { amountMinor: 45_000, dueOn: "2027-01-10" },
+    ]);
   });
 });

@@ -1,5 +1,6 @@
 import type { AccommodationModule } from "@ranza/accommodation";
 import type { OperatingModel } from "@ranza/core";
+import type { postChargeWithin } from "@ranza/folios";
 import {
   IMPORT_BATCH,
   PEOPLE_COLUMNS,
@@ -8,6 +9,7 @@ import {
   bookingOf,
   cellsByColumn,
   chosenMapping,
+  instalmentsOf,
   matchColumns,
   placeOf,
   readPerson,
@@ -26,10 +28,13 @@ import {
   type RowOutcome,
   type StagedRow,
 } from "@ranza/imports";
+import type { PaymentPlansModule } from "@ranza/payment-plans";
 import type { BookableUnit, ReservationsModule } from "@ranza/reservations";
+import { importedSchedule } from "../features/front-office/payment-plan-split";
+import { readFileAmount } from "../lib/amount";
 
 /**
- * What turns a file into records (IMP-S1-*, IMP-S2-*, ADR 0065).
+ * What turns a file into records (IMP-S1-*, IMP-S2-*, IMP-S3-*, ADR 0065).
  *
  * The imports module keeps the record of a file; this makes each row through
  * the command a person would have used by hand, under the same user's
@@ -44,11 +49,19 @@ export interface ImportRunDeps {
   accommodation: Pick<AccommodationModule, "addUnits" | "listUnits">;
   reservations: Pick<
     ReservationsModule,
-    | "checkIn"
+    | "checkInWithin"
     | "createReservation"
     | "listBookableUnits"
     | "listUnavailableUnits"
   >;
+  paymentPlans: Pick<
+    PaymentPlansModule,
+    "createPaymentPlanWithin" | "planOffer"
+  >;
+  /** Folios' own charge, posted inside the person's transaction (IMP-S3-02). */
+  postChargeWithin: typeof postChargeWithin;
+  /** What the carried-over line says, in the importer's language. */
+  carriedOver: string;
   operatingModel(
     userId: string,
     propertyId: string,
@@ -80,8 +93,8 @@ function isNamed(error: unknown, name: string): boolean {
   return error instanceof Error && error.name === name;
 }
 
-/** What a refused booking is called in the result, by the error's name. */
-const BOOKING_REFUSALS: Readonly<Record<string, string>> = {
+/** What a refused person is called in the result, by the error's name. */
+const REFUSALS: Readonly<Record<string, string>> = {
   UnitUnavailableError: "bed_taken",
   GuestNotAdmittedError: "not_admitted",
   PriceChangedError: "price_changed",
@@ -91,7 +104,42 @@ const BOOKING_REFUSALS: Readonly<Record<string, string>> = {
   ReservationPeriodError: "invalid",
   GuestDetailsError: "invalid",
   GuestParticularsError: "invalid",
+  InstalmentAfterTermError: "instalments_after_leaving",
+  PaymentPlanInputError: "invalid",
+  PaymentPlanRefusedError: "not_permitted",
+  UnitHasOccupantError: "occupied",
+  FolioAmountError: "invalid",
+  // A Folio its own check-in just opened refuses a charge for one reason in
+  // practice: the importer may not post one (finance.post_charge).
+  FolioWriteError: "balance_not_permitted",
+  NoFolioError: "no_billing",
 };
+
+/**
+ * The step a person was refused at and why (IMP-S3-07): the booking, the
+ * plan, the check-in or the balance, each said apart so the row names what to
+ * put right.
+ */
+function refusalOf(error: unknown): string | null {
+  if (isNamed(error, "PaymentPlanNotAllowedError")) {
+    return (error as { reason?: string }).reason === "no_billing"
+      ? "no_billing"
+      : "invalid";
+  }
+  if (isNamed(error, "CheckInError")) {
+    return (error as { reason?: string }).reason === "not_permitted"
+      ? "check_in_not_permitted"
+      : "check_in_refused";
+  }
+  return (
+    Object.entries(REFUSALS).find(([name]) => isNamed(error, name))?.[1] ?? null
+  );
+}
+
+/** A balance to carry at a Property that keeps no Folios (IMP-S3-07). */
+class NoFolioError extends Error {
+  override name = "NoFolioError";
+}
 
 /** A bed by its room and its own name, or a room let whole. */
 function placesOf(units: readonly BookableUnit[]): PlaceOnFile[] {
@@ -109,6 +157,9 @@ interface PeopleBatch {
   places: readonly PlaceOnFile[];
   units: ReadonlyMap<string, BookableUnit>;
   residentByDefault: boolean;
+  keepsAccounts: boolean;
+  amount(typed: string): ReturnType<typeof readFileAmount>;
+  schedule: typeof importedSchedule;
 }
 
 export function createImportRun(deps: ImportRunDeps) {
@@ -207,17 +258,22 @@ export function createImportRun(deps: ImportRunDeps) {
     userId: string,
     propertyId: string,
   ): Promise<PeopleBatch> {
-    const [today, units, residentByDefault] = await Promise.all([
-      deps.imports.businessDate(userId, propertyId),
+    const [day, units, residentByDefault, offer] = await Promise.all([
+      deps.imports.propertyDay(userId, propertyId),
       deps.reservations.listBookableUnits(userId, propertyId),
       isDormitory(userId, propertyId),
+      deps.paymentPlans.planOffer(userId, propertyId),
     ]);
-    if (today === null) throw new Error("that Property is out of reach");
+    if (day === null) throw new Error("that Property is out of reach");
     return {
-      today,
+      today: day.today,
       places: placesOf(units),
       units: new Map(units.map((unit) => [unit.unitId, unit])),
       residentByDefault,
+      keepsAccounts: offer !== null,
+      // In the Property's own currency, whatever the screen's language.
+      amount: (typed) => readFileAmount(typed, day.currency),
+      schedule: importedSchedule,
     };
   }
 
@@ -258,11 +314,12 @@ export function createImportRun(deps: ImportRunDeps) {
   }
 
   /**
-   * One person, booked by reservations' own command and checked in when they
-   * already live there (IMP-S2-01, IMP-S2-05). A booking that is taken settles
-   * its row inside the booking's own transaction, so a closed tab can never
-   * leave a booking whose row still says ready and would book it twice; a
-   * stopped import refuses the settle and the booking with it.
+   * One person, as one act (IMP-S3-07): booked by reservations' own command,
+   * given their plan by payment plans', checked in when they already live
+   * there, and charged what they owed from before by the Folio's, all in the
+   * booking's transaction (IMP-S2-01, IMP-S2-05, IMP-S3-01, IMP-S3-02). The
+   * row is settled there too, so a closed tab can never leave a booking whose
+   * row still says ready, and any step refused makes nothing and names itself.
    */
   async function importPerson(
     userId: string,
@@ -282,15 +339,22 @@ export function createImportRun(deps: ImportRunDeps) {
     if (admissionOf(person, found.place)) {
       return { state: "refused", outcome: "not_admitted" };
     }
+    const nights = bookingOf(person, batch.today);
+    // Asked again: a day may have passed since the preview.
+    const schedule = instalmentsOf(person, batch);
+    if ("problem" in schedule) {
+      return { state: "refused", outcome: schedule.problem.code };
+    }
+    if (person.balanceMinor !== null && !nights.checkInNow) {
+      return { state: "refused", outcome: "balance_before_moving_in" };
+    }
     const unit = batch.units.get(found.place.unitId);
     const byTheNight = person.stayType === "guest";
-    const nights = bookingOf(person, batch.today);
 
     // Set by the booking's own transaction; a closure TypeScript cannot follow.
     let settled = null as ImportStatus | null;
-    let reservationId: string;
     try {
-      ({ reservationId } = await deps.reservations.createReservation(
+      await deps.reservations.createReservation(
         userId,
         {
           propertyId,
@@ -309,6 +373,31 @@ export function createImportRun(deps: ImportRunDeps) {
           quotedCurrency: byTheNight ? (unit?.rateCurrency ?? null) : null,
         },
         async (tx, booking) => {
+          if (schedule.instalments.length > 0) {
+            await deps.paymentPlans.createPaymentPlanWithin(
+              tx,
+              userId,
+              booking.reservationId,
+              [...schedule.instalments],
+            );
+          }
+          if (nights.checkInNow) {
+            // They already sleep there: the desk's "Check in anyway".
+            const { folioId } = await deps.reservations.checkInWithin(
+              tx,
+              userId,
+              booking.reservationId,
+              { readinessAcknowledged: true },
+            );
+            if (person.balanceMinor !== null) {
+              if (folioId === null) throw new NoFolioError();
+              await deps.postChargeWithin(tx, userId, {
+                folioId,
+                description: deps.carriedOver,
+                amountMinor: person.balanceMinor,
+              });
+            }
+          }
           settled = await deps.imports.settleRowWithin(
             tx,
             userId,
@@ -317,35 +406,17 @@ export function createImportRun(deps: ImportRunDeps) {
             { state: "imported", resultId: booking.reservationId },
           );
         },
-      ));
+      );
     } catch (error) {
       if (isNamed(error, "ImportStateError")) throw error;
-      const refusal = Object.entries(BOOKING_REFUSALS).find(([name]) =>
-        isNamed(error, name),
-      );
-      if (refusal) return { state: "refused", outcome: refusal[1] };
+      const refusal = refusalOf(error);
+      if (refusal) return { state: "refused", outcome: refusal };
       deps.report(
         "import.row_failed",
         { propertyId, userId, rowNumber: row.rowNumber },
         error,
       );
       return { state: "refused", outcome: "failed" };
-    }
-
-    if (nights.checkInNow) {
-      try {
-        // They already sleep there: the desk's "Check in anyway".
-        await deps.reservations.checkIn(userId, reservationId, {
-          readinessAcknowledged: true,
-        });
-      } catch (error) {
-        // The booking stands and they are on today's arrivals for the desk.
-        deps.report(
-          "import.check_in_failed",
-          { propertyId, userId, rowNumber: row.rowNumber, reservationId },
-          error,
-        );
-      }
     }
     return settled ?? "importing";
   }

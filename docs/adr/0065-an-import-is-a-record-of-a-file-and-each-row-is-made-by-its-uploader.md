@@ -88,6 +88,30 @@ two thousand rows does not fit in one request.
 - **A Guest on file is matched by exact email**, as the booking command
   matches, and not edited (IMP-S2-02). Matching by identity number is
   IMP-DEF-06: ADR 0058 keeps document numbers behind their own permission.
+- **One person is one act** (slice 3). The booking, the payment plan, the
+  check-in, the carried-over line and the row's settling are one transaction,
+  each made by the command a person uses by hand: `createPaymentPlanWithin`,
+  `checkInWithin` and `postChargeWithin` inside `createReservation`'s
+  `alongside`. Any of them refused refuses the row, names the step and the
+  permission (`check_in_not_permitted`, `balance_not_permitted`,
+  `no_billing`), and leaves nothing behind, so the same file imports it once
+  that is put right (IMP-S3-07).
+- **What is still to pay is a monthly plan; what is owed from before is one
+  line.** A plan is a Resident's and runs until the day they leave
+  (IMP-S3-04). Without a first date it is due on the day of the month they
+  moved in, from the Property's today on, so somebody who moved in on the 1st
+  keeps paying on the 1st and the worker charges nothing on the day of the
+  import on top of the balance (IMP-S3-01, IMP-S3-02). Without a number of
+  instalments it is the booking dialog's split. A schedule that does not fit
+  between today and the leaving day is wrong at the preview, never trimmed
+  (IMP-S3-05). A balance is carried only for somebody the import checks in,
+  since only they have a Folio, and is worded in the importer's language
+  (IMP-S3-06). A plan or a balance at a Property that keeps no Folios is
+  wrong at the preview, as the booking dialog offers no plan there.
+- **An amount is read in Turkish and in English and taken only when the two
+  agree.** Nothing says which language a file was typed in. `1.250,00` and
+  `1250.00` are read; `1.250` is wrong as ambiguous; the Property's own sign
+  or code may stand beside it and another currency's may not (IMP-S3-03).
 
 ## Alternatives rejected
 
@@ -113,6 +137,17 @@ two thousand rows does not fit in one request.
 - **Undoing a whole import.** Each room it made is an ordinary room, corrected
   as any room is. A bulk undo is deferred (IMP-DEF-01), because undoing a
   room somebody has since booked is not a decision an import can make.
+- **Keeping the booking when what goes with it is refused**, which slice 2
+  did for a check-in. With a plan and a balance in the row, that leaves a
+  person half made behind a row that says imported: booked, with no Folio to
+  carry what they owe, and nothing to say what is missing. A refused row
+  that names its step is put right and imported again from the same file.
+- **The first instalment on the day of the import**, the booking dialog's
+  default for a new arrival. For somebody already living there it charges a
+  month on import day on top of the balance carried over from before.
+- **Reading an amount in the importer's screen language.** The person
+  uploading is not always the person who typed the file, and `1.250` is 1,250
+  in one and 1.25 in the other: a wrong amount that looks right.
 
 ## Consequences
 
@@ -122,12 +157,17 @@ two thousand rows does not fit in one request.
 - An import runs only while its page is open. A long one shows its progress
   and asks nothing more of the person than to leave the tab open or come back.
 - Slice 2's `people` kind needed no change to either table, and no
-  migration. Slice 3 adds a payment plan and a carried-over balance under the
-  same rule.
-- A check-in that fails after its booking committed leaves the booking, and
-  the row says imported: the person is on today's arrivals for the desk, and
-  the failure is reported. Settling the row after the check-in instead would
-  let a closed tab leave a booking behind a row that still says ready.
+  migration; nor did slice 3's plan and balance.
+- Slice 2's consequence that a check-in failing after its booking committed
+  leaves the booking, with the row saying imported, is reversed by slice 3:
+  the check-in is inside the booking's transaction, and a refused one
+  refuses the row and books nobody (IMP-S3-07). An importer who may book and
+  may not check in now imports arrivals and is refused, by name, for
+  somebody who already lives there.
+- `reservations.checkInWithin(tx, …)` is the check-in command run in a
+  transaction its caller holds, as `createPaymentPlanWithin` and
+  `postChargeWithin` already were. `checkIn` is it in a transaction of its
+  own.
 - `createReservation` now names a policy refusal on the Guest it writes as
   `ReservationRefusedError`, as it names every other refusal; it used to
   surface the database's error.

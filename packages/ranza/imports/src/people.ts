@@ -7,6 +7,7 @@ import {
   type GuestDocumentType,
   type GuestParticulars,
 } from "@ranza/guests";
+import { INSTALMENTS } from "@ranza/payment-plans";
 import { normalizeHeading } from "./columns";
 import type { ColumnSpec, RowProblem, StagedRow } from "./contracts";
 import { MEN, WOMEN, words } from "./words";
@@ -159,6 +160,42 @@ export const PEOPLE_COLUMNS: readonly ColumnSpec[] = [
     aliases: ["staytype", "kalisturu"],
     example: { tr: "Öğrenci", en: "Resident", ar: "مقيم" },
   },
+  {
+    key: "planTotal",
+    required: false,
+    headers: { tr: "Kalan ödeme", en: "Still to pay", ar: "المبلغ المتبقي" },
+    aliases: ["kalan", "kalantutar", "odenecek", "remaining", "plantotal"],
+    example: { tr: "45.000,00", en: "45,000.00", ar: "45,000.00" },
+  },
+  {
+    key: "instalments",
+    required: false,
+    headers: { tr: "Taksit sayısı", en: "Instalments", ar: "عدد الأقساط" },
+    aliases: ["taksit", "taksitler", "installments", "instalmentcount"],
+    example: { tr: "7", en: "7", ar: "7" },
+  },
+  {
+    key: "firstDue",
+    required: false,
+    headers: {
+      tr: "İlk taksit tarihi",
+      en: "First instalment due",
+      ar: "تاريخ القسط الأول",
+    },
+    aliases: ["ilktaksit", "firstinstalment", "firstinstallment", "firstdue"],
+    example: { tr: "01.12.2026", en: "01.12.2026", ar: "01.12.2026" },
+  },
+  {
+    key: "balanceOwed",
+    required: false,
+    headers: {
+      tr: "Devreden borç",
+      en: "Owed from before",
+      ar: "رصيد سابق مستحق",
+    },
+    aliases: ["borc", "devredenbakiye", "bakiye", "balance", "owed"],
+    example: { tr: "5.000,00", en: "5,000.00", ar: "5,000.00" },
+  },
 ];
 
 const RESIDENT = words(
@@ -232,6 +269,23 @@ export function readDay(
 
 export type ImportedStayType = "resident" | "guest";
 
+/** An amount as the application read it, in the Property's currency (IMP-S3-03). */
+export type AmountReading = { minor: number } | { problem: string };
+
+/** What is still to pay, in instalments (IMP-S3-01). */
+export interface ImportedPlan {
+  totalMinor: number;
+  /** Null for one a month until they leave, as the booking dialog splits it. */
+  count: number | null;
+  /** `YYYY-MM-DD`; null for the application's default. */
+  firstDue: string | null;
+}
+
+export interface ScheduledInstalment {
+  amountMinor: number;
+  dueOn: string;
+}
+
 /** A person and the bed they are booked into, as the commands take them. */
 export interface ImportedPerson {
   fullName: string;
@@ -249,11 +303,19 @@ export interface ImportedPerson {
   /** The day they leave, `YYYY-MM-DD`; null for a Resident with no end. */
   leaving: string | null;
   stayType: ImportedStayType;
+  plan: ImportedPlan | null;
+  /** Owed from before the import, carried over as one charge (IMP-S3-02). */
+  balanceMinor: number | null;
 }
 
 export interface PeopleDefaults {
   /** What an empty stay type means: a Resident at a dormitory (ADR 0057). */
   residentByDefault: boolean;
+  /**
+   * An amount in the Property's currency. The application's, because how a
+   * typed amount reads is the application's rule and the screens share it.
+   */
+  amount(typed: string): AmountReading;
 }
 
 /** The person a row describes, or every cell of it that is wrong. */
@@ -376,6 +438,47 @@ export function readPerson(
     wrong("leaving", "leaving_required");
   }
 
+  const money = (key: string): number | null => {
+    if (text(key) === "") return null;
+    const read = defaults.amount(text(key));
+    if ("problem" in read) wrong(key, read.problem);
+    else if (read.minor <= 0) wrong(key, "not_positive");
+    else return read.minor;
+    return null;
+  };
+  const planTotal = money("planTotal");
+  let count: number | null = null;
+  if (text("instalments") !== "") {
+    const typedCount = Number(text("instalments"));
+    if (
+      /^\d{1,2}$/.test(text("instalments")) &&
+      typedCount >= INSTALMENTS.min &&
+      typedCount <= INSTALMENTS.max
+    ) {
+      count = typedCount;
+    } else wrong("instalments", "not_a_count");
+  }
+  let firstDue: string | null = null;
+  if (text("firstDue") !== "") {
+    const read = readDay(text("firstDue"));
+    if ("problem" in read) wrong("firstDue", read.problem);
+    else firstDue = read.day;
+  }
+  const wantsPlan = ["planTotal", "instalments", "firstDue"].some(
+    (key) => text(key) !== "",
+  );
+  if (wantsPlan && text("planTotal") === "") {
+    wrong("planTotal", "plan_total_required");
+  }
+  // Only a Resident pays by instalments, scheduled against the day they
+  // leave (ADR 0059); payment plans' command refuses both again.
+  if (wantsPlan && stayType === "guest") {
+    wrong("planTotal", "plan_needs_resident");
+  } else if (wantsPlan && text("leaving") === "") {
+    wrong("leaving", "plan_needs_leaving");
+  }
+  const balanceMinor = money("balanceOwed");
+
   if (problems.length > 0 || stayType === null) {
     return { person: null, problems };
   }
@@ -407,6 +510,9 @@ export function readPerson(
       firstNight,
       leaving,
       stayType,
+      plan:
+        planTotal === null ? null : { totalMinor: planTotal, count, firstDue },
+      balanceMinor,
     },
     problems,
   };
@@ -444,6 +550,61 @@ export interface PeopleContext extends PeopleDefaults {
   places: readonly PlaceOnFile[];
   /** The places already promised over those nights, as the dialog marks them. */
   taken(startsOn: string, endsOn: string | null): ReadonlySet<string>;
+  /**
+   * Whether the Property keeps Folios, so a plan or a balance can be carried:
+   * what the booking dialog asks before it offers a plan (IMP-S3-07).
+   */
+  keepsAccounts: boolean;
+  /** A plan's instalments, as the application splits a term (IMP-S3-01). */
+  schedule(
+    plan: ImportedPlan,
+    dates: { firstNight: string; today: string; leaving: string },
+  ): readonly ScheduledInstalment[];
+}
+
+/**
+ * A plan's instalments, or the cell that says why they do not fit (IMP-S3-05).
+ * The preview and the import ask the same question, and payment plans'
+ * command and the database refuse a misfit again.
+ */
+export function instalmentsOf(
+  person: ImportedPerson,
+  context: Pick<PeopleContext, "today" | "schedule">,
+): { instalments: readonly ScheduledInstalment[] } | { problem: RowProblem } {
+  const { plan, leaving } = person;
+  if (plan === null || leaving === null) {
+    return { instalments: [] };
+  }
+  if (plan.firstDue !== null && plan.firstDue < context.today) {
+    return { problem: { column: "firstDue", code: "first_due_before_today" } };
+  }
+  if (plan.firstDue !== null && plan.firstDue >= leaving) {
+    return { problem: { column: "firstDue", code: "first_due_after_leaving" } };
+  }
+  const instalments = context.schedule(plan, {
+    firstNight: person.firstNight,
+    today: context.today,
+    leaving,
+  });
+  if (
+    instalments.length === 0 ||
+    instalments.some((instalment) => instalment.amountMinor <= 0)
+  ) {
+    return {
+      problem: { column: "instalments", code: "more_instalments_than_amount" },
+    };
+  }
+  if (
+    instalments.some(
+      (instalment) =>
+        instalment.dueOn < context.today || instalment.dueOn >= leaving,
+    )
+  ) {
+    return {
+      problem: { column: "instalments", code: "instalments_after_leaving" },
+    };
+  }
+  return { instalments };
 }
 
 /** The place a person is booked into, or the cell that says why there is none. */
@@ -531,6 +692,24 @@ export function stagePeople(
     }
     if (context.taken(nights.startsOn, nights.endsOn).has(found.place.unitId)) {
       return wrongRow({ column: "bed", code: "bed_taken" });
+    }
+    if (
+      !context.keepsAccounts &&
+      (person.plan !== null || person.balanceMinor !== null)
+    ) {
+      return wrongRow({
+        column: person.plan !== null ? "planTotal" : "balanceOwed",
+        code: "no_billing",
+      });
+    }
+    const schedule = instalmentsOf(person, context);
+    if ("problem" in schedule) return wrongRow(schedule.problem);
+    // Only somebody the import checks in has a Folio to carry it (IMP-S3-06).
+    if (person.balanceMinor !== null && !nights.checkInNow) {
+      return wrongRow({
+        column: "balanceOwed",
+        code: "balance_before_moving_in",
+      });
     }
     if (document !== null) documents.add(document);
     booked.push({ unitId: found.place.unitId, ...nights });

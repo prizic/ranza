@@ -18,6 +18,10 @@ everything lands under Unreleased.
 
 ### Added
 
+- `checkInWithin(tx, userId, reservationId, options?)`: the check-in command
+  in a transaction its caller holds, so an import checks a person in in one
+  act with their booking (IMP-S3-07). `checkIn` is it in a transaction of its
+  own.
 - `createReservation(userId, booking, alongside?)`: an optional step the host
   runs in the booking's own transaction, once the booking exists and before it
   commits, so something sold with a booking (a payment plan, PP-S2-05) is made

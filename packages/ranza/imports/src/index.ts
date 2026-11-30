@@ -50,17 +50,21 @@ export {
   PEOPLE_COLUMNS,
   admissionOf,
   bookingOf,
+  instalmentsOf,
   placeOf,
   readDay,
   readPerson,
   stagePeople,
 } from "./people";
 export type {
+  AmountReading,
   ImportedPerson,
+  ImportedPlan,
   ImportedStayType,
   PeopleContext,
   PeopleDefaults,
   PlaceOnFile,
+  ScheduledInstalment,
 } from "./people";
 export { ROOM_COLUMNS, readRoom, stageRooms } from "./rooms";
 export type { ImportedRoom, RoomDefaults } from "./rooms";

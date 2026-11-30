@@ -475,6 +475,9 @@ importers:
       '@ranza/guests':
         specifier: workspace:*
         version: link:../guests
+      '@ranza/payment-plans':
+        specifier: workspace:*
+        version: link:../payment-plans
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit

@@ -17,9 +17,18 @@
  */
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createImportRun } from "../../apps/operator-workspace/src/server/import-run";
+import { nextMonthlyDay } from "../../apps/operator-workspace/src/features/front-office/payment-plan-split";
+import {
+  createImportRun,
+  type ImportRunDeps,
+} from "../../apps/operator-workspace/src/server/import-run";
 import { createAccommodationModule } from "../../packages/ranza/accommodation/src";
 import { createCoreModule } from "../../packages/ranza/core/src";
+import { postChargeWithin } from "../../packages/ranza/folios/src";
+import {
+  createInstalmentPoster,
+  createPaymentPlansModule,
+} from "../../packages/ranza/payment-plans/src";
 import { createReservationsModule } from "../../packages/ranza/reservations/src";
 import { createPrismaClient } from "../../packages/db/src";
 import {
@@ -46,17 +55,26 @@ const imports = createImportsModule({ db: prisma });
 const accommodation = createAccommodationModule({ db: prisma });
 const core = createCoreModule({ db: prisma });
 const reservations = createReservationsModule({ db: prisma });
+const paymentPlans = createPaymentPlansModule({ db: prisma });
 const sweeper = createImportSweeper({ db: worker });
+const poster = createInstalmentPoster({ db: worker });
 
 const unreported: unknown[] = [];
-const run = createImportRun({
-  imports,
-  accommodation,
-  reservations,
-  operatingModel: (userId, propertyId) =>
-    core.operatingModel(userId, propertyId),
-  report: (_event, _context, error) => unreported.push(error),
-});
+/** The run as the application composes it, with any part replaced. */
+const runWith = (replaced: Partial<ImportRunDeps> = {}) =>
+  createImportRun({
+    imports,
+    accommodation,
+    reservations,
+    paymentPlans,
+    postChargeWithin,
+    carriedOver: "Balance carried over",
+    operatingModel: (userId, propertyId) =>
+      core.operatingModel(userId, propertyId),
+    report: (_event, _context, error) => unreported.push(error),
+    ...replaced,
+  });
+const run = runWith();
 
 const csv = (...lines: string[]) =>
   new TextEncoder().encode(
@@ -534,9 +552,10 @@ describe("a file of people", () => {
     userId: string,
     bytes: Uint8Array,
     runner = run,
+    at = property,
   ): Promise<string> {
     const preview = await runner.previewPeople(userId, {
-      propertyId: property,
+      propertyId: at,
       fileName: "kisiler.csv",
       bytes,
     });
@@ -549,8 +568,9 @@ describe("a file of people", () => {
     userId: string,
     bytes: Uint8Array,
     runner = run,
+    at = property,
   ): Promise<string> {
-    const importId = await stagedPeople(userId, bytes, runner);
+    const importId = await stagedPeople(userId, bytes, runner, at);
     await imports.startImport(userId, importId);
     while ((await runner.importNext(userId, importId)) === "importing");
     return importId;
@@ -695,9 +715,7 @@ describe("a file of people", () => {
     expect((await bookingsOn(unit["101/B"]!))[0]?.nightlyRateMinor).toBeNull();
 
     // A quote that is no longer the price is refused by the stamp, not booked.
-    const stale = createImportRun({
-      imports,
-      accommodation,
+    const stale = runWith({
       reservations: {
         ...reservations,
         listBookableUnits: async (userId, propertyId) =>
@@ -709,9 +727,6 @@ describe("a file of people", () => {
             }),
           ),
       },
-      operatingModel: (userId, propertyId) =>
-        core.operatingModel(userId, propertyId),
-      report: (_event, _context, error) => unreported.push(error),
     });
     const importId = await imported(
       MANAGER,
@@ -829,5 +844,237 @@ describe("a file of people", () => {
         burak,
       ),
     ).toEqual([{ count: 0 }]);
+  });
+
+  describe("with money owed and still to pay", () => {
+    const billing = randomUUID();
+    const IMPORT_DESK = "a6600001-0000-4000-8000-000000000005";
+    const IMPORT_BOOKER = "a6600001-0000-4000-8000-000000000006";
+    const room: Record<string, string> = {};
+    const money = (...lines: string[]) =>
+      new TextEncoder().encode(
+        [
+          "Ad Soyad;Oda No;Giriş tarihi;Çıkış tarihi;Konaklama türü;Kalan ödeme;Taksit sayısı;İlk taksit tarihi;Devreden borç",
+          ...lines,
+        ].join("\n"),
+      );
+
+    const planOn = (unitId: string) =>
+      owner.$queryRawUnsafe<
+        { currency: string; dueOn: string; amountMinor: number }[]
+      >(
+        `select trim(plan.currency) as "currency",
+                to_char(instalment.due_on, 'YYYY-MM-DD') as "dueOn",
+                instalment.amount_minor::int as "amountMinor"
+           from public.payment_plans as plan
+           join public.reservations as reservation
+             on reservation.id = plan.reservation_id
+           join public.plan_instalments as instalment
+             on instalment.plan_id = plan.id
+            and instalment.withdrawn_at is null
+          where reservation.accommodation_unit_id = $1::uuid
+          order by instalment.due_on`,
+        unitId,
+      );
+    const linesOn = (unitId: string) =>
+      owner.$queryRawUnsafe<
+        {
+          lineType: string;
+          description: string;
+          amountMinor: number;
+          currency: string;
+        }[]
+      >(
+        `select line.line_type as "lineType", line.description,
+                line.amount_minor::int as "amountMinor",
+                trim(folio.currency) as "currency"
+           from public.folio_lines as line
+           join public.folios as folio on folio.id = line.folio_id
+           join public.stays as stay on stay.id = folio.stay_id
+          where stay.accommodation_unit_id = $1::uuid
+          order by line.posted_at`,
+        unitId,
+      );
+
+    beforeAll(async () => {
+      await owner.$executeRawUnsafe(
+        `insert into public.entitlements (organization_id, module_key, status)
+         values ($1, 'billing_folios', 'active')
+         on conflict (organization_id, module_key) do update set status = 'active'`,
+        ORG,
+      );
+      await owner.$executeRawUnsafe(
+        `insert into public.properties (id, organization_id, name, operating_model)
+         values ($1, $2, $3, 'dormitory')`,
+        billing,
+        ORG,
+        `Import Money ${billing.slice(0, 8)}`,
+      );
+      await owner.$executeRawUnsafe(
+        `insert into public.property_capabilities
+           (property_id, organization_id, capability_key, enabled)
+         values ($1, $2, 'front_desk', true), ($1, $2, 'finance', true)`,
+        billing,
+        ORG,
+      );
+      // Two roles that may import and book and fall short of what a person
+      // who already lives here needs: one may not post a charge, one may not
+      // check in either (IMP-S3-07).
+      await owner.$executeRawUnsafe(
+        `insert into public.users (id, email) values
+           ($1, 'import-desk-money@example.test'),
+           ($2, 'import-booker-money@example.test')
+         on conflict (id) do nothing`,
+        IMPORT_DESK,
+        IMPORT_BOOKER,
+      );
+      await owner.$executeRawUnsafe(
+        `insert into public.staff_roles (scope_id, key, organization_id, name, permissions)
+         values ($1, 'import_desk', $1, 'Import desk',
+                 array['import.run', 'front_desk.book', 'front_desk.check_in']),
+                ($1, 'import_booker', $1, 'Import booker',
+                 array['import.run', 'front_desk.book'])
+         on conflict do nothing`,
+        ORG,
+      );
+      await owner.$executeRawUnsafe(
+        `insert into public.organization_memberships
+           (organization_id, user_id, role, role_scope_id, access_scope)
+         values ($1, $2, 'import_desk', $1, 'organization_wide'),
+                ($1, $3, 'import_booker', $1, 'organization_wide')
+         on conflict (organization_id, user_id) do update
+           set status = 'active', revoked_at = null`,
+        ORG,
+        IMPORT_DESK,
+        IMPORT_BOOKER,
+      );
+      const rooms = await run.previewRooms(MANAGER, {
+        propertyId: billing,
+        fileName: "odalar.csv",
+        bytes: csv(
+          ...[201, 202, 203, 204].map((number) => `;2;${number};1;Hayır;`),
+        ),
+      });
+      if (rooms.status !== "staged") throw new Error(rooms.status);
+      await imports.startImport(MANAGER, rooms.importId);
+      await runToTheEnd(MANAGER, rooms.importId);
+      // And one more where nothing is kept, which the earlier rows left free.
+      const unbilled = await run.previewRooms(MANAGER, {
+        propertyId: property,
+        fileName: "odalar.csv",
+        bytes: csv(";1;111;1;Hayır;"),
+      });
+      if (unbilled.status !== "staged") throw new Error(unbilled.status);
+      await imports.startImport(MANAGER, unbilled.importId);
+      await runToTheEnd(MANAGER, unbilled.importId);
+      for (const at of [billing, property]) {
+        for (const row of await reservations.listBookableUnits(MANAGER, at)) {
+          room[`${at === billing ? "" : "unbilled/"}${row.unitName}`] =
+            row.unitId;
+        }
+      }
+    });
+
+    it("IMP-S3-01: an imported plan has no instalment before the Property's today", async () => {
+      const importId = await imported(
+        MANAGER,
+        money(`Selin Ak;201;${typed(-40)};${typed(150)};;30.000,00;;;`),
+        run,
+        billing,
+      );
+      expect(
+        (await imports.getImport(MANAGER, importId))?.counts,
+      ).toMatchObject({ imported: 1 });
+      const plan = await planOn(room["201"]!);
+      // The day of the month they moved in, not the day of the import.
+      expect(plan[0]?.dueOn).toBe(nextMonthlyDay(shifted(-40), today));
+      expect(
+        plan.every(
+          (instalment) =>
+            instalment.dueOn >= today && instalment.dueOn < shifted(150),
+        ),
+      ).toBe(true);
+      expect(
+        plan.reduce((sum, instalment) => sum + instalment.amountMinor, 0),
+      ).toBe(3_000_000);
+      expect(new Set(plan.map((instalment) => instalment.currency))).toEqual(
+        new Set(["TRY"]),
+      );
+      expect((await bookingsOn(room["201"]!))[0]?.stays).toBe(1);
+      expect(unreported).toEqual([]);
+    });
+
+    it("IMP-S3-02: a balance owed is one carried-over line on the Folio", async () => {
+      await imported(
+        MANAGER,
+        money(`Ece Su;202;${typed(-40)};${typed(150)};;30.000,00;;;4.500,00`),
+        run,
+        billing,
+      );
+      const carried = [
+        {
+          lineType: "charge",
+          description: "Balance carried over",
+          amountMinor: 450_000,
+          currency: "TRY",
+        },
+      ];
+      expect(await linesOn(room["202"]!)).toEqual(carried);
+      // The worker's pass on the day of the import charges nothing on top.
+      await poster.postDueInstalments();
+      expect(await linesOn(room["202"]!)).toEqual(carried);
+      expect(unreported).toEqual([]);
+    });
+
+    it("IMP-S3-07: a person whose balance is refused is not booked and the row names the permission", async () => {
+      const row = `Nur Ay;204;${typed(-40)};${typed(150)};;;;;4.500,00`;
+      const refused = await imported(IMPORT_DESK, money(row), run, billing);
+      expect(
+        (await imports.getImport(IMPORT_DESK, refused))?.rows[0],
+      ).toMatchObject({ state: "refused", outcome: "balance_not_permitted" });
+      expect(await bookingsOn(room["204"]!)).toEqual([]);
+
+      // Slice 2 left a booking behind a check-in it could not make; now the
+      // booking goes with it.
+      const unchecked = await imported(
+        IMPORT_BOOKER,
+        money(`Nur Ay;204;${typed(-40)};${typed(150)};;;;;`),
+        run,
+        billing,
+      );
+      expect(
+        (await imports.getImport(IMPORT_BOOKER, unchecked))?.rows[0],
+      ).toMatchObject({ state: "refused", outcome: "check_in_not_permitted" });
+      expect(await bookingsOn(room["204"]!)).toEqual([]);
+
+      // Put right, the same file imports.
+      await imported(MANAGER, money(row), run, billing);
+      expect(await linesOn(room["204"]!)).toHaveLength(1);
+      expect(unreported).toEqual([]);
+    });
+
+    it("IMP-S3-07: a plan at a Property that keeps no Folios books nobody", async () => {
+      const row = `Kerem Ak;111;${typed(1)};${typed(100)};;9000;;;`;
+      // Said at the preview, where the booking dialog offers no plan either.
+      const previewed = await stagedPeople(MANAGER, money(row));
+      expect(
+        (await imports.getImport(MANAGER, previewed))?.rows[0]?.problems,
+      ).toEqual([{ column: "planTotal", code: "no_billing" }]);
+      await imports.discardImport(MANAGER, previewed);
+
+      // And refused at the import when the offer was stale: the plan's own
+      // function decides, not the preview.
+      const staleOffer = runWith({
+        paymentPlans: {
+          ...paymentPlans,
+          planOffer: async () => ({ currency: "TRY" }),
+        },
+      });
+      const importId = await imported(MANAGER, money(row), staleOffer);
+      expect(
+        (await imports.getImport(MANAGER, importId))?.rows[0],
+      ).toMatchObject({ state: "refused", outcome: "no_billing" });
+      expect(await bookingsOn(room["unbilled/111"]!)).toEqual([]);
+    });
   });
 });

@@ -67,6 +67,39 @@ export function splitTerm(
   from: string,
   to: string,
 ): PlannedInstalment[] {
+  const dueDays: string[] = [from];
+  while (dueDays.length < MAX_INSTALMENTS) {
+    const next = addMonths(from, dueDays.length);
+    if (next >= to) break;
+    dueDays.push(next);
+  }
+  return spread(totalMinor, dueDays);
+}
+
+/**
+ * `count` instalments a month apart from `from`, the remainder on the first.
+ * Where they fall against the departure is the caller's to judge: an import
+ * names the cell that does not fit rather than making fewer (IMP-S3-05).
+ */
+export function splitInto(
+  totalMinor: number,
+  count: number,
+  from: string,
+): PlannedInstalment[] {
+  if (!Number.isSafeInteger(count) || count < 1 || count > MAX_INSTALMENTS) {
+    return [];
+  }
+  return spread(
+    totalMinor,
+    Array.from({ length: count }, (_, index) => addMonths(from, index)),
+  );
+}
+
+/** The total shared over the days, whatever does not divide on the first. */
+function spread(
+  totalMinor: number | null,
+  dueDays: readonly string[],
+): PlannedInstalment[] {
   if (
     totalMinor === null ||
     !Number.isSafeInteger(totalMinor) ||
@@ -74,18 +107,43 @@ export function splitTerm(
   ) {
     return [];
   }
-  const dueDays: string[] = [from];
-  while (dueDays.length < MAX_INSTALMENTS) {
-    const next = addMonths(from, dueDays.length);
-    if (next >= to) break;
-    dueDays.push(next);
-  }
   const share = Math.floor(totalMinor / dueDays.length);
   const remainder = totalMinor - share * dueDays.length;
   return dueDays.map((dueOn, index) => ({
     amountMinor: index === 0 ? share + remainder : share,
     dueOn,
   }));
+}
+
+/**
+ * The first day from `today` on that falls on `firstNight`'s day of the
+ * month, or `firstNight` itself when it is later (IMP-S3-01). Somebody who
+ * moved in on the 1st keeps paying on the 1st, so an import does not charge a
+ * month on the day it runs on top of the balance carried over from before.
+ */
+export function nextMonthlyDay(firstNight: string, today: string): string {
+  let months = 0;
+  let day = firstNight;
+  while (day < today) {
+    months += 1;
+    day = addMonths(firstNight, months);
+  }
+  return day;
+}
+
+/**
+ * An imported plan's instalments (IMP-S3-01): the file's first date and
+ * number when it gives them, otherwise the booking dialog's monthly split
+ * from the next day of the month the person moved in on.
+ */
+export function importedSchedule(
+  plan: { totalMinor: number; count: number | null; firstDue: string | null },
+  dates: { firstNight: string; today: string; leaving: string },
+): PlannedInstalment[] {
+  const from = plan.firstDue ?? nextMonthlyDay(dates.firstNight, dates.today);
+  return plan.count === null
+    ? splitTerm(plan.totalMinor, from, dates.leaving)
+    : splitInto(plan.totalMinor, plan.count, from);
 }
 
 /** Nights between two `YYYY-MM-DD` days, counted in UTC so no clock shifts them. */

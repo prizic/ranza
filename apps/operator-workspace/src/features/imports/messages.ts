@@ -26,7 +26,7 @@ const en = {
     templateHint:
       "Fill it in, or use your own file: the columns are matched by their headings.",
     peopleLead:
-      "Each row books one person into a room or bed. Somebody who already lives here is booked from today and checked in. A person on file with the same email is booked, not added twice.",
+      "Each row books one person into a room or bed. Somebody who already lives here is booked from today and checked in, and what they owe from before is carried onto their account. What is still to pay becomes a monthly plan, due on the day of the month they moved in unless the file gives a first date. A person on file with the same email is booked, not added twice.",
     peopleNotPermitted:
       "Importing people books them, so it needs the permission to book at this Property. An owner can add it to your role.",
     submit: "Preview",
@@ -191,6 +191,33 @@ const en = {
         "This person is already on an earlier row of the file.",
       bed_twice_in_file:
         "Somebody on an earlier row has this bed over the same nights.",
+      not_an_amount: "This is not an amount. Write it as 1.250,00 or 1250.00.",
+      ambiguous_amount:
+        "This amount could be read two ways. Write it with its decimals, as 1.250,00.",
+      other_currency:
+        "This amount is in another currency. Give it in the Property's own.",
+      too_many_decimals: "This amount has more decimals than the currency.",
+      too_large: "This amount is too large.",
+      not_positive:
+        "An amount here is more than zero. Leave the cell empty if there is none.",
+      not_a_count: "Write a number of instalments from 1 to 60.",
+      plan_total_required:
+        "Say how much is still to pay, or leave the instalment cells empty.",
+      plan_needs_resident:
+        "Only a Resident pays by instalments. A Guest pays by the night.",
+      plan_needs_leaving:
+        "A payment plan runs until the day they leave. Give that day.",
+      first_due_before_today: "The first instalment cannot fall before today.",
+      first_due_after_leaving:
+        "The first instalment must fall before the day they leave.",
+      instalments_after_leaving:
+        "These instalments run past the day they leave. Give fewer, or an earlier first date.",
+      more_instalments_than_amount:
+        "The amount is too small to share into this many instalments.",
+      balance_before_moving_in:
+        "Only somebody who already lives here owes from before. Leave this empty for somebody arriving.",
+      no_billing:
+        "This Property keeps no accounts, so a payment plan or a balance cannot be carried here. Leave these cells empty.",
     },
   },
   outcomes: {
@@ -215,6 +242,24 @@ const en = {
       not_in_service: "This room or bed is out of service over these nights.",
       already_left: "They had left by the time the import ran.",
       no_such_place: "This room or bed is no longer at the Property.",
+      no_billing:
+        "This Property keeps no accounts, so the plan or the balance could not be made. Nobody was booked.",
+      check_in_not_permitted:
+        "Somebody who already lives here is checked in, and you do not have the permission to check in. Ask an owner to add it to your role. Nobody was booked.",
+      check_in_refused: "They could not be checked in. Nobody was booked.",
+      occupied: "Somebody is in this room or bed already. Nobody was booked.",
+      balance_not_permitted:
+        "Carrying a balance over needs the permission to post charges. Ask an owner to add it to your role. Nobody was booked.",
+      instalments_after_leaving:
+        "The plan's instalments ran past the day they leave. Nobody was booked.",
+      first_due_before_today:
+        "The first instalment fell before today by the time the import ran. Nobody was booked.",
+      first_due_after_leaving:
+        "The first instalment fell after the day they leave. Nobody was booked.",
+      more_instalments_than_amount:
+        "The amount was too small to share into this many instalments. Nobody was booked.",
+      balance_before_moving_in:
+        "Only somebody who already lives here owes from before. Nobody was booked.",
     },
   },
   failed: {
@@ -223,6 +268,8 @@ const en = {
     retry: "Try again",
   },
   roomsAction: "Import from a file",
+  /** The carried-over charge on the Folio, as a person would have typed it. */
+  carriedOver: "Balance carried over",
 };
 
 export type ImportsMessages = typeof en;
@@ -239,7 +286,7 @@ const tr: ImportsMessages = {
     templateHint:
       "Şablonu doldurun ya da kendi dosyanızı kullanın: sütunlar başlıklarına göre eşleştirilir.",
     peopleLead:
-      "Her satır bir kişiyi bir odaya ya da yatağa ayırır. Zaten burada kalan biri bugünden itibaren ayrılır ve girişi yapılır. Aynı e-postayla kayıtlı bir kişi yeniden eklenmez, onun için rezervasyon yapılır.",
+      "Her satır bir kişiyi bir odaya ya da yatağa ayırır. Zaten burada kalan biri bugünden itibaren ayrılır ve girişi yapılır; önceden kalan borcu hesabına devredilir. Kalan ödeme aylık bir plana dönüşür; dosya ilk tarihi vermezse taksitler kişinin giriş yaptığı ayın gününe düşer. Aynı e-postayla kayıtlı bir kişi yeniden eklenmez, onun için rezervasyon yapılır.",
     peopleNotPermitted:
       "Kişileri aktarmak onlar için rezervasyon yapar; bu yüzden bu tesiste rezervasyon yetkisi gerekir. Sahip bunu rolünüze ekleyebilir.",
     submit: "Önizle",
@@ -408,6 +455,33 @@ const tr: ImportsMessages = {
       duplicate_in_file: "Bu kişi dosyanın önceki bir satırında zaten var.",
       bed_twice_in_file:
         "Önceki bir satırdaki kişi bu yatağı aynı gecelerde alıyor.",
+      not_an_amount: "Bu bir tutar değil. 1.250,00 ya da 1250.00 gibi yazın.",
+      ambiguous_amount:
+        "Bu tutar iki türlü okunabilir. Kuruşlarıyla, 1.250,00 gibi yazın.",
+      other_currency:
+        "Bu tutar başka bir para biriminde. Tesisin kendi para biriminde yazın.",
+      too_many_decimals: "Bu tutarda para biriminden fazla ondalık var.",
+      too_large: "Bu tutar çok büyük.",
+      not_positive:
+        "Buradaki tutar sıfırdan büyük olmalı. Yoksa hücreyi boş bırakın.",
+      not_a_count: "Taksit sayısını 1 ile 60 arasında yazın.",
+      plan_total_required:
+        "Kalan ödemeyi yazın ya da taksit hücrelerini boş bırakın.",
+      plan_needs_resident:
+        "Taksitle yalnızca sakinler öder. Misafir gecelik öder.",
+      plan_needs_leaving:
+        "Ödeme planı kişinin ayrılacağı güne kadar sürer. O günü yazın.",
+      first_due_before_today: "İlk taksit bugünden önceye düşemez.",
+      first_due_after_leaving:
+        "İlk taksit kişinin ayrılacağı günden önce olmalı.",
+      instalments_after_leaving:
+        "Bu taksitler kişinin ayrılacağı günü aşıyor. Daha az taksit ya da daha erken bir ilk tarih yazın.",
+      more_instalments_than_amount:
+        "Tutar bu kadar taksite bölünemeyecek kadar küçük.",
+      balance_before_moving_in:
+        "Önceden borç yalnızca zaten burada kalan birinde olur. Gelecek biri için boş bırakın.",
+      no_billing:
+        "Bu tesis hesap tutmuyor; ödeme planı ya da devreden borç burada taşınamaz. Bu hücreleri boş bırakın.",
     },
   },
   outcomes: {
@@ -430,6 +504,26 @@ const tr: ImportsMessages = {
       not_in_service: "Bu oda ya da yatak bu gecelerde hizmet dışı.",
       already_left: "Aktarım çalıştığında bu kişi ayrılmıştı.",
       no_such_place: "Bu oda ya da yatak artık tesiste yok.",
+      no_billing:
+        "Bu tesis hesap tutmuyor; plan ya da devreden borç oluşturulamadı. Kimse için rezervasyon yapılmadı.",
+      check_in_not_permitted:
+        "Zaten burada kalan birinin girişi yapılır ve sizin giriş yapma yetkiniz yok. Rolünüze eklemesi için sahibe başvurun. Kimse için rezervasyon yapılmadı.",
+      check_in_refused:
+        "Bu kişinin girişi yapılamadı. Kimse için rezervasyon yapılmadı.",
+      occupied:
+        "Bu oda ya da yatakta zaten biri var. Kimse için rezervasyon yapılmadı.",
+      balance_not_permitted:
+        "Borcu devretmek ücret işleme yetkisi ister. Rolünüze eklemesi için sahibe başvurun. Kimse için rezervasyon yapılmadı.",
+      instalments_after_leaving:
+        "Planın taksitleri kişinin ayrılacağı günü aştı. Kimse için rezervasyon yapılmadı.",
+      first_due_before_today:
+        "Aktarım çalıştığında ilk taksit bugünden önceye düşmüştü. Kimse için rezervasyon yapılmadı.",
+      first_due_after_leaving:
+        "İlk taksit kişinin ayrılacağı günden sonraya düştü. Kimse için rezervasyon yapılmadı.",
+      more_instalments_than_amount:
+        "Tutar bu kadar taksite bölünemeyecek kadar küçüktü. Kimse için rezervasyon yapılmadı.",
+      balance_before_moving_in:
+        "Önceden borç yalnızca zaten burada kalan birinde olur. Kimse için rezervasyon yapılmadı.",
     },
   },
   failed: {
@@ -438,6 +532,7 @@ const tr: ImportsMessages = {
     retry: "Yeniden dene",
   },
   roomsAction: "Dosyadan içe aktar",
+  carriedOver: "Devreden bakiye",
 };
 
 const ar: ImportsMessages = {
@@ -451,7 +546,7 @@ const ar: ImportsMessages = {
     template: "تنزيل القالب",
     templateHint: "املأ القالب أو استخدم ملفك: تُطابَق الأعمدة بعناوينها.",
     peopleLead:
-      "يحجز كل صف لشخص واحد غرفة أو سريرًا. من يقيم هنا من قبل يُحجز له من اليوم ويُسجَّل دخوله. ومن له سجل بالبريد الإلكتروني نفسه يُحجز له ولا يُضاف مرة ثانية.",
+      "يحجز كل صف لشخص واحد غرفة أو سريرًا. من يقيم هنا من قبل يُحجز له من اليوم ويُسجَّل دخوله، ويُرحَّل ما عليه من قبل إلى حسابه. ويصبح المبلغ المتبقي خطة شهرية تستحق في اليوم من الشهر الذي دخل فيه، ما لم يذكر الملف تاريخًا أول. ومن له سجل بالبريد الإلكتروني نفسه يُحجز له ولا يُضاف مرة ثانية.",
     peopleNotPermitted:
       "استيراد الأشخاص يحجز لهم، لذا يحتاج إلى صلاحية الحجز في هذه المنشأة. يستطيع المالك إضافتها إلى دورك.",
     submit: "معاينة",
@@ -612,6 +707,28 @@ const ar: ImportsMessages = {
       bed_taken: "هذا السرير محجوز في هذه الليالي.",
       duplicate_in_file: "هذا الشخص موجود في صف سابق من الملف.",
       bed_twice_in_file: "لشخص في صف سابق هذا السرير في الليالي نفسها.",
+      not_an_amount: "هذا ليس مبلغًا. اكتبه هكذا: 1.250,00 أو 1250.00.",
+      ambiguous_amount:
+        "يمكن قراءة هذا المبلغ بطريقتين. اكتبه بكسوره، هكذا: 1.250,00.",
+      other_currency: "هذا المبلغ بعملة أخرى. اكتبه بعملة المنشأة نفسها.",
+      too_many_decimals: "في هذا المبلغ خانات عشرية أكثر مما للعملة.",
+      too_large: "هذا المبلغ كبير جدًا.",
+      not_positive:
+        "المبلغ هنا أكبر من الصفر. اترك الخلية فارغة إن لم يكن هناك مبلغ.",
+      not_a_count: "اكتب عدد الأقساط من 1 إلى 60.",
+      plan_total_required: "اذكر المبلغ المتبقي، أو اترك خلايا الأقساط فارغة.",
+      plan_needs_resident: "يدفع المقيم وحده بالأقساط، والضيف يدفع بالليلة.",
+      plan_needs_leaving: "تمتد خطة الدفع حتى يوم المغادرة. اذكر ذلك اليوم.",
+      first_due_before_today: "لا يمكن أن يستحق القسط الأول قبل اليوم.",
+      first_due_after_leaving: "يجب أن يستحق القسط الأول قبل يوم المغادرة.",
+      instalments_after_leaving:
+        "تتجاوز هذه الأقساط يوم المغادرة. اذكر أقساطًا أقل أو تاريخًا أول أبكر.",
+      more_instalments_than_amount:
+        "المبلغ أصغر من أن يُقسَّم على هذا العدد من الأقساط.",
+      balance_before_moving_in:
+        "لا يكون على أحد مبلغ من قبل إلا إن كان يقيم هنا. اتركها فارغة لمن سيصل.",
+      no_billing:
+        "لا تمسك هذه المنشأة حسابات، فلا يمكن ترحيل خطة دفع أو رصيد هنا. اترك هذه الخلايا فارغة.",
     },
   },
   outcomes: {
@@ -634,6 +751,24 @@ const ar: ImportsMessages = {
       not_in_service: "هذه الغرفة أو هذا السرير خارج الخدمة في هذه الليالي.",
       already_left: "كان هذا الشخص قد غادر عندما جرى الاستيراد.",
       no_such_place: "لم تعد هذه الغرفة أو هذا السرير في المنشأة.",
+      no_billing:
+        "لا تمسك هذه المنشأة حسابات، فتعذّر إنشاء الخطة أو الرصيد. لم يُحجز لأحد.",
+      check_in_not_permitted:
+        "من يقيم هنا من قبل يُسجَّل دخوله، وليست لديك صلاحية تسجيل الدخول. اطلب من المالك إضافتها إلى دورك. لم يُحجز لأحد.",
+      check_in_refused: "تعذّر تسجيل دخوله. لم يُحجز لأحد.",
+      occupied: "في هذه الغرفة أو هذا السرير أحد بالفعل. لم يُحجز لأحد.",
+      balance_not_permitted:
+        "ترحيل الرصيد يحتاج إلى صلاحية تسجيل الرسوم. اطلب من المالك إضافتها إلى دورك. لم يُحجز لأحد.",
+      instalments_after_leaving:
+        "تجاوزت أقساط الخطة يوم المغادرة. لم يُحجز لأحد.",
+      first_due_before_today:
+        "صار القسط الأول قبل اليوم حين جرى الاستيراد. لم يُحجز لأحد.",
+      first_due_after_leaving:
+        "وقع القسط الأول بعد يوم المغادرة. لم يُحجز لأحد.",
+      more_instalments_than_amount:
+        "كان المبلغ أصغر من أن يُقسَّم على هذا العدد من الأقساط. لم يُحجز لأحد.",
+      balance_before_moving_in:
+        "لا يكون على أحد مبلغ من قبل إلا إن كان يقيم هنا. لم يُحجز لأحد.",
     },
   },
   failed: {
@@ -642,6 +777,7 @@ const ar: ImportsMessages = {
     retry: "حاول مرة أخرى",
   },
   roomsAction: "استيراد من ملف",
+  carriedOver: "رصيد مُرحَّل",
 };
 
 export const importsMessages: Record<SupportedLocale, ImportsMessages> = {

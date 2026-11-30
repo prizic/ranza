@@ -645,201 +645,214 @@ export function createReservationsModule(deps: ReservationsDeps) {
     reservationId: string,
     options: { readinessAcknowledged?: boolean } = {},
   ): Promise<CheckedIn> {
-    return withOrganizationContext(deps.db, { userId }, async (tx) => {
-      // The Unit's lock before the Reservation's row lock. The occupancy
-      // trigger takes the same lock when the Stay is inserted below, and a
-      // booking on this Unit takes it before it waits on anything; taking it
-      // here first is what stops the two from each holding what the other
-      // needs. A Reservation the viewer cannot see locks nothing.
-      await tx.$queryRaw`
-        select pg_advisory_xact_lock(2, hashtext(accommodation_unit_id::text))::text
+    return withOrganizationContext(deps.db, { userId }, (tx) =>
+      checkInWithin(tx, userId, reservationId, options),
+    );
+  }
+
+  /**
+   * The check-in inside a transaction the caller already holds, so a booking
+   * and its check-in are one act: an imported person is booked, checked in
+   * and charged what they owe together, or not at all (IMP-S3-07). Every
+   * refusal and every record is the check-in's own, as above.
+   */
+  async function checkInWithin(
+    tx: AuditClient,
+    userId: string,
+    reservationId: string,
+    options: { readinessAcknowledged?: boolean } = {},
+  ): Promise<CheckedIn> {
+    // The Unit's lock before the Reservation's row lock. The occupancy
+    // trigger takes the same lock when the Stay is inserted below, and a
+    // booking on this Unit takes it before it waits on anything; taking it
+    // here first is what stops the two from each holding what the other
+    // needs. A Reservation the viewer cannot see locks nothing.
+    await tx.$queryRaw`
+      select pg_advisory_xact_lock(2, hashtext(accommodation_unit_id::text))::text
+      from public.reservations
+      where id = ${reservationId}::uuid
+    `;
+
+    const moved = await tx.$queryRaw<MovedReservation[]>`
+      update public.reservations
+         set status = 'checked_in',
+             updated_at = now()
+       where id = ${reservationId}::uuid
+         and status = 'confirmed'
+         and starts_on <= app.property_today(property_id)
+         and (ends_on is null or ends_on > app.property_today(property_id))
+      returning
+        organization_id                 as "organizationId",
+        property_id                     as "propertyId",
+        accommodation_unit_id           as "accommodationUnitId",
+        stay_type                       as "stayType",
+        app.property_today(property_id) as "arrivedOn",
+        ends_on                         as "endsOn",
+        app.unit_is_ready(accommodation_unit_id) as "unitIsReady"
+    `;
+
+    const [reservation] = moved;
+    if (!reservation) {
+      // One early arrival is told apart (CI-S1-07): before the cutoff the
+      // night is still yesterday's, so a booking from the new calendar day
+      // starts on the next business date. Read under the caller's own
+      // policies and gates, so it is answered only for a Reservation they
+      // could check in once its day came — everything else is the one
+      // refusal below.
+      const [early] = await tx.$queryRaw<{ startsOn: string }[]>`
+        select to_char(starts_on, 'YYYY-MM-DD') as "startsOn"
         from public.reservations
         where id = ${reservationId}::uuid
+          and status = 'confirmed'
+          and starts_on > app.property_today(property_id)
+          and app.can_use_capability(
+            property_id,
+            ${FRONT_DESK_CAPABILITY.moduleKey},
+            ${FRONT_DESK_CAPABILITY.capabilityKey}
+          )
+          and app.has_organization_permission(
+            organization_id, 'front_desk.check_in')
       `;
+      if (early) throw new CheckInTooEarlyError(early.startsOn);
+      // Out of reach and never existed stay one answer: telling them apart
+      // would confirm that a Reservation the caller cannot see is there.
+      // For one they can read — already checked in, cancelled, not theirs to
+      // check in — the refusal says which, because a button that ends in "it
+      // cannot be done" leaves the desk nothing to do next.
+      throw new CheckInError(
+        "that Reservation cannot be checked in",
+        await bookingRefusal(tx, reservationId, "check_in"),
+      );
+    }
 
-      const moved = await tx.$queryRaw<MovedReservation[]>`
-        update public.reservations
-           set status = 'checked_in',
-               updated_at = now()
-         where id = ${reservationId}::uuid
-           and status = 'confirmed'
-           and starts_on <= app.property_today(property_id)
-           and (ends_on is null or ends_on > app.property_today(property_id))
-        returning
-          organization_id                 as "organizationId",
-          property_id                     as "propertyId",
-          accommodation_unit_id           as "accommodationUnitId",
-          stay_type                       as "stayType",
-          app.property_today(property_id) as "arrivedOn",
-          ends_on                         as "endsOn",
-          app.unit_is_ready(accommodation_unit_id) as "unitIsReady"
-      `;
-
-      const [reservation] = moved;
-      if (!reservation) {
-        // One early arrival is told apart (CI-S1-07): before the cutoff the
-        // night is still yesterday's, so a booking from the new calendar day
-        // starts on the next business date. Read under the caller's own
-        // policies and gates, so it is answered only for a Reservation they
-        // could check in once its day came — everything else is the one
-        // refusal below.
-        const [early] = await tx.$queryRaw<{ startsOn: string }[]>`
-          select to_char(starts_on, 'YYYY-MM-DD') as "startsOn"
-          from public.reservations
-          where id = ${reservationId}::uuid
-            and status = 'confirmed'
-            and starts_on > app.property_today(property_id)
-            and app.can_use_capability(
-              property_id,
-              ${FRONT_DESK_CAPABILITY.moduleKey},
-              ${FRONT_DESK_CAPABILITY.capabilityKey}
-            )
-            and app.has_organization_permission(
-              organization_id, 'front_desk.check_in')
-        `;
-        if (early) throw new CheckInTooEarlyError(early.startsOn);
-        // Out of reach and never existed stay one answer: telling them apart
-        // would confirm that a Reservation the caller cannot see is there.
-        // For one they can read — already checked in, cancelled, not theirs to
-        // check in — the refusal says which, because a button that ends in "it
-        // cannot be done" leaves the desk nothing to do next.
-        throw new CheckInError(
-          "that Reservation cannot be checked in",
-          await bookingRefusal(tx, reservationId, "check_in"),
+    // Every value comes from the row the update returned, never from the
+    // caller. The composite foreign keys then prove what would otherwise be
+    // an application promise: the Stay is in the same Property and
+    // Organization as the Reservation it came from.
+    //
+    // The insert itself belongs to @ranza/stays, which owns that table. This
+    // module supplies the facts and joins its transaction.
+    let created: { stayId: string };
+    try {
+      created = await openStayWithin(tx, {
+        accommodationUnitId: reservation.accommodationUnitId,
+        endsOn: reservation.endsOn,
+        organizationId: reservation.organizationId,
+        propertyId: reservation.propertyId,
+        reservationId,
+        stayType: reservation.stayType as "guest" | "resident",
+        startsOn: reservation.arrivedOn,
+      });
+    } catch (error: unknown) {
+      // The exclusion constraint refused: another current Stay holds this Unit
+      // over these nights. Worth its own type because it is the one failure
+      // here a front desk can act on — the others are all "you cannot".
+      if (raised(error, EXCLUSION_VIOLATION)) {
+        throw new UnitUnavailableError(
+          "that Accommodation Unit is occupied for those nights",
         );
       }
-
-      // Every value comes from the row the update returned, never from the
-      // caller. The composite foreign keys then prove what would otherwise be
-      // an application promise: the Stay is in the same Property and
-      // Organization as the Reservation it came from.
-      //
-      // The insert itself belongs to @ranza/stays, which owns that table. This
-      // module supplies the facts and joins its transaction.
-      let created: { stayId: string };
-      try {
-        created = await openStayWithin(tx, {
-          accommodationUnitId: reservation.accommodationUnitId,
-          endsOn: reservation.endsOn,
-          organizationId: reservation.organizationId,
-          propertyId: reservation.propertyId,
-          reservationId,
-          stayType: reservation.stayType as "guest" | "resident",
-          startsOn: reservation.arrivedOn,
-        });
-      } catch (error: unknown) {
-        // The exclusion constraint refused: another current Stay holds this Unit
-        // over these nights. Worth its own type because it is the one failure
-        // here a front desk can act on — the others are all "you cannot".
-        if (raised(error, EXCLUSION_VIOLATION)) {
-          throw new UnitUnavailableError(
-            "that Accommodation Unit is occupied for those nights",
-          );
-        }
-        // Somebody is in the room, whatever their dates say, or it is promised
-        // to another booking tonight (ADR 0033). The desk checks them out or
-        // puts this Guest elsewhere.
-        if (raised(error, UNIQUE_VIOLATION) || raised(error, UNIT_OCCUPIED)) {
-          throw new UnitHasOccupantError(
-            "that Accommodation Unit has somebody in it",
-          );
-        }
-        if (raised(error, GUEST_NOT_ADMITTED)) {
-          throw new GuestNotAdmittedError(
-            "that room does not admit this Guest",
-          );
-        }
-        // Blocked or out of service, or a bed under a room that is (ADR 0032),
-        // refused by stays_unit_is_in_service.
-        if (raised(error, NOT_IN_PREREQUISITE_STATE)) {
-          throw new UnitNotInServiceError(
-            "that Accommodation Unit is not in service",
-          );
-        }
-        // Begun before the cutoff and committing after the day closed: the
-        // Stay would begin on a finalized day. Pressing again is a new
-        // transaction on the new day, which is the whole remedy.
-        if (raised(error, BUSINESS_DAY_CLOSED)) {
-          throw new CheckInError(
-            "the business day closed during the check-in",
-            "day_closed",
-          );
-        }
-        throw error;
+      // Somebody is in the room, whatever their dates say, or it is promised
+      // to another booking tonight (ADR 0033). The desk checks them out or
+      // puts this Guest elsewhere.
+      if (raised(error, UNIQUE_VIOLATION) || raised(error, UNIT_OCCUPIED)) {
+        throw new UnitHasOccupantError(
+          "that Accommodation Unit has somebody in it",
+        );
       }
-
-      // A room that is not ready is the desk's call, not a refusal: asked
-      // once, and allowed after they say so (HK-S2-14, HK-S2-15). Asked only
-      // once the Stay has been accepted, so every refusal nobody can override
-      // — somebody in the room, the room out of service, the day closed — is
-      // said first rather than after "check in anyway" (CI-S1-19). Thrown
-      // before the Folio, the event and the record, and the throw rolls the
-      // Stay and the Reservation back with it: the answer the desk gives is
-      // to a check-in that has not half happened.
-      if (!reservation.unitIsReady && !options.readinessAcknowledged) {
-        throw new UnitNotReadyError();
+      if (raised(error, GUEST_NOT_ADMITTED)) {
+        throw new GuestNotAdmittedError("that room does not admit this Guest");
       }
+      // Blocked or out of service, or a bed under a room that is (ADR 0032),
+      // refused by stays_unit_is_in_service.
+      if (raised(error, NOT_IN_PREREQUISITE_STATE)) {
+        throw new UnitNotInServiceError(
+          "that Accommodation Unit is not in service",
+        );
+      }
+      // Begun before the cutoff and committing after the day closed: the
+      // Stay would begin on a finalized day. Pressing again is a new
+      // transaction on the new day, which is the whole remedy.
+      if (raised(error, BUSINESS_DAY_CLOSED)) {
+        throw new CheckInError(
+          "the business day closed during the check-in",
+          "day_closed",
+        );
+      }
+      throw error;
+    }
 
-      // The Folio the Stay will accrue against — blueprint 6.1 step 5, where
-      // Billing creates or links one as part of turning a Reservation into a
-      // Stay. It belongs to @ranza/folios, which owns that table; this module
-      // supplies the Stay and joins its transaction.
-      //
-      // Null when the Property does not do billing, which is a state rather
-      // than a failure. Front Office is gated on `front_desk` and Folios on
-      // `finance`: an Organization that has not bought the second must still
-      // be able to check somebody in, so this cannot be allowed to raise.
-      const folio = await openFolioWithin(tx, created.stayId);
+    // A room that is not ready is the desk's call, not a refusal: asked
+    // once, and allowed after they say so (HK-S2-14, HK-S2-15). Asked only
+    // once the Stay has been accepted, so every refusal nobody can override
+    // — somebody in the room, the room out of service, the day closed — is
+    // said first rather than after "check in anyway" (CI-S1-19). Thrown
+    // before the Folio, the event and the record, and the throw rolls the
+    // Stay and the Reservation back with it: the answer the desk gives is
+    // to a check-in that has not half happened.
+    if (!reservation.unitIsReady && !options.readinessAcknowledged) {
+      throw new UnitNotReadyError();
+    }
 
-      // Published here rather than after the commit, which is the whole of
-      // ADR 0017: a message sent for a check-in that rolled back, and a
-      // check-in that committed with nothing recording that anybody should
-      // hear about it, are the two halves of the same mistake. In the
-      // transaction, they cannot happen.
-      //
-      // Ids only. The queue is the one table a single process reads across
-      // every Organization, so a Guest's name has no business in it; a handler
-      // that needs one reads it under this Organization's own context.
-      await publishWithin(tx, {
-        organizationId: reservation.organizationId,
-        eventType: "stay.checked_in",
-        payload: {
-          stayId: created.stayId,
-          reservationId,
-          propertyId: reservation.propertyId,
-          accommodationUnitId: reservation.accommodationUnitId,
-          folioId: folio?.folioId ?? null,
-        },
-      });
+    // The Folio the Stay will accrue against — blueprint 6.1 step 5, where
+    // Billing creates or links one as part of turning a Reservation into a
+    // Stay. It belongs to @ranza/folios, which owns that table; this module
+    // supplies the Stay and joins its transaction.
+    //
+    // Null when the Property does not do billing, which is a state rather
+    // than a failure. Front Office is gated on `front_desk` and Folios on
+    // `finance`: an Organization that has not bought the second must still
+    // be able to check somebody in, so this cannot be allowed to raise.
+    const folio = await openFolioWithin(tx, created.stayId);
 
-      // Same transaction as the writes above, so an action that happened
-      // without a record is not a state this can reach (blueprint 7.4). The
-      // actor is named by the caller because this module knows who it is and
-      // the audit module deliberately does not.
-      await recordWithin(tx, {
-        organizationId: reservation.organizationId,
-        actorId: userId,
-        locationId: reservation.propertyId,
-        action: "reservation.checked_in",
-        subjectType: "reservation",
-        subjectId: reservationId,
-        context: {
-          stayId: created.stayId,
-          accommodationUnitId: reservation.accommodationUnitId,
-          folioId: folio?.folioId ?? null,
-          // Only when it was true when the check-in happened: an
-          // acknowledgement for a room somebody cleaned in the meantime is not
-          // a room checked into dirty (HK-S2-17).
-          ...(reservation.unitIsReady ? {} : { roomWasNotReady: true }),
-        },
-      });
-
-      return {
-        reservationId,
+    // Published here rather than after the commit, which is the whole of
+    // ADR 0017: a message sent for a check-in that rolled back, and a
+    // check-in that committed with nothing recording that anybody should
+    // hear about it, are the two halves of the same mistake. In the
+    // transaction, they cannot happen.
+    //
+    // Ids only. The queue is the one table a single process reads across
+    // every Organization, so a Guest's name has no business in it; a handler
+    // that needs one reads it under this Organization's own context.
+    await publishWithin(tx, {
+      organizationId: reservation.organizationId,
+      eventType: "stay.checked_in",
+      payload: {
         stayId: created.stayId,
+        reservationId,
+        propertyId: reservation.propertyId,
+        accommodationUnitId: reservation.accommodationUnitId,
         folioId: folio?.folioId ?? null,
-      };
+      },
     });
+
+    // Same transaction as the writes above, so an action that happened
+    // without a record is not a state this can reach (blueprint 7.4). The
+    // actor is named by the caller because this module knows who it is and
+    // the audit module deliberately does not.
+    await recordWithin(tx, {
+      organizationId: reservation.organizationId,
+      actorId: userId,
+      locationId: reservation.propertyId,
+      action: "reservation.checked_in",
+      subjectType: "reservation",
+      subjectId: reservationId,
+      context: {
+        stayId: created.stayId,
+        accommodationUnitId: reservation.accommodationUnitId,
+        folioId: folio?.folioId ?? null,
+        // Only when it was true when the check-in happened: an
+        // acknowledgement for a room somebody cleaned in the meantime is not
+        // a room checked into dirty (HK-S2-17).
+        ...(reservation.unitIsReady ? {} : { roomWasNotReady: true }),
+      },
+    });
+
+    return {
+      reservationId,
+      stayId: created.stayId,
+      folioId: folio?.folioId ?? null,
+    };
   }
 
   /**
@@ -3713,6 +3726,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
     previewMove,
     listRoomCalendar,
     checkIn,
+    checkInWithin,
     checkOut,
     reverseCheckIn,
     cancelReservation,

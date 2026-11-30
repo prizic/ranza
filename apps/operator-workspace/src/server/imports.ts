@@ -2,7 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { isSupportedLocale, localizeHref } from "@ranza/i18n";
+import { postChargeWithin } from "@ranza/folios";
+import {
+  isSupportedLocale,
+  localizeHref,
+  type SupportedLocale,
+} from "@ranza/i18n";
 import {
   IMPORT_LIMITS,
   type ColumnMapping,
@@ -11,13 +16,15 @@ import {
   type ImportStatus,
   type ImportSummary,
 } from "@ranza/imports";
+import { messages } from "../messages";
 import { getComposition } from "./composition";
 import { isImportKind } from "./import-files";
 import { createImportRun } from "./import-run";
 import { currentViewer } from "./viewer";
 
 /**
- * Server actions and reads for guided import (IMP-S1-*, IMP-S2-*, ADR 0065).
+ * Server actions and reads for guided import (IMP-S1-*, IMP-S2-*, IMP-S3-*,
+ * ADR 0065).
  *
  * Every one runs as the signed-in Staff Member. What they may import, and
  * every room or booking an import makes, is decided by the database under
@@ -49,12 +56,16 @@ function isNamed(error: unknown, name: string): boolean {
   return error instanceof Error && error.name === name;
 }
 
-function importRun() {
+/** The run, wording what it writes in the importer's language. */
+function importRun(locale: SupportedLocale) {
   const composition = getComposition();
   return createImportRun({
     imports: composition.imports,
     accommodation: composition.accommodation,
     reservations: composition.reservations,
+    paymentPlans: composition.paymentPlans,
+    postChargeWithin,
+    carriedOver: messages[locale].imports.carriedOver,
     operatingModel: (userId, propertyId) =>
       composition.core.operatingModel(userId, propertyId),
     report: (event, context, error) => console.error(event, context, error),
@@ -116,7 +127,7 @@ export async function previewImport(
   let importId: string;
   let sheetsIgnored: number;
   try {
-    const run = importRun();
+    const run = importRun(locale);
     const preview = await (
       kind === "people" ? run.previewPeople : run.previewRooms
     )(viewer.userId, {
@@ -157,14 +168,14 @@ async function move(
   event: string,
   importId: string,
   locale: string,
-  run: (userId: string) => Promise<ImportStatus>,
+  run: (userId: string, locale: SupportedLocale) => Promise<ImportStatus>,
 ): Promise<ImportMoveOutcome> {
   const viewer = await currentViewer();
   if (!viewer || !UUID.test(importId) || !isSupportedLocale(locale)) {
     return { status: "notPermitted" };
   }
   try {
-    const status = await run(viewer.userId);
+    const status = await run(viewer.userId, locale);
     revalidate(locale);
     return { status };
   } catch (error: unknown) {
@@ -184,10 +195,15 @@ export async function startImport(
   importId: string,
   locale: string,
 ): Promise<ImportMoveOutcome> {
-  return move("import.start_failed", importId, locale, async (userId) => {
-    await getComposition().imports.startImport(userId, importId);
-    return importRun().importNext(userId, importId);
-  });
+  return move(
+    "import.start_failed",
+    importId,
+    locale,
+    async (userId, checked) => {
+      await getComposition().imports.startImport(userId, importId);
+      return importRun(checked).importNext(userId, importId);
+    },
+  );
 }
 
 /** Imports the next rows; the page asks again while the answer is `importing`. */
@@ -195,8 +211,8 @@ export async function continueImport(
   importId: string,
   locale: string,
 ): Promise<ImportMoveOutcome> {
-  return move("import.continue_failed", importId, locale, (userId) =>
-    importRun().importNext(userId, importId),
+  return move("import.continue_failed", importId, locale, (userId, checked) =>
+    importRun(checked).importNext(userId, importId),
   );
 }
 

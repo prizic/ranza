@@ -131,6 +131,77 @@ export function parseAmount(
     : { ok: false, fault: "size" };
 }
 
+/** Why an amount in a file is not one, as an import names the cell (IMP-S3-03). */
+export type FileAmountProblem =
+  | "not_an_amount"
+  | "ambiguous_amount"
+  | "other_currency"
+  | "too_many_decimals"
+  | "too_large";
+
+const FILE_FAULTS: Record<AmountFault, FileAmountProblem> = {
+  format: "not_an_amount",
+  decimals: "too_many_decimals",
+  size: "too_large",
+};
+
+/** The ways a currency is written beside an amount: its code and its signs. */
+function signsOf(currency: string): string[] {
+  const sign = (locale: string, display: "symbol" | "narrowSymbol") =>
+    new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      currencyDisplay: display,
+    })
+      .formatToParts(1)
+      .find((part) => part.type === "currency")?.value ?? currency;
+  // "TL" is how Turkey writes the lira, and no ISO code says so.
+  const local = currency === "TRY" ? ["TL"] : [];
+  return [
+    currency,
+    ...local,
+    sign("en", "narrowSymbol"),
+    sign("tr", "symbol"),
+  ].sort((a, b) => b.length - a.length);
+}
+
+const CURRENCY_CODES = new Set(Intl.supportedValuesOf("currency"));
+
+/**
+ * An amount as a file holds it, in `currency` (IMP-S3-03). Nothing says which
+ * language a file was typed in, so it is read in Turkish and in English and
+ * taken only when the two agree: `1.250,00` and `1250.00` are 1250, and
+ * `1.250` — 1250 in Turkish, 1.25 in English — is never guessed. The
+ * currency's own code or sign may stand beside it; another currency's may not.
+ */
+export function readFileAmount(
+  typed: string,
+  currency: string,
+): { minor: number } | { problem: FileAmountProblem } {
+  let text = typed.trim();
+  for (const sign of signsOf(currency)) {
+    const literal = sign.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    text = text.replace(new RegExp(literal, "giu"), "");
+  }
+  text = text.trim();
+  const words = text.match(/\p{L}+/gu) ?? [];
+  if (
+    /\p{Sc}/u.test(text) ||
+    words.some((word) => CURRENCY_CODES.has(word.toUpperCase()))
+  ) {
+    return { problem: "other_currency" };
+  }
+  const turkish = parseAmount(text, currency, "tr");
+  const english = parseAmount(text, currency, "en");
+  if (turkish.ok && english.ok) {
+    return turkish.minor === english.minor
+      ? { minor: turkish.minor }
+      : { problem: "ambiguous_amount" };
+  }
+  if (turkish.ok || english.ok) return { problem: "ambiguous_amount" };
+  return { problem: FILE_FAULTS[turkish.fault] };
+}
+
 /** `450`, `450.5`, `450,50`, `٤٥٠٫٥` in whole minor units of `currency`, or null. */
 export function toMinorUnits(
   value: string,

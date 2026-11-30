@@ -17,11 +17,13 @@ is settled once and an import only moves forward, that one import runs at a
 Property at a time, and the counts, are the database's.
 
 It owns no room, booking or Guest. The host makes each row with the module that
-owns it (`accommodation.addUnits` for a room, `reservations.createReservation`
-and `checkIn` for a person) and tells this module what came of it. That is what
-keeps an import from doing anything its uploader could not do by hand. A person
-is settled with `settleRowWithin`, inside the booking's own transaction, so the
-booking and its row commit together.
+owns it (`accommodation.addUnits` for a room; `reservations.createReservation`,
+`paymentPlans.createPaymentPlanWithin`, `reservations.checkInWithin` and
+`postChargeWithin` for a person) and tells this module what came of it. That is
+what keeps an import from doing anything its uploader could not do by hand. A
+person is settled with `settleRowWithin`, inside the booking's own transaction,
+so the booking, its plan, the check-in, the carried-over line and the row commit
+together or not at all.
 
 ## Contract
 
@@ -49,7 +51,7 @@ await imports.settleRow(userId, id, row.rowNumber, {
   resultId,
 });
 await imports.settleRowWithin(tx, userId, id, rowNumber, outcome); // in a command's own transaction
-await imports.businessDate(userId, propertyId); // the day a person is booked from
+await imports.propertyDay(userId, propertyId); // { today, currency }: booked from, owed in
 await imports.stopImport(userId, id); // anybody who may import there
 await imports.discardImport(userId, id); // its uploader, before it starts
 
@@ -61,10 +63,12 @@ await sweeper.sweep(); // forgets the rows of imports untouched for seven days
 ```
 
 A people file is read with `PEOPLE_COLUMNS` and staged with
-`stagePeople(rows, { today, places, taken, residentByDefault })`: each row names
-a room, and a bed where the room is let by the bed, and is checked against the
-places the Property has, who they admit and which are already promised over
-those nights. `readDay` reads `31.12.2026` and `2026-12-31` and refuses a date
+`stagePeople(rows, { today, places, taken, residentByDefault, amount, keepsAccounts, schedule })`:
+each row names a room, and a bed where the room is let by the bed, and is
+checked against the places the Property has, who they admit and which are
+already promised over those nights. The host reads amounts (`amount`) and splits
+a plan (`schedule`), and `instalmentsOf` says which cell a schedule does not
+fit. `readDay` reads `31.12.2026` and `2026-12-31` and refuses a date
 that reads two ways. `bookingOf` says the nights a person is booked for and
 whether they are checked in at once.
 

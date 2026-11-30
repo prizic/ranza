@@ -143,12 +143,16 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
     imports: {
       upload: {
         peopleLead:
-          "Her satır bir kişiyi bir odaya ya da yatağa kaydeder. Zaten burada kalan biri bugünden itibaren kaydedilir ve girişi yapılır. Aynı e-postayla kayıtlı bir kişi yeniden eklenmez, onun için kayıt oluşturulur.",
+          "Her satır bir kişiyi bir odaya ya da yatağa kaydeder. Zaten burada kalan biri bugünden itibaren kaydedilir ve girişi yapılır; önceden kalan borcu hesabına devredilir. Kalan ödeme aylık bir plana dönüşür; dosya ilk tarihi vermezse taksitler öğrencinin giriş yaptığı ayın gününe düşer. Aynı e-postayla kayıtlı bir kişi yeniden eklenmez, onun için kayıt oluşturulur.",
         peopleNotPermitted:
           "Kişileri aktarmak onları kaydeder; bu yüzden bu tesiste kayıt oluşturma yetkisi gerekir. Sahip bunu rolünüze ekleyebilir.",
       },
       problems: {
-        people: { unknown_stay_type: "Öğrenci ya da Misafir yazın." },
+        people: {
+          unknown_stay_type: "Öğrenci ya da Misafir yazın.",
+          plan_needs_resident:
+            "Taksitle yalnızca öğrenciler öder. Misafir gecelik öder.",
+        },
       },
       detail: { openReservations: "Kayıtlar'ı aç" },
     },
@@ -265,11 +269,17 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
     imports: {
       upload: {
         peopleLead:
-          "Each row registers one person into a room or bed. Somebody who already lives here is registered from today and checked in. A person on file with the same email is registered, not added twice.",
+          "Each row registers one person into a room or bed. Somebody who already lives here is registered from today and checked in, and what they owe from before is carried onto their account. What is still to pay becomes a monthly plan, due on the day of the month they moved in unless the file gives a first date. A person on file with the same email is registered, not added twice.",
         peopleNotPermitted:
           "Importing people registers them, so it needs the permission to take registrations at this Property. An owner can add it to your role.",
       },
-      problems: { people: { unknown_stay_type: "Use Student or Guest." } },
+      problems: {
+        people: {
+          unknown_stay_type: "Use Student or Guest.",
+          plan_needs_resident:
+            "Only a Student pays by instalments. A Guest pays by the night.",
+        },
+      },
       detail: { openReservations: "Open Registrations" },
     },
   },
@@ -378,11 +388,17 @@ export const dormitoryWords: Record<SupportedLocale, WordsOverlay<Messages>> = {
     imports: {
       upload: {
         peopleLead:
-          "يسجّل كل صف شخصًا واحدًا في غرفة أو سرير. من يقيم هنا من قبل يُسجَّل من اليوم ويُسجَّل دخوله. ومن له سجل بالبريد الإلكتروني نفسه يُسجَّل ولا يُضاف مرة ثانية.",
+          "يسجّل كل صف شخصًا واحدًا في غرفة أو سرير. من يقيم هنا من قبل يُسجَّل من اليوم ويُسجَّل دخوله، ويُرحَّل ما عليه من قبل إلى حسابه. ويصبح المبلغ المتبقي خطة شهرية تستحق في اليوم من الشهر الذي دخل فيه، ما لم يذكر الملف تاريخًا أول. ومن له سجل بالبريد الإلكتروني نفسه يُسجَّل ولا يُضاف مرة ثانية.",
         peopleNotPermitted:
           "استيراد الأشخاص يسجّلهم، لذا يحتاج إلى صلاحية التسجيل في هذه المنشأة. يستطيع المالك إضافتها إلى دورك.",
       },
-      problems: { people: { unknown_stay_type: "اكتب طالب أو ضيف." } },
+      problems: {
+        people: {
+          unknown_stay_type: "اكتب طالب أو ضيف.",
+          plan_needs_resident:
+            "يدفع الطالب وحده بالأقساط، والضيف يدفع بالليلة.",
+        },
+      },
       detail: { openReservations: "فتح التسجيلات" },
     },
   },

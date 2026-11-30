@@ -407,19 +407,28 @@ test("IMP-S2-01: an owner imports people into the rooms already there, and is le
     .getByLabel("File")
     .setInputFiles(
       csv(`people-${SUFFIX}.csv`, [
-        "Full name,Gender,Room,Bed,First night,Leaving",
-        `Elif Yılmaz,Woman,101,A,${typedDay(1)},`,
-        `Ali Demir,Man,101,B,${typedDay(1)},`,
+        "Full name,Gender,Room,Bed,First night,Leaving,Still to pay",
+        `Elif Yılmaz,Woman,101,A,${typedDay(1)},,`,
+        `Ali Demir,Man,101,B,${typedDay(1)},,`,
+        `Ayşe Kaya,Woman,101,B,${typedDay(1)},${typedDay(200)},1.250`,
       ]),
     );
   await page.getByRole("button", { name: "Preview" }).click();
 
   await expect(page).toHaveURL(/record=[0-9a-f-]{36}/);
   await expect(page.getByText("1 row ready")).toBeVisible();
-  await expect(page.getByText("1 row to fix")).toBeVisible();
+  await expect(page.getByText("2 rows to fix")).toBeVisible();
   // IMP-S2-04: the reason names the cell and what to do.
-  await expect(page.getByRole("row").nth(1)).toContainText(
+  await expect(
+    page.getByRole("row").filter({ hasText: "Ali Demir" }),
+  ).toContainText(
     "Gender: This room admits the other gender. Choose another room or bed.",
+  );
+  // IMP-S3-03: an amount that reads two ways is never guessed.
+  await expect(
+    page.getByRole("row").filter({ hasText: "Ayşe Kaya" }),
+  ).toContainText(
+    "Still to pay: This amount could be read two ways. Write it with its decimals, as 1.250,00.",
   );
   expect(bookingsOn("101", "A"), "a preview booked somebody").toBe("0");
 

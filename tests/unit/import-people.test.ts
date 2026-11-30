@@ -10,6 +10,8 @@ import {
   templateRows,
   type PlaceOnFile,
 } from "../../packages/ranza/imports/src";
+import { importedSchedule } from "../../apps/operator-workspace/src/features/front-office/payment-plan-split";
+import { readFileAmount } from "../../apps/operator-workspace/src/lib/amount";
 
 /**
  * A row of people is checked before anybody is booked (IMP-S2-*). The booking
@@ -34,11 +36,21 @@ const row = (cells: Record<string, string>) => ({
   firstNight: "01.09.2026",
   leaving: "",
   stayType: "",
+  planTotal: "",
+  instalments: "",
+  firstDue: "",
+  balanceOwed: "",
   ...cells,
 });
 
+/** What the application hands the staging: the Property's currency and the dialog's split. */
+const DEFAULTS = {
+  residentByDefault: true,
+  amount: (typed: string) => readFileAmount(typed, "TRY"),
+};
+
 const problemsOf = (cells: Record<string, string>) =>
-  readPerson(row(cells), { residentByDefault: true }).problems;
+  readPerson(row(cells), DEFAULTS).problems;
 
 /** A women's room 101 with beds A and B, a room 102 let whole, and bed 101/B taken. */
 const PLACES: PlaceOnFile[] = [
@@ -52,7 +64,14 @@ const taken = (startsOn: string) =>
 const stage = (...rows: Record<string, string>[]) =>
   stagePeople(
     rows.map((cells, index) => ({ rowNumber: index + 2, cells: row(cells) })),
-    { today: TODAY, places: PLACES, taken, residentByDefault: true },
+    {
+      ...DEFAULTS,
+      today: TODAY,
+      places: PLACES,
+      taken,
+      keepsAccounts: true,
+      schedule: importedSchedule,
+    },
   );
 
 describe("readDay", () => {
@@ -107,8 +126,7 @@ describe("readPerson", () => {
   it("IMP-S2-06: an identity number is read with its kind, and a kimlik number is checked", () => {
     const valid = "10000000146";
     expect(
-      readPerson(row({ documentNumber: valid }), { residentByDefault: true })
-        .person?.particulars,
+      readPerson(row({ documentNumber: valid }), DEFAULTS).person?.particulars,
     ).toMatchObject({ documentType: "tc_kimlik", documentNumber: valid });
     expect(problemsOf({ documentNumber: "12345678901" })).toEqual([
       { column: "documentNumber", code: "invalid_tc_kimlik" },
@@ -123,7 +141,8 @@ describe("readPerson", () => {
 
   it("IMP-S2-01: an empty stay type is a Resident where the Property is a dormitory, and a Guest elsewhere", () => {
     const at = (residentByDefault: boolean, cells: Record<string, string>) =>
-      readPerson(row(cells), { residentByDefault }).person?.stayType;
+      readPerson(row(cells), { ...DEFAULTS, residentByDefault }).person
+        ?.stayType;
     expect(at(true, {})).toBe("resident");
     expect(at(false, { leaving: "05.09.2026" })).toBe("guest");
     expect(at(false, { stayType: "Öğrenci" })).toBe("resident");
@@ -203,8 +222,7 @@ describe("stagePeople", () => {
 
 describe("bookingOf", () => {
   const person = (firstNight: string, leaving = "") =>
-    readPerson(row({ firstNight, leaving }), { residentByDefault: true })
-      .person!;
+    readPerson(row({ firstNight, leaving }), DEFAULTS).person!;
 
   it("IMP-S2-05: a row begun before the Property's today is booked from today and checked in", () => {
     expect(bookingOf(person("01.09.2026", "30.06.2027"), TODAY)).toEqual({
@@ -240,9 +258,150 @@ describe("the people template", () => {
       const match = matchColumns(table.headers, PEOPLE_COLUMNS);
       expect(match.missing).toEqual([]);
       const [cells] = cellsByColumn(table, match.mapping);
-      expect(
-        readPerson(cells!.cells, { residentByDefault: true }).problems,
-      ).toEqual([]);
+      expect(readPerson(cells!.cells, DEFAULTS).problems).toEqual([]);
     }
+  });
+});
+
+describe("money in a file of people", () => {
+  it("IMP-S3-03: an amount in another currency is wrong", () => {
+    expect(readFileAmount("1.250,00", "TRY")).toEqual({ minor: 125_000 });
+    expect(readFileAmount("1250.00", "TRY")).toEqual({ minor: 125_000 });
+    expect(readFileAmount("1,250.00", "TRY")).toEqual({ minor: 125_000 });
+    expect(readFileAmount("45000", "TRY")).toEqual({ minor: 4_500_000 });
+    expect(readFileAmount("12,50", "TRY")).toEqual({ minor: 1_250 });
+    // The Property's own sign or code is allowed, before or after.
+    expect(readFileAmount("₺1.250,00", "TRY")).toEqual({ minor: 125_000 });
+    expect(readFileAmount("1.250,00 TL", "TRY")).toEqual({ minor: 125_000 });
+    expect(readFileAmount("TRY 1250", "TRY")).toEqual({ minor: 125_000 });
+    // Turkish reads 1.250 as 1250 and English as 1.25: never guessed.
+    expect(readFileAmount("1.250", "TRY")).toEqual({
+      problem: "ambiguous_amount",
+    });
+    expect(readFileAmount("1,250", "TRY")).toEqual({
+      problem: "ambiguous_amount",
+    });
+    expect(readFileAmount("€1.250,00", "TRY")).toEqual({
+      problem: "other_currency",
+    });
+    expect(readFileAmount("1250 USD", "TRY")).toEqual({
+      problem: "other_currency",
+    });
+    expect(readFileAmount("a lot", "TRY")).toEqual({
+      problem: "not_an_amount",
+    });
+    expect(readFileAmount("12,505", "EUR")).toEqual({
+      problem: "ambiguous_amount",
+    });
+    expect(readFileAmount("12.5,05", "TRY")).toEqual({
+      problem: "not_an_amount",
+    });
+    expect(problemsOf({ balanceOwed: "€100" })).toEqual([
+      { column: "balanceOwed", code: "other_currency" },
+    ]);
+    expect(problemsOf({ balanceOwed: "0" })).toEqual([
+      { column: "balanceOwed", code: "not_positive" },
+    ]);
+  });
+
+  it("IMP-S3-04: a plan is a Resident's with a leaving date", () => {
+    expect(problemsOf({ planTotal: "45.000,00" })).toEqual([
+      { column: "leaving", code: "plan_needs_leaving" },
+    ]);
+    expect(
+      problemsOf({
+        planTotal: "45.000,00",
+        stayType: "Misafir",
+        leaving: "30.06.2027",
+      }),
+    ).toEqual([{ column: "planTotal", code: "plan_needs_resident" }]);
+    expect(problemsOf({ instalments: "9", leaving: "30.06.2027" })).toEqual([
+      { column: "planTotal", code: "plan_total_required" },
+    ]);
+    expect(
+      problemsOf({
+        planTotal: "9000",
+        instalments: "0",
+        leaving: "30.06.2027",
+      }),
+    ).toEqual([{ column: "instalments", code: "not_a_count" }]);
+    expect(
+      problemsOf({
+        planTotal: "9000",
+        instalments: "61",
+        leaving: "30.06.2027",
+      }),
+    ).toEqual([{ column: "instalments", code: "not_a_count" }]);
+    expect(
+      readPerson(
+        row({
+          planTotal: "45.000,00",
+          instalments: "9",
+          firstDue: "01.12.2026",
+          balanceOwed: "5.000",
+          leaving: "30.06.2027",
+        }),
+        DEFAULTS,
+      ),
+    ).toMatchObject({
+      problems: [{ column: "balanceOwed", code: "ambiguous_amount" }],
+    });
+  });
+
+  it("IMP-S3-05: a schedule that does not fit is wrong at the preview", () => {
+    const plan = (cells: Record<string, string>) =>
+      stage({
+        gender: "Kadın",
+        leaving: "30.06.2027",
+        planTotal: "45.000,00",
+        ...cells,
+      })[0];
+    expect(plan({})?.state).toBe("ready");
+    // December to June, all before they leave on 30 June.
+    expect(plan({ instalments: "7" })?.state).toBe("ready");
+    expect(plan({ firstDue: "20.11.2026" })?.problems).toEqual([
+      { column: "firstDue", code: "first_due_before_today" },
+    ]);
+    expect(plan({ firstDue: "30.06.2027" })?.problems).toEqual([
+      { column: "firstDue", code: "first_due_after_leaving" },
+    ]);
+    expect(plan({ instalments: "12" })?.problems).toEqual([
+      { column: "instalments", code: "instalments_after_leaving" },
+    ]);
+    expect(plan({ planTotal: "0,05", instalments: "7" })?.problems).toEqual([
+      { column: "instalments", code: "more_instalments_than_amount" },
+    ]);
+  });
+
+  it("IMP-S3-07: a Property that keeps no accounts says so at the preview", () => {
+    const at = (cells: Record<string, string>) =>
+      stagePeople([{ rowNumber: 2, cells: row(cells) }], {
+        ...DEFAULTS,
+        today: TODAY,
+        places: PLACES,
+        taken,
+        keepsAccounts: false,
+        schedule: importedSchedule,
+      })[0]?.problems;
+    expect(
+      at({ gender: "Kadın", leaving: "30.06.2027", planTotal: "9000" }),
+    ).toEqual([{ column: "planTotal", code: "no_billing" }]);
+    expect(at({ gender: "Kadın", balanceOwed: "500" })).toEqual([
+      { column: "balanceOwed", code: "no_billing" },
+    ]);
+    expect(at({ gender: "Kadın" })).toEqual([]);
+  });
+
+  it("IMP-S3-06: a balance owed is for somebody who already lives there", () => {
+    expect(stage({ gender: "Kadın", balanceOwed: "5.000,00" })[0]?.state).toBe(
+      "ready",
+    );
+    expect(
+      stage({
+        gender: "Kadın",
+        firstNight: "21.11.2026",
+        balanceOwed: "5.000,00",
+      })[0]?.problems,
+    ).toEqual([{ column: "balanceOwed", code: "balance_before_moving_in" }]);
   });
 });

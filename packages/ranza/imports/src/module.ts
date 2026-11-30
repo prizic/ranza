@@ -346,21 +346,23 @@ export function createImportsModule(deps: ImportsDeps) {
   }
 
   /**
-   * The Property's business date (ADR 0021): the day an import books from.
-   * Null for a Property out of the caller's reach.
+   * The Property's business date (ADR 0021), the day an import books from,
+   * and the currency its amounts are read in (IMP-S3-03). Null for a
+   * Property out of the caller's reach.
    */
-  async function businessDate(
+  async function propertyDay(
     userId: string,
     propertyId: string,
-  ): Promise<string | null> {
+  ): Promise<{ today: string; currency: string } | null> {
     return withOrganizationContext(deps.db, { userId }, async (tx) => {
-      const [row] = await tx.$queryRaw<{ day: string }[]>`
-        select to_char(app.property_today(property.id), 'YYYY-MM-DD') as "day"
+      const [row] = await tx.$queryRaw<{ today: string; currency: string }[]>`
+        select to_char(app.property_today(property.id), 'YYYY-MM-DD') as "today",
+               trim(property.currency) as "currency"
           from public.properties as property
          where property.id = ${propertyId}::uuid
            and property.id in (select app.accessible_property_ids())
       `;
-      return row?.day ?? null;
+      return row ?? null;
     });
   }
 
@@ -402,7 +404,7 @@ export function createImportsModule(deps: ImportsDeps) {
     });
 
   return {
-    businessDate,
+    propertyDay,
     discardImport,
     getImport,
     listImports,
