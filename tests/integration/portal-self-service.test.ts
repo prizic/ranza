@@ -593,4 +593,31 @@ describe("the statement", () => {
     expect(await stays.readInstalments(RESIDENT, STAY)).toEqual([]);
     expect(await stays.readStatement(NEIGHBOUR, STAY)).toEqual([]);
   });
+
+  it("PS-S5-31: the Portal offers a page only where the Property keeps what it needs", async () => {
+    const offers = async () =>
+      (await stays.listOwnStays(RESIDENT)).find((s) => s.stayId === STAY)!
+        .offers;
+    expect(await offers()).toEqual({
+      services: true,
+      faults: true,
+      leave: true,
+      folio: true,
+    });
+
+    await owner.$executeRawUnsafe(
+      `update public.property_capabilities set enabled = false
+        where property_id = $1::uuid and capability_key = 'attendance'`,
+      PROPERTY,
+    );
+    try {
+      expect(await offers()).toMatchObject({ leave: false, services: true });
+    } finally {
+      await owner.$executeRawUnsafe(
+        `update public.property_capabilities set enabled = true
+          where property_id = $1::uuid and capability_key = 'attendance'`,
+        PROPERTY,
+      );
+    }
+  });
 });

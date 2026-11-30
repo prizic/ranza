@@ -80,6 +80,21 @@ export interface OwnStay {
    * finance off at the Property (GP-S4-11 to GP-S4-17).
    */
   nextInstalment: OwnInstalment | null;
+  /**
+   * Which of the Portal's pages this Stay's Property offers, by the same
+   * Resident gates the database asks when the page is used (RANZ-97). Hiding a
+   * page is courtesy; the function behind it refuses all the same.
+   */
+  offers: {
+    /** Service requests (Guest Experience). */
+    services: boolean;
+    /** Faults reported to maintenance. */
+    faults: boolean;
+    /** Nights away: only a Resident at a Property that keeps attendance. */
+    leave: boolean;
+    /** The statement: only where billing is held. */
+    folio: boolean;
+  };
 }
 
 export interface OwnBalance {

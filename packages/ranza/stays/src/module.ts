@@ -5,7 +5,11 @@ import { createResidentSelfService } from "./self-service";
 import type { StaysDeps } from "./ports";
 
 /** A row as the read returns it, before the balance and instalment columns become one value each. */
-type OwnStayRow = Omit<OwnStay, "balance" | "nextInstalment"> & {
+type OwnStayRow = Omit<OwnStay, "balance" | "nextInstalment" | "offers"> & {
+  offersServices: boolean;
+  offersFaults: boolean;
+  offersLeave: boolean;
+  offersFolio: boolean;
   balanceCurrency: string | null;
   balanceMinor: string | null;
   folioStatus: "open" | "closed" | null;
@@ -89,7 +93,19 @@ export function createStaysModule(deps: StaysDeps) {
           instalment.outstanding_minor           as "instalmentOutstandingMinor",
           instalment.state                       as "instalmentState",
           instalment.overdue_count               as "instalmentsOverdue",
-          instalment.overdue_minor               as "instalmentsOverdueMinor"
+          instalment.overdue_minor               as "instalmentsOverdueMinor",
+          app.resident_can_use_capability(
+            stay.property_id, 'guest_services', 'guest_experience')
+                                                 as "offersServices",
+          app.resident_can_use_capability(
+            stay.property_id, 'maintenance', 'maintenance')
+                                                 as "offersFaults",
+          (stay.stay_type = 'resident' and app.resident_can_use_capability(
+            stay.property_id, 'front_office', 'attendance'))
+                                                 as "offersLeave",
+          app.resident_can_use_capability(
+            stay.property_id, 'billing_folios', 'finance')
+                                                 as "offersFolio"
         from public.stays as stay
         join public.properties as property
           on property.id = stay.property_id
@@ -123,9 +139,19 @@ export function createStaysModule(deps: StaysDeps) {
         instalmentState,
         instalmentsOverdue,
         instalmentsOverdueMinor,
+        offersServices,
+        offersFaults,
+        offersLeave,
+        offersFolio,
         ...stay
       }) => ({
         ...stay,
+        offers: {
+          services: offersServices,
+          faults: offersFaults,
+          leave: offersLeave,
+          folio: offersFolio,
+        },
         balance:
           balanceCurrency === null ||
           balanceMinor === null ||
