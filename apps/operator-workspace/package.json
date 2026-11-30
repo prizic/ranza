@@ -13,6 +13,7 @@
   "dependencies": {
     "@ranza/accommodation": "workspace:*",
     "@ranza/attendance": "workspace:*",
+    "@ranza/adapter-notifications": "workspace:*",
     "@ranza/auth": "workspace:*",
     "@ranza/branding": "workspace:*",
     "@ranza/business-day": "workspace:*",
@@ -31,6 +32,7 @@
     "@ranza/observability": "workspace:*",
     "@ranza/payment-plans": "workspace:*",
     "@ranza/platform-finance": "workspace:*",
+    "@ranza/platform-notifications": "workspace:*",
     "@ranza/rates": "workspace:*",
     "@ranza/reservations": "workspace:*",
     "@ranza/staff": "workspace:*",

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createPasswordResetSender,
   queueBookingConfirmationEmail,
   queueOverdueInstalmentAlert,
   queuePortalInvitationEmail,
@@ -328,5 +329,128 @@ describe("queueing", () => {
       .calls[0] as unknown as unknown[];
     expect(values[2]).toBe("sms");
     expect(values[8]).toBeNull();
+  });
+});
+
+describe("the password reset sender", () => {
+  const provider = (
+    callback: string,
+    host = "https://workspace.example.test",
+  ) =>
+    `${host}/api/auth/reset-password/TOKEN123?callbackURL=${encodeURIComponent(callback)}`;
+
+  function sender(
+    overrides: Partial<Parameters<typeof createPasswordResetSender>[0]> = {},
+  ) {
+    const send = vi.fn(async () => ({
+      outcome: "sent" as const,
+      providerStatus: "200",
+    }));
+    return {
+      send,
+      run: createPasswordResetSender({
+        emailTransport: { send },
+        fallbackLocale: "tr",
+        expiresInMinutes: 60,
+        publicOrigin: "https://app.example.test/some/path",
+        allowRequestOrigin: false,
+        ...overrides,
+      }),
+    };
+  }
+  const input = (url: string) => ({
+    email: "amal@example.test",
+    name: "Amal",
+    token: "TOKEN123",
+    url,
+  });
+
+  it("builds the link on the configured origin, not the host the request arrived on", async () => {
+    const { send, run } = sender();
+    await run(
+      input(provider("/en/reset-password", "https://evil.example.test")),
+    );
+    const sent = send.mock.calls[0]?.[0] as unknown as {
+      text: string;
+      to: string;
+    };
+    expect(sent.to).toBe("amal@example.test");
+    expect(sent.text).toContain(
+      "https://app.example.test/en/reset-password?token=TOKEN123",
+    );
+    expect(sent.text).not.toContain("evil.example.test");
+  });
+
+  it("writes in the language the person asked in, and in the fallback when the request named none", async () => {
+    const ar = sender();
+    await ar.run(input(provider("/ar/reset-password")));
+    expect(
+      (ar.send.mock.calls[0]?.[0] as unknown as { locale: string }).locale,
+    ).toBe("ar");
+    expect(
+      (ar.send.mock.calls[0]?.[0] as unknown as { html: string }).html,
+    ).toContain('dir="rtl"');
+
+    const none = sender();
+    await none.run(input(provider("")));
+    expect(
+      (none.send.mock.calls[0]?.[0] as unknown as { locale: string }).locale,
+    ).toBe("tr");
+
+    const other = sender();
+    await other.run(input(provider("/fr/reset-password")));
+    expect(
+      (other.send.mock.calls[0]?.[0] as unknown as { locale: string }).locale,
+    ).toBe("tr");
+  });
+
+  it("keys the send by a digest of the token, never the token", async () => {
+    const { send, run } = sender();
+    await run(input(provider("/en/reset-password")));
+    const key = (
+      send.mock.calls[0]?.[0] as unknown as { idempotencyKey: string }
+    ).idempotencyKey;
+    expect(key).toMatch(/^password_reset:[0-9a-f]{24}$/);
+    expect(key).not.toContain("TOKEN123");
+  });
+
+  it("refuses to build a link from the request's own host in production", async () => {
+    const { send, run } = sender({
+      publicOrigin: undefined,
+      allowRequestOrigin: false,
+    });
+    await expect(run(input(provider("/en/reset-password")))).rejects.toThrow(
+      /no public origin/,
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("uses the request's host on a developer's machine, where none is configured", async () => {
+    const { send, run } = sender({
+      publicOrigin: undefined,
+      allowRequestOrigin: true,
+    });
+    await run(input(provider("/en/reset-password", "http://localhost:3014")));
+    expect(
+      (send.mock.calls[0]?.[0] as unknown as { text: string }).text,
+    ).toContain("http://localhost:3014/en/reset-password?token=TOKEN123");
+  });
+
+  it("fails loudly when there is no transport, or the provider did not send", async () => {
+    await expect(
+      sender({ emailTransport: undefined }).run(input(provider("/en/x"))),
+    ).rejects.toThrow(/no email transport/);
+    const { run } = sender({
+      emailTransport: {
+        send: async () => ({
+          outcome: "permanent",
+          providerStatus: "422",
+          errorSummary: "bad",
+        }),
+      },
+    });
+    await expect(run(input(provider("/en/x")))).rejects.toThrow(
+      /was not sent: 422/,
+    );
   });
 });

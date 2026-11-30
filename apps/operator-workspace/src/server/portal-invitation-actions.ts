@@ -1,8 +1,9 @@
 "use server";
 
-import { isSupportedLocale } from "@ranza/i18n";
+import { isSupportedLocale, type SupportedLocale } from "@ranza/i18n";
 import { PortalInvitationRefusedError } from "@ranza/stays";
 import { getComposition, portalOrigin } from "./composition";
+import type { InvitationEmail } from "./invitation-mail";
 import { requireViewer } from "./viewer";
 
 /**
@@ -28,6 +29,9 @@ export type InviteToPortalOutcome =
       url: string;
       expiresAt: string;
       replacedEarlier: boolean;
+      /** Whether the email that goes with the link was queued, and to whom. */
+      email: InvitationEmail;
+      emailedTo: string | null;
     }
   | { status: "refused"; reason: "not_allowed" | "already_connected" }
   | { status: "no_address" }
@@ -41,6 +45,51 @@ function is(error: unknown): error is PortalInvitationRefusedError {
     error instanceof PortalInvitationRefusedError ||
     (error instanceof Error && error.name === "PortalInvitationRefusedError")
   );
+}
+
+/**
+ * Queues the email that goes with the link, when the Guest has an address.
+ *
+ * Its own transaction, after the link was made, so a queue that is down never
+ * costs the desk the link or the QR code: the answer is `failed` and the sheet
+ * says so beside them. Written in the desk's language, since the Guest's is not
+ * recorded. The failure is logged with ids and never the address.
+ */
+async function emailLink(
+  inviterId: string,
+  reservationId: string,
+  locale: SupportedLocale,
+  issued: { token: string; expiresAt: string },
+  url: string,
+): Promise<{ email: InvitationEmail; emailedTo: string | null }> {
+  try {
+    const { stays, invitationMail } = getComposition();
+    const [link, organizationId] = await Promise.all([
+      stays.link(issued.token),
+      stays.organizationOf(inviterId, reservationId),
+    ]);
+    if (!link || !organizationId) {
+      throw new Error("the invitation could not be read back to be emailed");
+    }
+    if (!link.guestEmail) return { email: "no_recipient", emailedTo: null };
+    await invitationMail.portal(inviterId, {
+      organizationId,
+      locale,
+      recipientEmail: link.guestEmail,
+      recipientName: link.guestName,
+      organizationName: link.organizationName,
+      portalUrl: url,
+      expiresAt: issued.expiresAt,
+    });
+    return { email: "queued", emailedTo: link.guestEmail };
+  } catch (error: unknown) {
+    console.error(
+      "portal_invitation.email_failed",
+      { reservationId, userId: inviterId },
+      error,
+    );
+    return { email: "failed", emailedTo: null };
+  }
 }
 
 export async function inviteToPortal(
@@ -61,11 +110,13 @@ export async function inviteToPortal(
       viewer.userId,
       reservationId,
     );
+    const url = `${origin}/invite/${issued.token}`;
     return {
       status: "issued",
-      url: `${origin}/invite/${issued.token}`,
+      url,
       expiresAt: issued.expiresAt,
       replacedEarlier: issued.replacedEarlier,
+      ...(await emailLink(viewer.userId, reservationId, locale, issued, url)),
     };
   } catch (error: unknown) {
     if (is(error)) return { status: "refused", reason: error.reason };

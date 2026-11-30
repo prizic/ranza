@@ -4,11 +4,12 @@ import { twoFactor } from "better-auth/plugins";
 import {
   AUTH_ISSUER,
   InvitedUserLinkError,
+  PASSWORD_RESET_LIFETIME_MINUTES,
   TOTP_ISSUER,
   type LinkInvitedUserInput,
   type LinkRanzaUserInput,
 } from "./contracts";
-import type { AuthDeps } from "./ports";
+import type { AuthDeps, AuthEvent } from "./ports";
 
 /**
  * Authentication only. Better Auth owns sessions, credentials and MFA.
@@ -23,9 +24,60 @@ import type { AuthDeps } from "./ports";
  * defect there cannot read password hashes or session tokens.
  */
 export function createAuthModule(deps: AuthDeps) {
+  const report =
+    deps.report ??
+    ((event: AuthEvent) =>
+      (event.name.endsWith("_failed") ? console.error : console.info)(
+        event.name,
+        { userId: event.userId, reason: event.reason },
+      ));
+  const { sendResetPassword } = deps;
+
   const auth = betterAuth({
     database: prismaAdapter(deps.db, { provider: "postgresql" }),
-    emailAndPassword: { enabled: true },
+    emailAndPassword: {
+      enabled: true,
+      ...(sendResetPassword
+        ? {
+            resetPasswordTokenExpiresIn: PASSWORD_RESET_LIFETIME_MINUTES * 60,
+            // A reset is what somebody does when they suspect the password is
+            // known. Leaving the sessions it was used to open would leave the
+            // person who knew it signed in.
+            revokeSessionsOnPasswordReset: true,
+            sendResetPassword: ({
+              user,
+              url,
+              token,
+            }: {
+              user: { id: string; email: string; name: string };
+              url: string;
+              token: string;
+            }) => {
+              // Deliberately not awaited: see AuthRecoveryDeps.sendResetPassword.
+              void sendResetPassword({
+                email: user.email,
+                name: user.name,
+                token,
+                url,
+              }).catch((error: unknown) =>
+                report({
+                  name: "auth.password_reset_email_failed",
+                  userId: user.id,
+                  reason: error instanceof Error ? error.name : "unknown",
+                }),
+              );
+              return Promise.resolve();
+            },
+            onPasswordReset: ({ user }: { user: { id: string } }) => {
+              report({
+                name: "auth.password_reset_completed",
+                userId: user.id,
+              });
+              return Promise.resolve();
+            },
+          }
+        : {}),
+    },
     secret: deps.secret,
     baseURL: deps.baseURL,
     // Blueprint 7.6 lists rate limiting in the security baseline. The table is
@@ -41,6 +93,10 @@ export function createAuthModule(deps: AuthDeps) {
       ...(deps.rateLimit === undefined ? {} : { enabled: deps.rateLimit }),
       storage: "database",
       modelName: "authRateLimit",
+      // Each request sends an email, to an address the requester chose. Three
+      // in ten minutes from one place is a person who mistyped; more is mail
+      // sent to somebody else's inbox.
+      customRules: { "/request-password-reset": { window: 600, max: 3 } },
     },
     user: { modelName: "authUser" },
     session: { modelName: "authSession" },

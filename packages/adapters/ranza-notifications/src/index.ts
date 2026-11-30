@@ -15,3 +15,8 @@ export {
   queuePortalInvitationEmail,
   queueStaffInvitationEmail,
 } from "./queue";
+export { createPasswordResetSender } from "./password-reset";
+export type {
+  PasswordResetInput,
+  PasswordResetSenderOptions,
+} from "./password-reset";

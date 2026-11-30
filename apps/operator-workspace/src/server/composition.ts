@@ -2,12 +2,25 @@ import "server-only";
 import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
-import { createAuthModule, resolveAuthPolicy } from "@ranza/auth";
+import {
+  createPasswordResetSender,
+  queuePortalInvitationEmail,
+  queueStaffInvitationEmail,
+} from "@ranza/adapter-notifications";
+import {
+  createAuthModule,
+  PASSWORD_RESET_LIFETIME_MINUTES,
+  resolveAuthPolicy,
+} from "@ranza/auth";
 import { createBrandingModule } from "@ranza/branding";
 import { createBusinessDayModule } from "@ranza/business-day";
 import { createCoreModule } from "@ranza/core";
 import { createDataExportModule } from "@ranza/data-export";
-import { assertUnprivileged, createPrismaClient } from "@ranza/db";
+import {
+  assertUnprivileged,
+  createPrismaClient,
+  withOrganizationContext,
+} from "@ranza/db";
 import { createFoliosModule } from "@ranza/folios";
 import { createGuestServicesModule } from "@ranza/guest-services";
 import { createHousekeepingModule } from "@ranza/housekeeping";
@@ -18,6 +31,7 @@ import { createMaintenanceModule } from "@ranza/maintenance";
 import { createRatesModule } from "@ranza/rates";
 import { createReservationsModule } from "@ranza/reservations";
 import { createStaffModule } from "@ranza/staff";
+import { resolveEmailTransport } from "@ranza/platform-notifications";
 import { createStaysModule } from "@ranza/stays";
 
 /**
@@ -98,6 +112,39 @@ export function authPolicy() {
   return resolveAuthPolicy(process.env);
 }
 
+/**
+ * What happens when somebody asks to reset a password (ADR 0069).
+ *
+ * The auth module is handed a function and never learns what email is. The
+ * provider's settings are read here, once, and are all optional: an
+ * application must start before anybody has a provider account. Outside
+ * production a reset is logged as not sent, so a developer can follow the flow
+ * with `NOTIFICATIONS_LOG_BODIES=true`; in production with no provider there is
+ * no transport, the send fails, and the failure is reported by the auth module
+ * (the person is told nothing either way, so nobody can learn which addresses
+ * have accounts).
+ */
+function passwordResetSender() {
+  const production = process.env.NODE_ENV === "production";
+  const email = resolveEmailTransport({
+    production,
+    log: (entry) => console.info("notifications", JSON.stringify(entry)),
+    includeBody: process.env.NOTIFICATIONS_LOG_BODIES === "true",
+    apiKey: process.env.RESEND_API_KEY,
+    fromAddress: process.env.EMAIL_FROM,
+  });
+  if (email.notice) {
+    (production ? console.error : console.warn)(email.notice);
+  }
+  return createPasswordResetSender({
+    emailTransport: email.transport,
+    fallbackLocale: "tr",
+    expiresInMinutes: PASSWORD_RESET_LIFETIME_MINUTES,
+    publicOrigin: process.env.BETTER_AUTH_URL,
+    allowRequestOrigin: !production,
+  });
+}
+
 function compose() {
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
@@ -107,6 +154,7 @@ function compose() {
     db: authDb,
     secret: required("BETTER_AUTH_SECRET"),
     rateLimit: policy.rateLimit,
+    sendResetPassword: passwordResetSender(),
     ...(process.env.BETTER_AUTH_URL
       ? { baseURL: process.env.BETTER_AUTH_URL }
       : {}),
@@ -126,6 +174,28 @@ function compose() {
     },
     disconnect: () =>
       Promise.all([tenantDb.$disconnect(), authDb.$disconnect()]),
+    /**
+     * The email that goes with an invitation link (ADR 0069): queued in a
+     * transaction of its own, as the person who made the link, because the
+     * link was made by a module that owns its own transaction. The queue's
+     * insert policy asks whether that person belongs to the Organization.
+     */
+    invitationMail: {
+      staff: (
+        userId: string,
+        input: Parameters<typeof queueStaffInvitationEmail>[1],
+      ) =>
+        withOrganizationContext(tenantDb, { userId }, (tx) =>
+          queueStaffInvitationEmail(tx, input),
+        ),
+      portal: (
+        userId: string,
+        input: Parameters<typeof queuePortalInvitationEmail>[1],
+      ) =>
+        withOrganizationContext(tenantDb, { userId }, (tx) =>
+          queuePortalInvitationEmail(tx, input),
+        ),
+    },
     core: createCoreModule({ db: tenantDb }),
     // The same RLS-subject client. This module writes, so the guard above stops
     // mattering only for reads: pointing DATABASE_URL at the migration role

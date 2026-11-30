@@ -21,6 +21,7 @@ export function codeOf(body: unknown): string | undefined {
 export async function post(
   url: string,
   body: unknown,
+  what = "sign-in",
 ): Promise<Response | null> {
   try {
     return await fetch(url, {
@@ -29,7 +30,7 @@ export async function post(
       body: JSON.stringify(body),
     });
   } catch (error) {
-    console.error("sign-in request failed", url, error);
+    console.error(`${what} request failed`, url, error);
     return null;
   }
 }

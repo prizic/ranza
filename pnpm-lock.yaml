@@ -71,6 +71,9 @@ importers:
 
   apps/guest-portal:
     dependencies:
+      '@ranza/adapter-notifications':
+        specifier: workspace:*
+        version: link:../../packages/adapters/ranza-notifications
       '@ranza/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -86,6 +89,9 @@ importers:
       '@ranza/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@ranza/platform-notifications':
+        specifier: workspace:*
+        version: link:../../packages/platform/notifications
       '@ranza/stays':
         specifier: workspace:*
         version: link:../../packages/ranza/stays
@@ -123,6 +129,9 @@ importers:
       '@ranza/accommodation':
         specifier: workspace:*
         version: link:../../packages/ranza/accommodation
+      '@ranza/adapter-notifications':
+        specifier: workspace:*
+        version: link:../../packages/adapters/ranza-notifications
       '@ranza/attendance':
         specifier: workspace:*
         version: link:../../packages/ranza/attendance
@@ -180,6 +189,9 @@ importers:
       '@ranza/platform-finance':
         specifier: workspace:*
         version: link:../../packages/platform/finance
+      '@ranza/platform-notifications':
+        specifier: workspace:*
+        version: link:../../packages/platform/notifications
       '@ranza/rates':
         specifier: workspace:*
         version: link:../../packages/ranza/rates

@@ -23,14 +23,16 @@ export async function generateMetadata({
  * it. It also sits outside the (portal) group, whose layout requires a viewer
  * and would otherwise redirect here in a loop.
  *
- * Password reset by email does not exist (nothing sends mail), so the form
- * says who can help in place, once, rather than linking to a page that says it
- * again (GP-01, PORTAL-08).
+ * A password is reset by email from the link under the field (ADR 0069); the
+ * line under the button names the front desk for the guest whose address is not
+ * the one on the account (GP-01, PORTAL-08).
  */
 export default async function SignInPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ reset?: string | string[] }>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
@@ -40,6 +42,7 @@ export default async function SignInPage({
   if (await currentViewer()) redirect(stay);
 
   const t = await getTranslations();
+  const { reset } = await searchParams;
 
   return (
     <PortalAuthFrame
@@ -48,6 +51,14 @@ export default async function SignInPage({
       subtitle={t("signInSummary")}
       title={t("welcomeBack")}
     >
+      {reset === "done" ? (
+        <p
+          className="mb-5 rounded-lg border border-border bg-secondary p-3 text-sm font-medium text-secondary-foreground"
+          role="status"
+        >
+          {t("resetDone")}
+        </p>
+      ) : null}
       <SignInForm redirectTo={stay} />
     </PortalAuthFrame>
   );

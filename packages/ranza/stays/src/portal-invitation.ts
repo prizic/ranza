@@ -176,6 +176,29 @@ export function createPortalInvitations(deps: { db: PrismaClient }) {
     }
   }
 
+  /**
+   * The Organization a booking belongs to, as the viewer is allowed to see it.
+   * Null when the booking is not visible to them. Asked so the email that goes
+   * with a link is queued under the Organization the Guest belongs to, which is
+   * what the queue's own policy checks the sender against.
+   */
+  async function organizationOf(
+    userId: string,
+    reservationId: string,
+  ): Promise<string | null> {
+    const rows = await withOrganizationContext(
+      deps.db,
+      { userId },
+      (tx) =>
+        tx.$queryRaw<{ organizationId: string }[]>`
+          select organization_id as "organizationId"
+            from public.reservations
+           where id = ${reservationId}::uuid
+        `,
+    );
+    return rows[0]?.organizationId ?? null;
+  }
+
   /** Withdraws the live link of a booking's Guest. False when there was none. */
   async function withdraw(
     userId: string,
@@ -253,5 +276,5 @@ export function createPortalInvitations(deps: { db: PrismaClient }) {
     return result;
   }
 
-  return { overview, invite, withdraw, link, accept };
+  return { overview, invite, withdraw, link, accept, organizationOf };
 }

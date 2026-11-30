@@ -1,7 +1,13 @@
 import "server-only";
-import { createAuthModule, resolveAuthPolicy } from "@ranza/auth";
+import { createPasswordResetSender } from "@ranza/adapter-notifications";
+import {
+  createAuthModule,
+  PASSWORD_RESET_LIFETIME_MINUTES,
+  resolveAuthPolicy,
+} from "@ranza/auth";
 import { createBrandingModule } from "@ranza/branding";
 import { assertUnprivileged, createPrismaClient } from "@ranza/db";
+import { resolveEmailTransport } from "@ranza/platform-notifications";
 import { createStaysModule } from "@ranza/stays";
 
 /**
@@ -89,6 +95,39 @@ export function authPolicy() {
   return resolveAuthPolicy(process.env);
 }
 
+/**
+ * What happens when somebody asks to reset a password (ADR 0069).
+ *
+ * The auth module is handed a function and never learns what email is. The
+ * provider's settings are read here, once, and are all optional: an
+ * application must start before anybody has a provider account. Outside
+ * production a reset is logged as not sent, so a developer can follow the flow
+ * with `NOTIFICATIONS_LOG_BODIES=true`; in production with no provider there is
+ * no transport, the send fails, and the failure is reported by the auth module
+ * (the person is told nothing either way, so nobody can learn which addresses
+ * have accounts).
+ */
+function passwordResetSender() {
+  const production = process.env.NODE_ENV === "production";
+  const email = resolveEmailTransport({
+    production,
+    log: (entry) => console.info("notifications", JSON.stringify(entry)),
+    includeBody: process.env.NOTIFICATIONS_LOG_BODIES === "true",
+    apiKey: process.env.RESEND_API_KEY,
+    fromAddress: process.env.EMAIL_FROM,
+  });
+  if (email.notice) {
+    (production ? console.error : console.warn)(email.notice);
+  }
+  return createPasswordResetSender({
+    emailTransport: email.transport,
+    fallbackLocale: "tr",
+    expiresInMinutes: PASSWORD_RESET_LIFETIME_MINUTES,
+    publicOrigin: process.env.BETTER_AUTH_URL,
+    allowRequestOrigin: !production,
+  });
+}
+
 function compose() {
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
@@ -98,6 +137,7 @@ function compose() {
     db: authDb,
     secret: required("BETTER_AUTH_SECRET"),
     rateLimit: policy.rateLimit,
+    sendResetPassword: passwordResetSender(),
     ...(process.env.BETTER_AUTH_URL
       ? { baseURL: process.env.BETTER_AUTH_URL }
       : {}),

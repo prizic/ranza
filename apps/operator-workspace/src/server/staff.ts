@@ -1,7 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isSupportedLocale } from "@ranza/i18n";
+import { getTranslations } from "next-intl/server";
+import {
+  isSupportedLocale,
+  localizeHref,
+  type SupportedLocale,
+} from "@ranza/i18n";
+import { shippedRoleOf } from "../features/staff/labels";
 import {
   AlreadyAMemberError,
   LastAdministratorError,
@@ -14,6 +20,7 @@ import {
   type StaffMember,
 } from "@ranza/staff";
 import { getComposition } from "./composition";
+import { workspaceOrigin, type InvitationEmail } from "./invitation-mail";
 import { currentViewer } from "./viewer";
 
 /**
@@ -59,12 +66,68 @@ export type StaffOutcome =
 export interface InviteOutcome {
   state: StaffOutcome;
   /**
-   * Shown once, to whoever created it. There is no Notifications module
-   * (blueprint 5.12) and only the token's digest is stored, so this is the only
-   * moment it exists in a readable form.
+   * Shown once, to whoever created it, and only the token's digest is stored,
+   * so this is the only moment it exists in a readable form. It is also
+   * emailed (ADR 0069), but the email can fail or never arrive, so the link
+   * stays on the screen to be passed on by hand.
    */
   token?: string;
   expiresAt?: string;
+  /** Whether the email that goes with the link was queued. */
+  email?: InvitationEmail;
+}
+
+const NIL_SCOPE = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * Queues the email that goes with an invitation link, in the inviter's
+ * language: the recipient's is not known until they open it.
+ *
+ * Its own transaction, after the link was made, so a queue that is down never
+ * costs somebody the link: the answer is `failed` and the screen says to pass
+ * the link on, which is what every invitation did before there was mail. The
+ * failure is logged with ids and never the address.
+ */
+async function emailInvitation(
+  inviterId: string,
+  organizationId: string,
+  locale: SupportedLocale,
+  issued: { token: string; expiresAt: string },
+): Promise<InvitationEmail> {
+  try {
+    const staff = getComposition().staff;
+    const [origin, link] = await Promise.all([
+      workspaceOrigin(),
+      staff.invitationState(issued.token),
+    ]);
+    if (!origin || !link) {
+      throw new Error("the invitation could not be read back to be emailed");
+    }
+    const shipped = shippedRoleOf({
+      key: link.roleKey,
+      organizationId: link.roleScopeId === NIL_SCOPE ? null : link.roleScopeId,
+    });
+    const roleName = shipped
+      ? (await getTranslations({ locale }))(`staff.roles.${shipped}`)
+      : link.roleName;
+    await getComposition().invitationMail.staff(inviterId, {
+      organizationId,
+      locale,
+      recipientEmail: link.email,
+      organizationName: link.organizationName,
+      roleName,
+      acceptUrl: `${origin}${localizeHref(locale, "accept-invitation")}?token=${encodeURIComponent(issued.token)}`,
+      expiresAt: issued.expiresAt,
+    });
+    return "queued";
+  } catch (error: unknown) {
+    console.error(
+      "staff.invitation_email_failed",
+      { organizationId, userId: inviterId },
+      error,
+    );
+    return "failed";
+  }
 }
 
 function outcomeFor(error: unknown): StaffOutcome {
@@ -133,11 +196,12 @@ export async function inviteStaffMember(
     .map(String)
     .filter((value) => value.length > 0);
 
+  const organizationId = String(form.get("organization") ?? "");
   try {
     const invited = await getComposition().staff.invite(
       { userId: viewer.userId },
       {
-        organizationId: String(form.get("organization") ?? ""),
+        organizationId,
         email: String(form.get("email") ?? ""),
         ...roleFrom(String(form.get("role") ?? "")),
         accessScope:
@@ -152,6 +216,12 @@ export async function inviteStaffMember(
       state: "done",
       token: invited.token,
       expiresAt: invited.expiresAt,
+      email: await emailInvitation(
+        viewer.userId,
+        organizationId,
+        locale,
+        invited,
+      ),
     };
   } catch (error) {
     return { state: outcomeFor(error) };
@@ -284,11 +354,12 @@ async function linkCommand(
   const locale = String(form.get("locale") ?? "");
   if (!isSupportedLocale(locale)) return { state: "refused" };
 
+  const organizationId = String(form.get("organization") ?? "");
   try {
     const issued = await command(
       getComposition().staff,
       viewer.userId,
-      String(form.get("organization") ?? ""),
+      organizationId,
       String(form.get("member") ?? ""),
     );
     revalidateRoster(locale);
@@ -296,6 +367,12 @@ async function linkCommand(
       state: "done",
       token: issued.token,
       expiresAt: issued.expiresAt,
+      email: await emailInvitation(
+        viewer.userId,
+        organizationId,
+        locale,
+        issued,
+      ),
     };
   } catch (error) {
     return { state: outcomeFor(error) };

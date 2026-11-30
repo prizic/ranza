@@ -195,6 +195,8 @@ export function ConfirmMembership({
 
           {link?.token && link.expiresAt ? (
             <InvitationLink
+              address={member.email}
+              email={link.email}
               expiresAt={link.expiresAt}
               locale={locale}
               token={link.token}

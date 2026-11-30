@@ -38,3 +38,9 @@ export class InvitedUserLinkError extends Error {
  * should see one entry, not two that look unrelated.
  */
 export const TOTP_ISSUER = "Ranza";
+
+/**
+ * How long a password-reset link works, in minutes. Said to the person in the
+ * email, so the number lives next to the thing that enforces it.
+ */
+export const PASSWORD_RESET_LIFETIME_MINUTES = 60;

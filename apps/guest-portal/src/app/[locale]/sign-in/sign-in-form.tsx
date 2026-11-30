@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Button, FormError, Input, Label } from "@ranza/ui";
 import { codeOf, post } from "../../../lib/auth-request";
 import { ERROR, FIELD, LABEL, SUBMIT } from "../form-classes";
@@ -91,6 +92,7 @@ async function failureOf(response: Response | null): Promise<Failure> {
  */
 export function SignInForm({ redirectTo }: { redirectTo: string }) {
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
@@ -263,6 +265,12 @@ export function SignInForm({ redirectTo }: { redirectTo: string }) {
             {revealed ? <EyeOff /> : <Eye />}
           </Button>
         </div>
+        <Link
+          className="justify-self-end text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+          href={`/${locale}/forgot-password`}
+        >
+          {t("forgotPassword")}
+        </Link>
       </div>
       <Button className={`mt-2 ${SUBMIT}`} disabled={pending} type="submit">
         {pending ? t("signingIn") : t("signIn")}

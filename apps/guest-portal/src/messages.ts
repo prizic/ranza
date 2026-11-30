@@ -38,8 +38,26 @@ export interface Messages {
   serviceProperty: string;
   serviceDates: string;
   signInHelp: string;
-  helpTitle: string;
-  helpBody: string;
+  forgotPassword: string;
+  forgotTitle: string;
+  forgotSummary: string;
+  forgotSubmit: string;
+  forgotSubmitting: string;
+  forgotSent: string;
+  forgotUnavailable: string;
+  recoveryEmailMissing: string;
+  resetTitle: string;
+  resetSummary: string;
+  newPassword: string;
+  confirmPassword: string;
+  resetSubmit: string;
+  resetSubmitting: string;
+  resetMismatch: string;
+  resetTooShort: string;
+  resetInvalidLink: string;
+  resetUnavailable: string;
+  requestNewLink: string;
+  resetDone: string;
   backToSignIn: string;
   notFoundTitle: string;
   notFoundBody: string;
@@ -157,10 +175,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     serviceProperty: "Tesisiniz",
     serviceDates: "Giriş ve çıkış",
     signInHelp:
-      "Hesabınız yok ya da parolanızı mı unuttunuz? Tesisin resepsiyonuna danışın.",
-    helpTitle: "Yeniden giriş yapma",
-    helpBody:
-      "Parolayı e-postayla sıfırlama henüz yok. Tesisin resepsiyonuna başvurun, oturum açmanıza yardımcı olurlar.",
+      "Hesabınız yok mu ya da e-postanız hesapta kayıtlı değil mi? Tesisin resepsiyonuna danışın.",
+    forgotPassword: "Parolamı unuttum",
+    forgotTitle: "Parolanızı sıfırlayın",
+    forgotSummary:
+      "Oturum açtığınız e-posta adresini girin. Bir hesaba aitse, yeni parola seçmeniz için bir bağlantı göndeririz.",
+    forgotSubmit: "Sıfırlama bağlantısı gönder",
+    forgotSubmitting: "Gönderiliyor…",
+    forgotSent:
+      "Bu adreste bir hesap varsa, sıfırlama bağlantısı yolda. Bağlantı {minutes} dakika geçerlidir. Gelmezse gereksiz klasörüne bakın.",
+    forgotUnavailable:
+      "Şu anda sıfırlama bağlantısı gönderemiyoruz. Biraz sonra tekrar deneyin.",
+    recoveryEmailMissing: "E-posta adresinizi girin.",
+    resetTitle: "Yeni parola seçin",
+    resetSummary:
+      "Başka yerde kullanmadığınız bir parola seçin. Kaydettiğinizde diğer cihazlardaki oturumlar kapanır.",
+    newPassword: "Yeni parola",
+    confirmPassword: "Yeni parolayı tekrarlayın",
+    resetSubmit: "Yeni parolayı kaydet",
+    resetSubmitting: "Kaydediliyor…",
+    resetMismatch: "İki parola aynı değil.",
+    resetTooShort: "En az {min} karakter kullanın.",
+    resetInvalidLink:
+      "Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir bağlantı isteyin.",
+    resetUnavailable: "Yeni parola kaydedilemedi. Biraz sonra tekrar deneyin.",
+    requestNewLink: "Yeni bağlantı iste",
+    resetDone: "Parolanız değiştirildi. Yeni parolanızla oturum açın.",
     backToSignIn: "Oturum açmaya dön",
     notFoundTitle: "Bu sayfa yok",
     notFoundBody: "Adresi kontrol edin ya da konaklamanıza dönün.",
@@ -308,10 +348,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     serviceProperty: "Your property",
     serviceDates: "Arrival and departure",
     signInHelp:
-      "No account, or forgot your password? Ask the front desk at your property.",
-    helpTitle: "Getting back in",
-    helpBody:
-      "Resetting a password by email is not available yet. Ask the front desk at your property and they will help you sign in.",
+      "No account, or your email isn't on it? Ask the front desk at your property.",
+    forgotPassword: "Forgot password?",
+    forgotTitle: "Reset your password",
+    forgotSummary:
+      "Enter the email address you sign in with. If it belongs to an account, we will send a link to choose a new password.",
+    forgotSubmit: "Send reset link",
+    forgotSubmitting: "Sending…",
+    forgotSent:
+      "If an account exists for that address, a reset link is on its way. It works for {minutes} minutes. Check your spam folder if it does not arrive.",
+    forgotUnavailable:
+      "We can't send reset links right now. Try again shortly.",
+    recoveryEmailMissing: "Enter your email address.",
+    resetTitle: "Choose a new password",
+    resetSummary:
+      "Pick a password you have not used elsewhere. Signing in on other devices will end when you save it.",
+    newPassword: "New password",
+    confirmPassword: "Repeat the new password",
+    resetSubmit: "Save new password",
+    resetSubmitting: "Saving…",
+    resetMismatch: "The two passwords are not the same.",
+    resetTooShort: "Use at least {min} characters.",
+    resetInvalidLink:
+      "This link has expired or has already been used. Ask for a new one.",
+    resetUnavailable: "We couldn't save the new password. Try again shortly.",
+    requestNewLink: "Ask for a new link",
+    resetDone: "Your password was changed. Sign in with the new one.",
     backToSignIn: "Back to sign in",
     notFoundTitle: "This page doesn't exist",
     notFoundBody: "Check the address, or go back to your stay.",
@@ -458,10 +520,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     serviceProperty: "منشأتك",
     serviceDates: "الوصول والمغادرة",
     signInHelp:
-      "ليس لديك حساب أو نسيت كلمة المرور؟ اطلب المساعدة من مكتب الاستقبال في منشأتك.",
-    helpTitle: "العودة إلى حسابك",
-    helpBody:
-      "إعادة تعيين كلمة المرور عبر البريد الإلكتروني غير متاحة بعد. اطلب المساعدة من مكتب الاستقبال في منشأتك وسيساعدونك على تسجيل الدخول.",
+      "ليس لديك حساب أو بريدك غير مسجّل فيه؟ اطلب المساعدة من مكتب الاستقبال في منشأتك.",
+    forgotPassword: "نسيت كلمة المرور؟",
+    forgotTitle: "إعادة تعيين كلمة المرور",
+    forgotSummary:
+      "أدخل البريد الإلكتروني الذي تسجّل به الدخول. إذا كان مرتبطًا بحساب، سنرسل إليك رابطًا لاختيار كلمة مرور جديدة.",
+    forgotSubmit: "إرسال رابط إعادة التعيين",
+    forgotSubmitting: "جارٍ الإرسال…",
+    forgotSent:
+      "إذا كان هناك حساب بهذا البريد، فرابط إعادة التعيين في طريقه إليك. يعمل الرابط لمدة {minutes} دقيقة. تحقّق من مجلد الرسائل غير المرغوب فيها إن لم يصل.",
+    forgotUnavailable:
+      "لا يمكننا إرسال روابط إعادة التعيين الآن. حاول مرة أخرى بعد قليل.",
+    recoveryEmailMissing: "أدخل بريدك الإلكتروني.",
+    resetTitle: "اختر كلمة مرور جديدة",
+    resetSummary:
+      "اختر كلمة مرور لم تستخدمها في مكان آخر. ستنتهي جلسات تسجيل الدخول على الأجهزة الأخرى عند الحفظ.",
+    newPassword: "كلمة المرور الجديدة",
+    confirmPassword: "أعد كتابة كلمة المرور الجديدة",
+    resetSubmit: "حفظ كلمة المرور الجديدة",
+    resetSubmitting: "جارٍ الحفظ…",
+    resetMismatch: "كلمتا المرور غير متطابقتين.",
+    resetTooShort: "استخدم {min} أحرف على الأقل.",
+    resetInvalidLink:
+      "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب رابطًا جديدًا.",
+    resetUnavailable: "تعذّر حفظ كلمة المرور الجديدة. حاول مرة أخرى بعد قليل.",
+    requestNewLink: "اطلب رابطًا جديدًا",
+    resetDone: "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
     backToSignIn: "العودة إلى تسجيل الدخول",
     notFoundTitle: "هذه الصفحة غير موجودة",
     notFoundBody: "تحقق من العنوان أو عد إلى إقامتك.",

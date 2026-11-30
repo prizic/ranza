@@ -50,7 +50,10 @@ export default async function SignInPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ [RETURN_PARAM]?: string | string[] }>;
+  searchParams: Promise<{
+    [RETURN_PARAM]?: string | string[];
+    reset?: string | string[];
+  }>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
@@ -58,7 +61,8 @@ export default async function SignInPage({
 
   // Where they were going when they were sent here, when it is somewhere this
   // page may send them (SIGN-02); Today otherwise.
-  const requested = (await searchParams)[RETURN_PARAM];
+  const query = await searchParams;
+  const requested = query[RETURN_PARAM];
   const destination = safeReturnPath(
     Array.isArray(requested) ? requested[0] : requested,
     locale,
@@ -99,6 +103,14 @@ export default async function SignInPage({
       subtitle={t("signInSummary")}
       title={t("welcomeBack")}
     >
+      {query.reset === "done" ? (
+        <p
+          className="mb-5 rounded-lg border border-border bg-secondary p-3 text-sm font-medium text-secondary-foreground"
+          role="status"
+        >
+          {t("resetDone")}
+        </p>
+      ) : null}
       {destination ? (
         <p
           className="mb-5 rounded-lg border border-border bg-secondary p-3 text-sm font-medium text-secondary-foreground"

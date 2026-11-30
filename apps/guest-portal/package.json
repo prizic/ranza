@@ -11,11 +11,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ranza/adapter-notifications": "workspace:*",
     "@ranza/auth": "workspace:*",
     "@ranza/branding": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/i18n": "workspace:*",
     "@ranza/observability": "workspace:*",
+    "@ranza/platform-notifications": "workspace:*",
     "@ranza/stays": "workspace:*",
     "@ranza/ui": "workspace:*",
     "lucide-react": "^1.46.0",

@@ -69,6 +69,27 @@ export interface Messages {
   signInUnavailable: string;
   /** Under the sign-in button: who can help with a password nobody can reset by email. */
   signInHelp: string;
+  forgotPassword: string;
+  forgotTitle: string;
+  forgotSummary: string;
+  forgotSubmit: string;
+  forgotSubmitting: string;
+  forgotSent: string;
+  forgotUnavailable: string;
+  recoveryEmailMissing: string;
+  resetTitle: string;
+  resetSummary: string;
+  newPassword: string;
+  confirmPassword: string;
+  resetSubmit: string;
+  resetSubmitting: string;
+  resetMismatch: string;
+  resetTooShort: string;
+  resetInvalidLink: string;
+  resetUnavailable: string;
+  requestNewLink: string;
+  resetDone: string;
+  backToSignIn: string;
 
   challengeTitle: string;
   challengeSummary: string;
@@ -419,6 +440,7 @@ export interface Messages {
     linkCopied: string;
     copyFailed: string;
     linkNotSent: string;
+    linkEmailed: string;
     showSection: string;
     allSections: string;
     sections: Record<
@@ -814,6 +836,9 @@ export interface Messages {
     copyFailed: string;
     qrLabel: string;
     qrHint: string;
+    emailBeingSent: string;
+    emailFailed: string;
+    noEmailOnFile: string;
     expiresNote: string;
     replaced: string;
     portalOff: string;
@@ -3698,6 +3723,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInUnavailable: "Giriş şu anda yapılamıyor. Biraz sonra tekrar deneyin.",
     signInHelp:
       "Parolanızı mı unuttunuz ya da giriş yapamıyor musunuz? Prizic desteğiyle iletişime geçin.",
+    forgotPassword: "Parolamı unuttum",
+    forgotTitle: "Parolanızı sıfırlayın",
+    forgotSummary:
+      "Oturum açtığınız e-posta adresini girin. Bir hesaba aitse, yeni parola seçmeniz için bir bağlantı göndeririz.",
+    forgotSubmit: "Sıfırlama bağlantısı gönder",
+    forgotSubmitting: "Gönderiliyor…",
+    forgotSent:
+      "Bu adreste bir hesap varsa, sıfırlama bağlantısı yolda. Bağlantı {minutes} dakika geçerlidir. Gelmezse gereksiz klasörüne bakın.",
+    forgotUnavailable:
+      "Şu anda sıfırlama bağlantısı gönderemiyoruz. Biraz sonra tekrar deneyin.",
+    recoveryEmailMissing: "E-posta adresinizi girin.",
+    resetTitle: "Yeni parola seçin",
+    resetSummary:
+      "Başka yerde kullanmadığınız bir parola seçin. Kaydettiğinizde diğer cihazlardaki oturumlar kapanır.",
+    newPassword: "Yeni parola",
+    confirmPassword: "Yeni parolayı tekrarlayın",
+    resetSubmit: "Yeni parolayı kaydet",
+    resetSubmitting: "Kaydediliyor…",
+    resetMismatch: "İki parola aynı değil.",
+    resetTooShort: "En az {min} karakter kullanın.",
+    resetInvalidLink:
+      "Bu bağlantının süresi dolmuş ya da daha önce kullanılmış. Yeni bir bağlantı isteyin.",
+    resetUnavailable: "Yeni parola kaydedilemedi. Biraz sonra tekrar deneyin.",
+    requestNewLink: "Yeni bağlantı iste",
+    resetDone: "Parolanız değiştirildi. Yeni parolanızla oturum açın.",
+    backToSignIn: "Oturum açmaya dön",
 
     challengeTitle: "İkinci adım",
     challengeSummary: "Kimlik doğrulama uygulamanızdaki 6 haneli kodu girin.",
@@ -4110,6 +4161,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       copyFailed: "Kopyalanamadı. Bağlantıyı seçip elle kopyalayın.",
       linkNotSent:
         "E-posta gönderilmedi. Bağlantıyı kopyalayıp kişiye kendiniz iletin.",
+      linkEmailed:
+        "Bağlantı ayrıca {email} adresine e-postayla gönderiliyor. Yalnızca e-posta ulaşmazsa kopyalayın.",
       showSection: "Bölümü göster",
       allSections: "Tüm bölümler",
       sections: {
@@ -4553,6 +4606,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       qrLabel: "Bağlantının karekodu. Telefonla okutulur.",
       qrHint:
         "Bunu gösterin ya da bağlantıyı paylaşın. Buradan hiçbir şey gönderilmez.",
+      emailBeingSent:
+        "Bağlantı ayrıca {email} adresine e-postayla gönderiliyor.",
+      emailFailed:
+        "E-posta sıraya alınamadı. Bağlantıyı ya da QR kodu misafire kendiniz iletin.",
+      noEmailOnFile:
+        "Bu misafirin kayıtlı e-postası yok, bu yüzden e-posta gönderilmedi.",
       expiresNote: "{date} tarihine kadar, tek kullanımlık.",
       replaced: "Önceki bağlantı artık çalışmıyor.",
       portalOff: "Portal bu tesis için kapalı; davet edilecek bir şey yok.",
@@ -7849,6 +7908,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInUnavailable: "Signing in isn't working right now. Try again shortly.",
     signInHelp:
       "Forgot your password, or can't sign in? Contact Prizic support.",
+    forgotPassword: "Forgot password?",
+    forgotTitle: "Reset your password",
+    forgotSummary:
+      "Enter the email address you sign in with. If it belongs to an account, we will send a link to choose a new password.",
+    forgotSubmit: "Send reset link",
+    forgotSubmitting: "Sending…",
+    forgotSent:
+      "If an account exists for that address, a reset link is on its way. It works for {minutes} minutes. Check your spam folder if it does not arrive.",
+    forgotUnavailable:
+      "We can't send reset links right now. Try again shortly.",
+    recoveryEmailMissing: "Enter your email address.",
+    resetTitle: "Choose a new password",
+    resetSummary:
+      "Pick a password you have not used elsewhere. Signing in on other devices will end when you save it.",
+    newPassword: "New password",
+    confirmPassword: "Repeat the new password",
+    resetSubmit: "Save new password",
+    resetSubmitting: "Saving…",
+    resetMismatch: "The two passwords are not the same.",
+    resetTooShort: "Use at least {min} characters.",
+    resetInvalidLink:
+      "This link has expired or has already been used. Ask for a new one.",
+    resetUnavailable: "We couldn't save the new password. Try again shortly.",
+    requestNewLink: "Ask for a new link",
+    resetDone: "Your password was changed. Sign in with the new one.",
+    backToSignIn: "Back to sign in",
 
     challengeTitle: "Second step",
     challengeSummary: "Enter the 6-digit code from your authenticator app.",
@@ -8265,6 +8350,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       copyFailed: "Could not copy. Select the link and copy it by hand.",
       linkNotSent:
         "No email was sent. Copy the link and send it to the person yourself.",
+      linkEmailed:
+        "The link is also being emailed to {email}. Copy it only if the email does not arrive.",
       showSection: "Show section",
       allSections: "All sections",
       sections: {
@@ -8705,6 +8792,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         "The link could not be copied. Select it and copy it by hand.",
       qrLabel: "QR code for the link. Scan it with a phone.",
       qrHint: "Show this, or share the link. Nothing is sent from here.",
+      emailBeingSent: "The link is also being emailed to {email}.",
+      emailFailed:
+        "The email could not be queued. Give the guest the link or the QR code yourself.",
+      noEmailOnFile: "This guest has no email on file, so nothing was emailed.",
       expiresNote: "Works until {date}, once.",
       replaced: "The earlier link no longer works.",
       portalOff:
@@ -12011,6 +12102,32 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInThrottled: "محاولات كثيرة جدًا. حاول مرة أخرى بعد قليل.",
     signInUnavailable: "تسجيل الدخول لا يعمل الآن. حاول مرة أخرى بعد قليل.",
     signInHelp: "نسيت كلمة المرور أو لا تستطيع الدخول؟ تواصل مع دعم Prizic.",
+    forgotPassword: "نسيت كلمة المرور؟",
+    forgotTitle: "إعادة تعيين كلمة المرور",
+    forgotSummary:
+      "أدخل البريد الإلكتروني الذي تسجّل به الدخول. إذا كان مرتبطًا بحساب، سنرسل إليك رابطًا لاختيار كلمة مرور جديدة.",
+    forgotSubmit: "إرسال رابط إعادة التعيين",
+    forgotSubmitting: "جارٍ الإرسال…",
+    forgotSent:
+      "إذا كان هناك حساب بهذا البريد، فرابط إعادة التعيين في طريقه إليك. يعمل الرابط لمدة {minutes} دقيقة. تحقّق من مجلد الرسائل غير المرغوب فيها إن لم يصل.",
+    forgotUnavailable:
+      "لا يمكننا إرسال روابط إعادة التعيين الآن. حاول مرة أخرى بعد قليل.",
+    recoveryEmailMissing: "أدخل بريدك الإلكتروني.",
+    resetTitle: "اختر كلمة مرور جديدة",
+    resetSummary:
+      "اختر كلمة مرور لم تستخدمها في مكان آخر. ستنتهي جلسات تسجيل الدخول على الأجهزة الأخرى عند الحفظ.",
+    newPassword: "كلمة المرور الجديدة",
+    confirmPassword: "أعد كتابة كلمة المرور الجديدة",
+    resetSubmit: "حفظ كلمة المرور الجديدة",
+    resetSubmitting: "جارٍ الحفظ…",
+    resetMismatch: "كلمتا المرور غير متطابقتين.",
+    resetTooShort: "استخدم {min} أحرف على الأقل.",
+    resetInvalidLink:
+      "انتهت صلاحية هذا الرابط أو سبق استخدامه. اطلب رابطًا جديدًا.",
+    resetUnavailable: "تعذّر حفظ كلمة المرور الجديدة. حاول مرة أخرى بعد قليل.",
+    requestNewLink: "اطلب رابطًا جديدًا",
+    resetDone: "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
+    backToSignIn: "العودة إلى تسجيل الدخول",
 
     challengeTitle: "الخطوة الثانية",
     challengeSummary: "أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة.",
@@ -12412,6 +12529,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       copyFailed: "تعذّر النسخ. حدّد الرابط وانسخه يدويًا.",
       linkNotSent:
         "لم يُرسل أي بريد إلكتروني. انسخ الرابط وأرسله إلى الشخص بنفسك.",
+      linkEmailed:
+        "يجري إرسال الرابط أيضًا إلى {email} بالبريد الإلكتروني. انسخه فقط إن لم تصل الرسالة.",
       showSection: "إظهار قسم",
       allSections: "كل الأقسام",
       sections: {
@@ -12838,6 +12957,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       copyFailed: "تعذّر نسخ الرابط. حدّده وانسخه يدويًا.",
       qrLabel: "رمز QR للرابط. يُمسح بالهاتف.",
       qrHint: "اعرض هذا أو شارك الرابط. لا يُرسل شيء من هنا.",
+      emailBeingSent: "يجري إرسال الرابط أيضًا إلى {email} بالبريد الإلكتروني.",
+      emailFailed:
+        "تعذّر إدراج الرسالة في قائمة الإرسال. سلّم الضيف الرابط أو رمز QR بنفسك.",
+      noEmailOnFile:
+        "لا يوجد بريد إلكتروني مسجّل لهذا الضيف، لذلك لم تُرسل أي رسالة.",
       expiresNote: "صالح حتى {date}، لمرة واحدة.",
       replaced: "لم يعد الرابط السابق يعمل.",
       portalOff: "البوابة معطّلة لهذا السكن، فلا شيء يُدعى إليه.",

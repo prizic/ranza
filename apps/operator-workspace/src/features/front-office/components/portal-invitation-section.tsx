@@ -10,6 +10,7 @@ import {
   inviteToPortal,
   withdrawPortalInvitation,
 } from "../../../server/portal-invitation-actions";
+import type { InvitationEmail } from "../../../server/invitation-mail";
 import { PortalQrCode } from "./portal-qr-code";
 
 type Read =
@@ -22,6 +23,8 @@ interface IssuedLink {
   url: string;
   expiresAt: string;
   replacedEarlier: boolean;
+  email: InvitationEmail;
+  emailedTo: string | null;
 }
 
 type Notice =
@@ -131,6 +134,8 @@ export function PortalInvitationSection({
           url: outcome.url,
           expiresAt: outcome.expiresAt,
           replacedEarlier: outcome.replacedEarlier,
+          email: outcome.email,
+          emailedTo: outcome.emailedTo,
         });
         setRead((current) =>
           current.kind === "ready" && current.overview
@@ -307,6 +312,20 @@ export function PortalInvitationSection({
               <p className="m-0 text-sm text-muted-foreground">
                 {t("expiresNote", { date: when(issued.expiresAt) })}
                 {issued.replacedEarlier ? ` ${t("replaced")}` : ""}
+              </p>
+              <p
+                className={
+                  issued.email === "failed"
+                    ? "m-0 text-sm text-destructive"
+                    : "m-0 text-sm text-muted-foreground"
+                }
+                role={issued.email === "failed" ? "alert" : undefined}
+              >
+                {issued.email === "queued"
+                  ? t("emailBeingSent", { email: issued.emailedTo ?? "" })
+                  : issued.email === "failed"
+                    ? t("emailFailed")
+                    : t("noEmailOnFile")}
               </p>
               <p className="m-0 text-sm text-muted-foreground">{t("qrHint")}</p>
             </div>

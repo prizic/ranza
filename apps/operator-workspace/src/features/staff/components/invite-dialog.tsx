@@ -149,6 +149,8 @@ function InviteBody({
             {t("staff.inviteDescription")}
           </DialogDescription>
           <InvitationLink
+            address={email.trim()}
+            email={outcome.email}
             expiresAt={outcome.expiresAt}
             locale={locale}
             token={outcome.token}
