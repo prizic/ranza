@@ -405,6 +405,7 @@ model MaintenanceRequest {
   stay      Stay?                      @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_stay_fkey")
   hold      MaintenanceUnitHold?
   charges   MaintenanceRequestCharge[]
+  attachments MaintenanceAttachment[]
 
   @@unique([propertyId, number])
   @@unique([id, propertyId, organizationId])
@@ -2086,6 +2087,9 @@ model DataExport {
   fileName       String?   @map("file_name")
   fileSizeBytes  BigInt?   @map("file_size_bytes")
   fileContent    String?   @map("file_content")
+  /// Where the bytes are when they are in the object store (files.objects)
+  /// and not in `fileContent`. No relation: the files schema is not modelled.
+  fileObjectId   String?   @map("file_object_id") @db.Uuid
   recordCounts   Json      @default("{}") @map("record_counts")
   error          String?
   expiresAt      DateTime? @map("expires_at") @db.Timestamptz(6)
@@ -2310,6 +2314,8 @@ model OrganizationBrandLogo {
   contentType    String?  @map("content_type")
   /// Hex SHA-256 of `content`; versions the URL the Portal serves it at.
   contentHash    String?  @map("content_hash")
+  /// Where the bytes are when they are in the object store, not in `content`.
+  fileObjectId   String?  @map("file_object_id") @db.Uuid
   sizeBytes      Int?     @map("size_bytes")
   width          Int?
   height         Int?
@@ -2376,4 +2382,25 @@ model ImportRow {
 
   @@id([importId, rowNumber])
   @@map("import_rows")
+}
+
+/// A photograph or PDF on a maintenance request (ADR 0074). The bytes are in the
+/// object store; this row says which work order they belong to. Never changed or
+/// removed. `fileObjectId` has no relation because the files schema is not
+/// modelled here; the migration holds the composite foreign key.
+model MaintenanceAttachment {
+  id                   String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String   @map("organization_id") @db.Uuid
+  propertyId           String   @map("property_id") @db.Uuid
+  maintenanceRequestId String   @map("maintenance_request_id") @db.Uuid
+  fileObjectId         String   @unique(map: "maintenance_attachments_one_per_file") @map("file_object_id") @db.Uuid
+  caption              String?
+  /// Stamped by the database from the acting Staff Member.
+  uploadedBy           String   @map("uploaded_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  request MaintenanceRequest @relation(fields: [maintenanceRequestId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([maintenanceRequestId, createdAt])
+  @@map("maintenance_attachments")
 }

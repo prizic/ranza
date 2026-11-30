@@ -24,6 +24,7 @@
     "@ranza/maintenance": "workspace:*",
     "@ranza/observability": "workspace:*",
     "@ranza/payment-plans": "workspace:*",
+    "@ranza/platform-files": "workspace:*",
     "@ranza/platform-notifications": "workspace:*",
     "@ranza/platform-outbox": "workspace:*",
     "reflect-metadata": "0.2.2",

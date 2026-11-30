@@ -178,6 +178,9 @@ importers:
       '@ranza/adapter-notifications':
         specifier: workspace:*
         version: link:../../packages/adapters/ranza-notifications
+      '@ranza/adapter-tasks':
+        specifier: workspace:*
+        version: link:../../packages/adapters/ranza-tasks
       '@ranza/attendance':
         specifier: workspace:*
         version: link:../../packages/ranza/attendance
@@ -232,12 +235,18 @@ importers:
       '@ranza/payment-plans':
         specifier: workspace:*
         version: link:../../packages/ranza/payment-plans
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../packages/platform/files
       '@ranza/platform-finance':
         specifier: workspace:*
         version: link:../../packages/platform/finance
       '@ranza/platform-notifications':
         specifier: workspace:*
         version: link:../../packages/platform/notifications
+      '@ranza/platform-tasks':
+        specifier: workspace:*
+        version: link:../../packages/platform/tasks
       '@ranza/rates':
         specifier: workspace:*
         version: link:../../packages/ranza/rates
@@ -332,6 +341,9 @@ importers:
       '@ranza/payment-plans':
         specifier: workspace:*
         version: link:../../packages/ranza/payment-plans
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../packages/platform/files
       '@ranza/platform-notifications':
         specifier: workspace:*
         version: link:../../packages/platform/notifications
@@ -357,6 +369,15 @@ importers:
       '@ranza/platform-notifications':
         specifier: workspace:*
         version: link:../../platform/notifications
+
+  packages/adapters/ranza-tasks:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@ranza/platform-tasks':
+        specifier: workspace:*
+        version: link:../../platform/tasks
 
   packages/auth:
     dependencies:
@@ -411,6 +432,12 @@ importers:
         specifier: workspace:*
         version: link:../../db
 
+  packages/platform/files:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
   packages/platform/finance:
     dependencies:
       '@ranza/db':
@@ -428,6 +455,15 @@ importers:
       '@ranza/db':
         specifier: workspace:*
         version: link:../../db
+
+  packages/platform/tasks:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@ranza/platform-audit':
+        specifier: workspace:*
+        version: link:../audit
 
   packages/ranza/accommodation:
     dependencies:
@@ -461,6 +497,9 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../platform/files
       '@ranza/stays':
         specifier: workspace:*
         version: link:../stays
@@ -503,6 +542,9 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../platform/files
 
   packages/ranza/folios:
     dependencies:
@@ -599,6 +641,9 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+      '@ranza/platform-files':
+        specifier: workspace:*
+        version: link:../../platform/files
       '@ranza/platform-outbox':
         specifier: workspace:*
         version: link:../../platform/outbox
