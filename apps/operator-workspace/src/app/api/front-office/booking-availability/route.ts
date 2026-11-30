@@ -1,4 +1,8 @@
-import { bookingAvailability, currentViewer } from "../../../../server/viewer";
+import {
+  bookingAvailability,
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * Which Units are taken over the nights being booked, for the New reservation
@@ -15,7 +19,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const property = search.get("property") ?? "";

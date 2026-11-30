@@ -1,4 +1,8 @@
-import { currentViewer, guestParticulars } from "../../../../server/viewer";
+import {
+  currentViewer,
+  guestParticulars,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * The particulars of the Guest one booking is for, read when the desk opens it
@@ -17,7 +21,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const reservation =
     new URL(request.url).searchParams.get("reservation") ?? "";

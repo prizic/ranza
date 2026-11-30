@@ -26,7 +26,7 @@ vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
   }),
 }));
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
-  currentViewer: () => currentViewer(),
+  sessionViewer: () => currentViewer(),
 }));
 
 const { acceptInvitation, readInvitationPage } =

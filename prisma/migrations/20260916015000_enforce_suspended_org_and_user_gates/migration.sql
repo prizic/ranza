@@ -23,11 +23,14 @@
 -- (blueprint 3.5): suspension must not make history disappear, and the people
 -- who run it still need to be told why they are locked out.
 --
--- 'pending' is not suspended. It is the default status of an Organization that
--- has not finished onboarding, every fixture and the development seed rely on
--- it, and denying it would lock out the Organizations this was never about. The
--- states that stop an Organization are the two a person deliberately sets:
--- suspended and archived.
+-- 'pending' operates, and that is a decision this migration makes for the
+-- owner to confirm (a proposed row, OA-S1-22). Nothing in this repository
+-- depends on it: every fixture and both seeds insert 'active'. What it guards
+-- is the column's default. 'pending' is what an Organization is when nobody
+-- named a status, and denying it would lock out any Organization created that
+-- way — by hand, or by an onboarding path that does not exist yet — the moment
+-- this lands. The clause is an allowlist all the same, so a status added later
+-- denies until somebody decides it should not.
 --
 -- An applied migration is never edited, so this is a new one and every function
 -- below is replaced with its body unchanged except for the clause named.
@@ -47,12 +50,12 @@ as $$
     select 1
     from public.organizations as organization
     where organization.id = target_organization_id
-      and organization.status not in ('suspended', 'archived')
+      and organization.status in ('pending', 'active')
   );
 $$;
 
 comment on function app.organization_is_operating(uuid) is
-  'False for a suspended or archived Organization. pending operates: it is an Organization still being set up, not one that was stopped.';
+  'True for an Organization that is pending or active. Anything else — suspended, archived, or a status added later — denies until it is decided otherwise.';
 
 revoke execute on function app.organization_is_operating(uuid) from public;
 grant execute on function app.organization_is_operating(uuid) to ranza_app;

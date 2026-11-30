@@ -105,6 +105,7 @@ covered by separate suites:
 pnpm db:test          # pgTAP suites in tests/database
 pnpm test:integration # tenant isolation and the auth flow, against a real database
 pnpm test:browser     # the Operator Workspace in a browser, against the local database
+pnpm test:browser:hardened # the same applications with no authentication control relaxed (ADR 0067)
 ```
 
 `pnpm test:browser` starts the workspace itself and refuses any database that is
@@ -113,6 +114,11 @@ cannot be removed. With no arguments it runs the suite in four consecutive parts
 each against a fresh development server, because `next dev` holds on to about
 11 MB of heap per test and restarts itself past 80% of its limit
 (`scripts/test-browser.mjs`); with a spec or a `-g` it is one ordinary run.
+
+That run starts both applications with sign-up open, the second factor not demanded and the rate limit off
+(`ALLOW_PUBLIC_SIGNUP`, `RANZA_ENFORCE_PRIVILEGED_MFA=false`, `RANZA_DISABLE_AUTH_RATE_LIMIT`), as `pnpm dev` does
+through `.env.development`; a host refuses to start in production with any of them set. `pnpm test:browser:hardened`
+starts them with none, needs `WORKSPACE_URL` and `PORTAL_URL` set to addresses nothing else uses, and never reuses a server.
 
 ## Signing in locally
 

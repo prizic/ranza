@@ -1,11 +1,13 @@
 "use client";
 
+import { useId } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Building2, Check, ChevronsUpDown } from "lucide-react";
 import { localizeHref, type SupportedLocale } from "@ranza/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -20,10 +22,18 @@ import { rememberProperty, switchTarget } from "../../../lib/property-choice";
  * times, which is why the active one is the trigger's label rather than
  * something you open the menu to discover.
  *
- * The Organization names the set being chosen from, so it belongs in the menu's
- * label rather than stacked above the Property in a 64px bar — two lines of
- * 13px text there were cramped, and the muted one was the wrong contrast for a
- * light surface. It was written for a dark sidebar that no longer exists.
+ * The Organization names the set being chosen from, so it belongs in the menu
+ * rather than stacked above the Property in a 64px bar — two lines of 13px text
+ * there were cramped, and the muted one was the wrong contrast for a light
+ * surface. It was written for a dark sidebar that no longer exists.
+ *
+ * A Staff Member of two Organizations is choosing between Organizations as much
+ * as between Properties, so the menu is sectioned by Organization, each with its
+ * own Properties beneath its own name (OA-DIFF-04). It used to name the active
+ * Property's Organization once above the whole list, which put Organization B's
+ * Properties under Organization A's name. Sections are keyed on the
+ * Organization's id and never its name: two Organizations may be called the
+ * same, and are still two.
  *
  * A client component for one reason — the selection lives in the query string,
  * and a router layout cannot read search parameters. There is nothing to
@@ -58,6 +68,7 @@ export function PropertySwitcher({
   slots: readonly {
     id: string;
     name: string;
+    organizationId: string;
     organization: string;
     /** Route segments open to the viewer there, in rail order. */
     segments: readonly string[];
@@ -68,9 +79,8 @@ export function PropertySwitcher({
   const active = requested
     ? slots.find((slot) => slot.id === requested)
     : (slots.find((slot) => slot.id === defaultId) ?? slots[0]);
-  // The Organization of the Property being worked in: a Staff Member of two
-  // Organizations has Properties of both here.
-  const organization = (active ?? slots[0])?.organization ?? "";
+  const headings = useId();
+  const sections = bySection(slots);
   const hrefFor = (slot: (typeof slots)[number]) => {
     const target = switchTarget(current, slot.segments) ?? "today";
     return `${localizeHref(locale, target)}?property=${encodeURIComponent(slot.id)}`;
@@ -113,36 +123,71 @@ export function PropertySwitcher({
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel className="grid gap-0.5">
-          <span className="text-xs font-normal text-muted-foreground">
-            {label}
-          </span>
-          <span className="truncate text-sm font-medium">{organization}</span>
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          {label}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {/* A full load rather than a Link, on purpose: ADR 0019 drops the
             client cache on a Property switch, and a new document drops it by
             construction. */}
-        {slots.map((slot) => (
-          <DropdownMenuItem asChild key={slot.id}>
-            <a
-              aria-current={slot.id === active?.id ? "true" : undefined}
-              href={hrefFor(slot)}
-              onClick={() => rememberProperty(slot.id)}
+        {sections.map((section, index) => (
+          <DropdownMenuGroup
+            aria-labelledby={`${headings}-${section.organizationId}`}
+            key={section.organizationId}
+          >
+            {index > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuLabel
+              className="truncate text-sm font-medium"
+              id={`${headings}-${section.organizationId}`}
             >
-              <Check
-                aria-hidden="true"
-                className={
-                  slot.id === active?.id
-                    ? "size-4 shrink-0"
-                    : "size-4 shrink-0 invisible"
-                }
-              />
-              <span className="truncate">{slot.name}</span>
-            </a>
-          </DropdownMenuItem>
+              {section.organization}
+            </DropdownMenuLabel>
+            {section.slots.map((slot) => (
+              <DropdownMenuItem asChild key={slot.id}>
+                <a
+                  aria-current={slot.id === active?.id ? "true" : undefined}
+                  href={hrefFor(slot)}
+                  onClick={() => rememberProperty(slot.id)}
+                >
+                  <Check
+                    aria-hidden="true"
+                    className={
+                      slot.id === active?.id
+                        ? "size-4 shrink-0"
+                        : "size-4 shrink-0 invisible"
+                    }
+                  />
+                  <span className="truncate">{slot.name}</span>
+                </a>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuGroup>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/**
+ * The slots under the Organization each belongs to, in the order the
+ * Organizations first appear — which is the order the layout lists them in,
+ * by name. An Organization's Properties keep their order inside it.
+ */
+function bySection<
+  Slot extends { organizationId: string; organization: string },
+>(slots: readonly Slot[]) {
+  const sections = new Map<
+    string,
+    { organizationId: string; organization: string; slots: Slot[] }
+  >();
+  for (const slot of slots) {
+    const section = sections.get(slot.organizationId) ?? {
+      organizationId: slot.organizationId,
+      organization: slot.organization,
+      slots: [],
+    };
+    section.slots.push(slot);
+    sections.set(slot.organizationId, section);
+  }
+  return [...sections.values()];
 }

@@ -3,7 +3,7 @@ import { InvitedUserLinkError } from "@ranza/auth";
 import type { InvitationLink, InvitationLinkState } from "@ranza/staff";
 import { FORGET_PROPERTY } from "../lib/property-choice";
 import { getComposition } from "./composition";
-import { currentViewer } from "./viewer";
+import { sessionViewer } from "./viewer";
 
 /**
  * The link an invited colleague opens, and what happens behind it (PEOPLE-01).
@@ -14,6 +14,11 @@ import { currentViewer } from "./viewer";
  * sign-up route `db:seed:dev` uses (ADR 0005) — not in SQL — and then tied to
  * the invited user by the auth module's `linkInvitedUser`, which refuses any
  * account that does not carry that user's own address.
+ *
+ * Who is signed in is read as `sessionViewer`, not `currentViewer`: here the
+ * viewer is only somebody to compare with the invited user, and an Owner who has
+ * still to enrol a second factor is as much that person as anybody. Reading them
+ * as signed out would ask a signed-in person to sign in, forever.
  *
  * The token is the authentication. Everything here proves the caller holds a
  * live one before it creates a credential, and an address that is not the one
@@ -94,7 +99,7 @@ export async function readInvitationPage(
     return { kind: "refused", reason: LINK_STATE_REFUSAL[link.state] };
   }
 
-  const viewer = await currentViewer();
+  const viewer = await sessionViewer();
   if (viewer && viewer.userId !== link.userId) {
     return { kind: "refused", reason: "other_account" };
   }
@@ -203,7 +208,7 @@ export async function acceptInvitation(request: Request): Promise<Response> {
   if (!link) return refusal("unknown");
   if (link.state !== "pending") return refusal(LINK_STATE_REFUSAL[link.state]);
 
-  const viewer = await currentViewer();
+  const viewer = await sessionViewer();
   if (viewer && viewer.userId !== link.userId) return refusal("other_account");
 
   if (body.password === null) return acceptForViewer(body.token, link, viewer);

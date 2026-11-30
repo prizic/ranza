@@ -98,6 +98,13 @@ export interface Messages {
   disable: string;
   confirmWithPassword: string;
   scanHint: string;
+  /** What a screen reader says the code is: the picture itself says nothing. */
+  scanQrLabel: string;
+  /** An Owner who must turn on a second factor before anything else opens. */
+  mfaRequiredTitle: string;
+  mfaRequiredBody: string;
+  /** Said once it is on, beside the way back to where they were going. */
+  mfaContinue: string;
   secretLabel: string;
   backupCodes: string;
   backupCodesWarning: string;
@@ -3716,7 +3723,12 @@ export const messages: Record<SupportedLocale, Messages> = {
     disable: "Kapat",
     confirmWithPassword: "Parolanızla onaylayın",
     scanHint:
-      "Bu anahtarı kimlik doğrulama uygulamanıza ekleyin, ardından gösterdiği kodu girin.",
+      "Bu kodu kimlik doğrulama uygulamanızla tarayın ya da aşağıdaki kurulum anahtarını elle girin, ardından uygulamanın gösterdiği kodu yazın.",
+    scanQrLabel: "Kimlik doğrulama uygulamanız için QR kod",
+    mfaRequiredTitle: "Devam etmek için iki adımlı doğrulamayı açın",
+    mfaRequiredBody:
+      "Sahip rolündeki hesaplar çalışma alanını kullanmadan önce iki adımlı doğrulamayı açmalıdır. Aşağıdan açın; açılır açılmaz çalışma alanının geri kalanı kullanılabilir.",
+    mfaContinue: "İki adımlı doğrulama açık. Çalışma alanına devam edin",
     secretLabel: "Kurulum anahtarı",
     backupCodes: "Yedek kodlar",
     backupCodesWarning:
@@ -7862,7 +7874,12 @@ export const messages: Record<SupportedLocale, Messages> = {
     disable: "Turn off",
     confirmWithPassword: "Confirm with your password",
     scanHint:
-      "Add this key to your authenticator app, then enter the code it shows.",
+      "Scan this code with your authenticator app, or type the setup key below by hand, then enter the code the app shows.",
+    scanQrLabel: "QR code for your authenticator app",
+    mfaRequiredTitle: "Turn on two-step verification to continue",
+    mfaRequiredBody:
+      "Accounts that hold the Owner role must use two-step verification before they can use the workspace. Turn it on below; the rest of the workspace opens as soon as it is on.",
+    mfaContinue: "Two-step verification is on. Continue to the workspace",
     secretLabel: "Setup key",
     backupCodes: "Backup codes",
     backupCodesWarning:
@@ -12018,7 +12035,13 @@ export const messages: Record<SupportedLocale, Messages> = {
     enable: "تفعيل",
     disable: "إيقاف",
     confirmWithPassword: "أكّد بكلمة المرور",
-    scanHint: "أضف هذا المفتاح إلى تطبيق المصادقة، ثم أدخل الرمز الذي يعرضه.",
+    scanHint:
+      "امسح هذا الرمز بتطبيق المصادقة، أو اكتب مفتاح الإعداد أدناه يدويًا، ثم أدخل الرمز الذي يعرضه التطبيق.",
+    scanQrLabel: "رمز QR لتطبيق المصادقة",
+    mfaRequiredTitle: "فعّل التحقّق بخطوتين للمتابعة",
+    mfaRequiredBody:
+      "يجب أن تستخدم الحسابات التي تحمل دور المالك التحقّق بخطوتين قبل استخدام مساحة العمل. فعّله أدناه، وتُفتح بقية مساحة العمل فور تفعيله.",
+    mfaContinue: "التحقّق بخطوتين مفعّل. تابع إلى مساحة العمل",
     secretLabel: "مفتاح الإعداد",
     backupCodes: "رموز النسخ الاحتياطي",
     backupCodesWarning:

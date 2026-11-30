@@ -55,6 +55,7 @@ describe("switchableProperties", () => {
   ) => ({
     propertyId,
     propertyName,
+    organizationId: `org-${org}`,
     organizationName: org,
   });
 
@@ -87,6 +88,35 @@ describe("switchableProperties", () => {
         },
       ]).map((entry) => entry.propertyId),
     ).toEqual(["z", "a", "b"]);
+  });
+
+  it("OA-DIFF-04: keeps two Organizations with one name apart, each in one run", () => {
+    const twin = (
+      propertyId: string,
+      propertyName: string,
+      organizationId: string,
+    ) => ({
+      propertyId,
+      propertyName,
+      organizationId,
+      organizationName: "Deniz",
+    });
+    expect(
+      switchableProperties([
+        {
+          segment: "today",
+          properties: [
+            twin("1", "Arnavutköy", "org-2"),
+            twin("2", "Beşiktaş", "org-1"),
+            twin("3", "Kadıköy", "org-2"),
+          ],
+        },
+      ]).map((entry) => [entry.organizationId, entry.propertyId]),
+    ).toEqual([
+      ["org-1", "2"],
+      ["org-2", "1"],
+      ["org-2", "3"],
+    ]);
   });
 
   it("lists nothing when no destination is open anywhere", () => {

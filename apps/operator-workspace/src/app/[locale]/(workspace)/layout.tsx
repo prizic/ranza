@@ -21,7 +21,7 @@ import { rememberedProperty } from "../../../server/front-desk";
 import {
   billingNotices,
   entitledPropertiesByCapability,
-  requireViewer,
+  requireEnrolingViewer,
   screenPropertiesByGate,
   TODAY_CAPABILITY,
   type EntitledProperty,
@@ -66,7 +66,7 @@ export default async function WorkspaceLayout({
   setRequestLocale(locale);
 
   const t = await getTranslations();
-  const viewer = await requireViewer(locale);
+  const viewer = await requireEnrolingViewer(locale);
 
   // Every destination is asked about separately, because each is a separate
   // gate: a Property can have Today without the front desk — different
@@ -268,6 +268,7 @@ export default async function WorkspaceLayout({
                         slots={switchable.map((property) => ({
                           id: property.propertyId,
                           name: property.propertyName,
+                          organizationId: property.organizationId,
                           organization: property.organizationName,
                           segments: property.segments,
                         }))}

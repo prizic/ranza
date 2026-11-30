@@ -16,6 +16,7 @@ import {
   useUnsavedChangesGuard,
 } from "@ranza/ui";
 import { post, refusalOf, type Refusal } from "../../../../lib/auth-client";
+import { QrCodeImage } from "./qr-code-image";
 
 /**
  * Turning a second factor on, and off again.
@@ -26,9 +27,10 @@ import { post, refusalOf, type Refusal } from "../../../../lib/auth-client";
  * still sign in with their password — which is the difference between a
  * mis-scanned key costing a retry and costing an account.
  *
- * The setup key is shown as text rather than a QR code. A QR needs an encoder,
- * which is a dependency nobody has decided to add; every authenticator app
- * accepts a typed key, and the `otpauth:` link opens the app on a phone.
+ * The setup link is drawn as a QR code for somebody enrolling on a computer with
+ * the authenticator on a phone, and is also shown as a key and as a link:
+ * every authenticator app accepts a typed key, the link opens the app on the
+ * phone it is tapped on, and a code that cannot be drawn leaves both.
  *
  * Every request goes through the same reading of an answer the sign-in form
  * uses, so a dropped connection or a throttled request is said to be that and
@@ -197,6 +199,7 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
       <section className="max-w-prose pt-7">
         <h2 className="text-step-1 font-normal">{t("twoFactor")}</h2>
         <p className="mt-2 text-muted-foreground">{t("scanHint")}</p>
+        <QrCodeImage label={t("scanQrLabel")} value={enrolment.uri} />
 
         <FactList>
           <Fact label={t("secretLabel")}>

@@ -9,6 +9,7 @@ const currentViewer = vi.fn();
 const roomCalendar = vi.fn();
 
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
+  unauthenticatedResponse: async () => new Response(null, { status: 401 }),
   currentViewer,
   roomCalendar,
 }));

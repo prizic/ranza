@@ -30,6 +30,7 @@
     "test": "pnpm test:unit && pnpm test:boundaries && pnpm check:docs && pnpm check:edge-cases",
     "test:boundaries": "node scripts/dependency-boundaries.mjs",
     "test:browser": "node scripts/test-browser.mjs",
+    "test:browser:hardened": "playwright test --config playwright.hardened.config.ts",
     "test:integration": "vitest run --config vitest.integration.mts",
     "test:unit": "vitest run",
     "typecheck": "turbo run typecheck",

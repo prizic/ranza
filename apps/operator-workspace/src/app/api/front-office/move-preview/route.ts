@@ -1,4 +1,8 @@
-import { currentViewer, guestMovePreview } from "../../../../server/viewer";
+import {
+  currentViewer,
+  guestMovePreview,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * Where an in-house Guest could be moved, for the Move Guest dialog
@@ -10,7 +14,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const stay = new URL(request.url).searchParams.get("stay") ?? "";
   if (!UUID.test(stay)) return Response.json({ kind: "refused" });

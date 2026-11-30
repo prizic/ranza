@@ -1,4 +1,8 @@
-import { currentViewer, todaySummary } from "../../../server/viewer";
+import {
+  currentViewer,
+  todaySummary,
+  unauthenticatedResponse,
+} from "../../../server/viewer";
 
 /**
  * Today's summary, for the dashboard that polls it.
@@ -19,7 +23,7 @@ export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body, never a redirect: a polling screen would parse one as
   // data (TD-S1-07).
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const property = new URL(request.url).searchParams.get("property") ?? "";
   if (!UUID.test(property)) return Response.json({ summary: null });

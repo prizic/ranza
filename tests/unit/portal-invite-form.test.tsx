@@ -123,8 +123,9 @@ describe("the form behind a Guest's link", () => {
     expect(refresh).toHaveBeenCalled();
     expect(requests()).toEqual([
       [
-        "/api/auth/sign-up/email",
+        "/api/portal-invitation/sign-up",
         {
+          token: TOKEN,
           name: "Deniz Kaya",
           email: "their.own@example.test",
           password: PASSWORD,
@@ -186,7 +187,24 @@ describe("the form behind a Guest's link", () => {
     expect(screen.getByLabelText(say.email)).toHaveValue(
       "has.account@example.test",
     );
-    expect(paths()).toEqual(["/api/auth/sign-up/email"]);
+    expect(paths()).toEqual(["/api/portal-invitation/sign-up"]);
+  });
+
+  it("OA-DIFF-02: a link that died since the page was drawn refreshes the page, which says why", async () => {
+    const say = show();
+    fetchMock.mockResolvedValueOnce(
+      answer(410, { code: "INVITATION_NOT_OPEN" }),
+    );
+
+    fillPassword(say);
+    fireEvent.click(
+      screen.getByRole("button", { name: say.invite.createSubmit }),
+    );
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(paths()).toEqual(["/api/portal-invitation/sign-up"]);
+    expect(replace).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
   });
 
   it("GP-S3-12: asks for the three things before it asks the server anything", () => {
@@ -228,7 +246,7 @@ describe("the form behind a Guest's link", () => {
     );
 
     expect(await screen.findByText(say.signInThrottled)).toBeVisible();
-    expect(paths()).toEqual(["/api/auth/sign-up/email"]);
+    expect(paths()).toEqual(["/api/portal-invitation/sign-up"]);
   });
 
   it("GP-S3-12: says the sign-in is not working when nobody answered, and logs it", async () => {
@@ -243,7 +261,7 @@ describe("the form behind a Guest's link", () => {
     expect(await screen.findByText(say.signInUnavailable)).toBeVisible();
     expect(logged).toHaveBeenCalledWith(
       "sign-in request failed",
-      "/api/auth/sign-up/email",
+      "/api/portal-invitation/sign-up",
       expect.any(TypeError),
     );
   });
@@ -292,7 +310,7 @@ describe("the form behind a Guest's link", () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith(STAY_HREF));
     expect(paths()).toEqual([
-      "/api/auth/sign-up/email",
+      "/api/portal-invitation/sign-up",
       "/api/portal-invitation/accept",
       "/api/portal-invitation/accept",
     ]);

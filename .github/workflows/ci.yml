@@ -125,6 +125,16 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser
 
+      # The same two applications with no authentication control relaxed
+      # (ADR 0067): the run above opens sign-up, skips the second factor and
+      # turns the rate limit off, so it cannot say whether the Owner gate, the
+      # closed sign-up or the Organization switcher hold. Addresses of their own,
+      # and servers that are never reused, so it cannot meet the previous run's.
+      - run: pnpm test:browser:hardened
+        env:
+          WORKSPACE_URL: http://localhost:3012
+          PORTAL_URL: http://localhost:3022
+
       # A failure that happens only here — housekeeping.spec's ERR_ABORTED never
       # reproduced on a developer's machine — is diagnosed from its trace, and
       # the trace is on this runner and nowhere else.

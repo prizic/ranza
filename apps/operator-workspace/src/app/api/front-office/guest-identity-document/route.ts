@@ -1,6 +1,7 @@
 import {
   currentViewer,
   revealIdentityDocument,
+  unauthenticatedResponse,
 } from "../../../../server/viewer";
 
 /**
@@ -20,7 +21,7 @@ const UUID =
 
 export async function POST(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const reservation =
     new URL(request.url).searchParams.get("reservation") ?? "";

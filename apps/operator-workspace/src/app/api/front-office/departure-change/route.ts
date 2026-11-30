@@ -1,6 +1,7 @@
 import {
   currentViewer,
   departureChangePreview,
+  unauthenticatedResponse,
 } from "../../../../server/viewer";
 
 /**
@@ -14,7 +15,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const stay = search.get("stay") ?? "";

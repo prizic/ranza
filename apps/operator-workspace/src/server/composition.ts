@@ -2,7 +2,7 @@ import "server-only";
 import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
-import { createAuthModule } from "@ranza/auth";
+import { createAuthModule, resolveAuthPolicy } from "@ranza/auth";
 import { createBrandingModule } from "@ranza/branding";
 import { createBusinessDayModule } from "@ranza/business-day";
 import { createCoreModule } from "@ranza/core";
@@ -76,6 +76,7 @@ function runtimeUrl(name: "DATABASE_URL" | "AUTH_DATABASE_URL"): string {
  * does not hand a raw client to anything that could reach past the modules.
  */
 export async function verifyConnections(): Promise<void> {
+  authPolicy();
   for (const name of ["DATABASE_URL", "AUTH_DATABASE_URL"] as const) {
     const db = createPrismaClient(runtimeUrl(name));
     try {
@@ -86,13 +87,26 @@ export async function verifyConnections(): Promise<void> {
   }
 }
 
+/**
+ * The authentication controls this process runs under (ADR 0067).
+ *
+ * Resolved from the environment on every call, which throws in production when
+ * a control has been switched off: `verifyConnections` asks it at start-up, so
+ * a misconfigured deployment stops there and not at its first sign-in.
+ */
+export function authPolicy() {
+  return resolveAuthPolicy(process.env);
+}
+
 function compose() {
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
 
+  const policy = authPolicy();
   const { auth, linkRanzaUser, linkInvitedUser } = createAuthModule({
     db: authDb,
     secret: required("BETTER_AUTH_SECRET"),
+    rateLimit: policy.rateLimit,
     ...(process.env.BETTER_AUTH_URL
       ? { baseURL: process.env.BETTER_AUTH_URL }
       : {}),
@@ -100,6 +114,7 @@ function compose() {
 
   return {
     auth,
+    authPolicy: policy,
     linkRanzaUser,
     linkInvitedUser,
     // What readiness asks, as closures and not as clients: the probe needs to

@@ -1,6 +1,9 @@
 import { isSupportedLocale } from "@ranza/i18n";
 import { importResultFile } from "../../../../../server/import-files";
-import { currentViewer } from "../../../../../server/viewer";
+import {
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../../server/viewer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const XLSX =
@@ -20,7 +23,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const { id } = await params;
   const { searchParams } = new URL(request.url);

@@ -80,6 +80,10 @@ async function bodyOf<T>(response: Response): Promise<T | null> {
  * Creating an account, or signing in, and then connecting it to the Guest the
  * link was made for, in one step (GP-S3-12).
  *
+ * The account is made through the invitation's own route and never through the
+ * public sign-up, which is closed (ADR 0067): the route proves the link is
+ * still pending before it makes anything.
+ *
  * The token stays in the address from the first view to the last: nothing here
  * stores it, so there is no cookie to outlive the visit and no second place for
  * it to leak from. Sign-up signs in, so the connection that follows is made as
@@ -176,7 +180,8 @@ export function InviteForm({
       if (!authenticated) {
         const response =
           mode === "create"
-            ? await post("/api/auth/sign-up/email", {
+            ? await post("/api/portal-invitation/sign-up", {
+                token,
                 name,
                 email: email.trim(),
                 password,
@@ -185,6 +190,12 @@ export function InviteForm({
                 email: email.trim(),
                 password,
               });
+        if (response?.status === 410) {
+          // The link stopped working since the page was drawn; the page says
+          // why, in the words it uses for every other dead link.
+          router.refresh();
+          return;
+        }
         if (!response?.ok) {
           const failed = await failureOf(response);
           // An address that already has an account is a person who should sign

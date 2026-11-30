@@ -1,7 +1,8 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isSupportedLocale } from "@ranza/i18n";
+import { isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { requireViewer } from "../../../../server/viewer";
+import { requireEnrolingViewer } from "../../../../server/viewer";
 import { TwoFactorPanel } from "./two-factor-panel";
 
 /**
@@ -14,19 +15,42 @@ import { TwoFactorPanel } from "./two-factor-panel";
  */
 export default async function SecurityPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ required?: string | string[] }>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
   setRequestLocale(locale);
 
   const t = await getTranslations();
-  const viewer = await requireViewer(locale);
+  const viewer = await requireEnrolingViewer(locale);
+  // Sent here by the gate, and now through it: say so, and offer the way back.
+  const cameHereToEnrol = (await searchParams).required === "1";
 
   return (
     <>
       <p className="text-sm text-muted-foreground">{t("securitySummary")}</p>
+
+      {viewer.mfaEnrolmentRequired ? (
+        <section
+          className="max-w-prose rounded-lg border border-border bg-secondary p-4 text-secondary-foreground"
+          role="alert"
+        >
+          <h2 className="font-medium">{t("mfaRequiredTitle")}</h2>
+          <p className="mt-1">{t("mfaRequiredBody")}</p>
+        </section>
+      ) : cameHereToEnrol && viewer.twoFactorEnabled ? (
+        <p className="max-w-prose" role="status">
+          <Link
+            className="underline underline-offset-4"
+            href={localizeHref(locale, "today")}
+          >
+            {t("mfaContinue")}
+          </Link>
+        </p>
+      ) : null}
 
       <TwoFactorPanel enabled={viewer.twoFactorEnabled} />
 

@@ -1,4 +1,8 @@
-import { bookingChangePreview, currentViewer } from "../../../../server/viewer";
+import {
+  bookingChangePreview,
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * What changing a booking to other nights would do, for the Change booking
@@ -15,7 +19,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const reservation = search.get("reservation") ?? "";

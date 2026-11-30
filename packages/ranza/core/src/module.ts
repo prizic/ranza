@@ -455,6 +455,36 @@ export function createCoreModule(deps: CoreDeps) {
   }
 
   /**
+   * Whether the user holds the shipped `owner` role in any Organization where
+   * their membership is active — the privileged role blueprint 7.6 asks a
+   * second factor of (OA-DIFF-01, ADR 0067).
+   *
+   * The same reading of "Owner" as `billingNotices`: the shipped role in the
+   * shipped scope, not an authored role that happens to be named owner, which
+   * holds only the permissions its Organization gave it. Row-level security
+   * decides which memberships are read — the viewer's own — so this widens
+   * nothing.
+   */
+  async function holdsOwnerRole(userId: string): Promise<boolean> {
+    const rows = await withOrganizationContext(
+      deps.db,
+      { userId },
+      (tx) =>
+        tx.$queryRaw<{ held: boolean }[]>`
+        select exists (
+          select 1
+          from public.organization_memberships as membership
+          where membership.user_id = app.current_user_id()
+            and membership.status = 'active'
+            and membership.role = 'owner'
+            and membership.role_scope_id = ${SHIPPED_ROLE_SCOPE}::uuid
+        ) as held
+      `,
+    );
+    return rows[0]?.held === true;
+  }
+
+  /**
    * One Property's working day, with the viewer's permissions and the
    * capabilities asked about — or null when the viewer does not have Today
    * there, which is also the answer for a Property that does not exist.
@@ -623,6 +653,7 @@ export function createCoreModule(deps: CoreDeps) {
     listPermittedPropertiesByGate,
     explainDenial,
     billingNotices,
+    holdsOwnerRole,
     workingDay,
     auditLog,
     auditRecord,

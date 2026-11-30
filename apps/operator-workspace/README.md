@@ -37,7 +37,7 @@ src/
       (workspace)/           the authenticated shell: navigation, Property switcher
         today/
         error.tsx            a page that cannot be drawn; the shell stays
-    api/auth/[...all]/       Better Auth owns every route beneath this path
+    api/auth/[...all]/       Better Auth owns every route beneath this path, but sign-up (ADR 0067)
     global-error.tsx         the last boundary, when the root layout itself fails
   proxy.ts                   writes where a request was going, remembers the language
   instrumentation.ts          runs once per server: refuses a privileged connection,

@@ -1,4 +1,7 @@
-import { currentViewer } from "../../../../server/viewer";
+import {
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 import { paymentPlanView } from "../../../../server/payment-plan";
 
 /**
@@ -15,7 +18,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const params = new URL(request.url).searchParams;
   const reservation = params.get("reservation") ?? "";

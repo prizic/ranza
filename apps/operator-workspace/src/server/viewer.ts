@@ -349,21 +349,46 @@ export interface Viewer {
    * the Staff Member may reach.
    */
   twoFactorEnabled: boolean;
+  /**
+   * Whether this person must enrol a second factor before the Workspace serves
+   * them anything else: they hold the Owner role, the host enforces it, and
+   * they have none (OA-DIFF-01, ADR 0067). Only `sessionViewer` and
+   * `requireViewer` ever hand such a viewer out, and `requireViewer` does it
+   * to one page: the one that enrols.
+   */
+  mfaEnrolmentRequired: boolean;
 }
 
 /**
- * Resolves the request's session to a Ranza user, or null when there is none.
+ * Resolves the request's session to a Ranza user, or null when there is none —
+ * including an Owner who has still to enrol a second factor.
+ *
+ * Every tenant read, every API route and every action reaches the person
+ * through this, so an Owner without a second factor is, to all of them, nobody:
+ * the same answer a signed-out request gets, because what a viewer may not
+ * reach should not be distinguishable from what does not exist. Pages are the
+ * exception worth making, since "you are signed out" would be a lie and a dead
+ * end: they go through `requireViewer`, which sends the Owner to enrol.
  *
  * `cache` scopes the result to one request, so a layout and the page beneath it
  * validate the session once between them.
  */
 export const currentViewer = cache(async (): Promise<Viewer | null> => {
+  const viewer = await sessionViewer();
+  return viewer && !viewer.mfaEnrolmentRequired ? viewer : null;
+});
+
+/**
+ * The session's person whether or not they may use the Workspace yet: what the
+ * enrolment page and the sign-in page need, and nothing else should.
+ */
+export const sessionViewer = cache(async (): Promise<Viewer | null> => {
   // Read first, and before anything else touches the composition: this is what
   // marks every page below as request-scoped, so none of them is prerendered
   // with somebody else's session or with no session at all.
   const requestHeaders = await headers();
 
-  const { auth, linkRanzaUser } = getComposition();
+  const { auth, linkRanzaUser, core, authPolicy } = getComposition();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
@@ -374,14 +399,41 @@ export const currentViewer = cache(async (): Promise<Viewer | null> => {
     subject: session.user.id,
     email: session.user.email,
   });
+  const twoFactorEnabled = session.user.twoFactorEnabled === true;
+  // Asked only of somebody who could be refused, so an enrolled person — nearly
+  // everybody who holds the role, once it is enforced — never pays for it.
+  const mfaEnrolmentRequired =
+    authPolicy.requirePrivilegedMfa &&
+    !twoFactorEnabled &&
+    (await core.holdsOwnerRole(userId));
+  if (mfaEnrolmentRequired) {
+    console.warn("auth.mfa_enrolment_required", { userId });
+  }
   return {
     userId,
     email: session.user.email,
     name: displayName(session.user.name, session.user.email),
     signedUpAs: session.user.name?.trim() || null,
-    twoFactorEnabled: session.user.twoFactorEnabled === true,
+    twoFactorEnabled,
+    mfaEnrolmentRequired,
   };
 });
+
+/**
+ * What an API route answers when `currentViewer()` gave it nobody.
+ *
+ * 401 for a request with no session, as ever. 403 for one whose session is
+ * fine and whose owner may not use the Workspace until they have turned a
+ * second factor on (OA-DIFF-01): "sign in" would be wrong advice to somebody
+ * who has, and a screen that polls would show them its session-ended dialog.
+ * No body either way, and the same for every route.
+ */
+export async function unauthenticatedResponse(): Promise<Response> {
+  const viewer = await sessionViewer();
+  return new Response(null, {
+    status: viewer?.mfaEnrolmentRequired ? 403 : 401,
+  });
+}
 
 /**
  * Sends an unauthenticated visitor to sign in rather than to an empty page.
@@ -393,7 +445,28 @@ export const currentViewer = cache(async (): Promise<Viewer | null> => {
  * still showing somebody's email.
  */
 export async function requireViewer(locale: SupportedLocale): Promise<Viewer> {
-  const viewer = await currentViewer();
+  const viewer = await requireEnrolingViewer(locale);
+  // An Owner without a second factor is sent to enrol from every page and
+  // refused by every action that comes this way, and there is no exception to
+  // make by address: the address a request reports is the caller's to choose,
+  // and a server action can be posted to any page's.
+  if (viewer.mfaEnrolmentRequired) redirect(`/${locale}/security?required=1`);
+  return viewer;
+}
+
+/**
+ * `requireViewer` for the two places that must serve somebody who still has to
+ * enrol: the page that enrols, and the layout around it, which cannot tell
+ * which page it is wrapping. Everything else uses `requireViewer`.
+ *
+ * Their data is still empty. `currentViewer`, which every tenant read goes
+ * through, answers nobody for this person, so what these two render is a shell
+ * with nothing in it and the form.
+ */
+export async function requireEnrolingViewer(
+  locale: SupportedLocale,
+): Promise<Viewer> {
+  const viewer = await sessionViewer();
   if (!viewer) {
     // Sent to sign in with where they were going, so signing in lands them
     // there and not on Today (SIGN-02). The proxy writes the header; what it

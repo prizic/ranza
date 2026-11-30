@@ -5,10 +5,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
+
 const handler = vi.fn();
 
 vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
-  getComposition: () => ({ auth: { handler } }),
+  getComposition: () => ({
+    auth: { handler },
+    authPolicy: { allowPublicSignup: false },
+  }),
 }));
 
 const { POST } =

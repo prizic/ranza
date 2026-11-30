@@ -8,7 +8,7 @@ import { LanguageSwitcher, SplitAuthLayout } from "@ranza/ui";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { RETURN_PARAM, safeReturnPath } from "../../../lib/return-path";
 import { screenFor } from "../../../lib/screens";
-import { currentViewer } from "../../../server/viewer";
+import { sessionViewer } from "../../../server/viewer";
 import { SignInForm } from "./sign-in-form";
 
 /**
@@ -64,7 +64,7 @@ export default async function SignInPage({
     locale,
   );
   const landing = destination ?? localizeHref(locale, "today");
-  if (await currentViewer()) redirect(landing);
+  if (await sessionViewer()) redirect(landing);
 
   const t = await getTranslations();
   const nav = await getTranslations("navigation");

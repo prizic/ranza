@@ -1,4 +1,8 @@
-import { currentViewer, guestLookup } from "../../../../server/viewer";
+import {
+  currentViewer,
+  guestLookup,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * Guests already on file that the name or telephone being typed into a new
@@ -17,7 +21,7 @@ const UUID =
 
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const property = search.get("property") ?? "";

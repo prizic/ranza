@@ -101,6 +101,7 @@ export function organizationFor(
 export interface SwitchableProperty {
   propertyId: string;
   propertyName: string;
+  organizationId: string;
   organizationName: string;
   /** Route segments, in rail order. */
   segments: readonly string[];
@@ -110,7 +111,9 @@ export interface SwitchableProperty {
  * Every Property the viewer can use at least one Workspace destination in —
  * the union across entitled capabilities and permission-gated screens — each
  * with the destinations open there, ordered as the rail orders them.
- * Deduplicated by Property; ordered by Organization, then Property.
+ * Deduplicated by Property; ordered by Organization, then Property. The
+ * Organization's id breaks a tie between two with the same name, so each stays
+ * in one run and the switcher can section them (OA-DIFF-04).
  */
 export function switchableProperties(
   destinations: readonly {
@@ -118,6 +121,7 @@ export function switchableProperties(
     properties: readonly {
       propertyId: string;
       propertyName: string;
+      organizationId: string;
       organizationName: string;
     }[];
   }[],
@@ -128,6 +132,7 @@ export function switchableProperties(
       const entry = found.get(property.propertyId) ?? {
         propertyId: property.propertyId,
         propertyName: property.propertyName,
+        organizationId: property.organizationId,
         organizationName: property.organizationName,
         segments: [],
       };
@@ -140,6 +145,7 @@ export function switchableProperties(
   return [...found.values()].sort(
     (a, b) =>
       a.organizationName.localeCompare(b.organizationName) ||
+      a.organizationId.localeCompare(b.organizationId) ||
       a.propertyName.localeCompare(b.propertyName),
   );
 }

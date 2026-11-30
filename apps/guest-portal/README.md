@@ -49,6 +49,12 @@ Accepting is made as the signed-in user, never as an argument, through
 `app/api/portal-invitation/accept`, which refuses a request from another site
 or one that is not JSON and logs a fault without the token.
 
+An account is made the same way and no other: `/api/auth/sign-up/email` answers 403
+(`sign_up_closed`), and `app/api/portal-invitation/sign-up` calls Better Auth's sign-up on
+the server for somebody holding a link that is still pending, with the same two guards.
+The open route is reopened only by `ALLOW_PUBLIC_SIGNUP=true` outside production
+(ADR 0067).
+
 ## The boundary that defines this application
 
 The Portal must never expose staff controls or Prizic operations

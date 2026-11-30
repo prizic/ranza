@@ -1,6 +1,9 @@
 import { isSupportedLocale } from "@ranza/i18n";
 import { importTemplate, isImportKind } from "../../../../server/import-files";
-import { currentViewer } from "../../../../server/viewer";
+import {
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 const XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -25,7 +28,7 @@ const FILE_NAMES = {
  */
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const { searchParams } = new URL(request.url);
   const kind = searchParams.get("kind");

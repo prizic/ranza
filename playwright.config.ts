@@ -107,6 +107,14 @@ export default defineConfig({
         // The desk's invitation link names the Portal, which is a server of its
         // own here (RANZ-87).
         PORTAL_URL: PORTAL,
+        // The harness makes its accounts through the public sign-up route and
+        // signs them in over and over, and none of them enrols a second factor.
+        // Each of these defaults to the safe answer and each is refused at
+        // start-up when NODE_ENV is production (ADR 0067); the hardened specs
+        // run with none of them (playwright.hardened.config.ts).
+        ALLOW_PUBLIC_SIGNUP: "true",
+        RANZA_ENFORCE_PRIVILEGED_MFA: "false",
+        RANZA_DISABLE_AUTH_RATE_LIMIT: "true",
       },
     },
     {
@@ -123,6 +131,14 @@ export default defineConfig({
           process.env.BETTER_AUTH_SECRET ??
           "browser-tests-only-and-never-a-real-secret",
         BETTER_AUTH_URL: PORTAL,
+        // The harness makes its accounts through the public sign-up route and
+        // signs them in over and over, and none of them enrols a second factor.
+        // Each of these defaults to the safe answer and each is refused at
+        // start-up when NODE_ENV is production (ADR 0067); the hardened specs
+        // run with none of them (playwright.hardened.config.ts).
+        ALLOW_PUBLIC_SIGNUP: "true",
+        RANZA_ENFORCE_PRIVILEGED_MFA: "false",
+        RANZA_DISABLE_AUTH_RATE_LIMIT: "true",
       },
     },
   ],

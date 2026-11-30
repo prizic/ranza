@@ -1,6 +1,9 @@
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { getComposition } from "../../../../../server/composition";
-import { currentViewer } from "../../../../../server/viewer";
+import {
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../../server/viewer";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -53,9 +56,7 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) {
-    return new Response(null, { status: 401 });
-  }
+  if (!viewer) return unauthenticatedResponse();
 
   const { id } = await params;
   if (!UUID.test(id)) {

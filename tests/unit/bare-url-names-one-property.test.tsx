@@ -124,6 +124,7 @@ async function openBare({
         slots={switchable.map((slot) => ({
           id: slot.propertyId,
           name: slot.propertyName,
+          organizationId: slot.organizationId,
           organization: slot.organizationName,
           segments: slot.segments,
         }))}

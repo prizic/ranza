@@ -102,6 +102,17 @@ async function signUp() {
     process.exit(1);
   }
 
+  // Sign-up is closed unless the workspace was started with ALLOW_PUBLIC_SIGNUP
+  // (ADR 0067). Falling through to the sign-in below would report a 401 for an
+  // account that was never made, which names the wrong problem.
+  if (response.status === 403) {
+    console.error(
+      "The workspace refused to make the account: public sign-up is closed.\n" +
+        "Start it with ALLOW_PUBLIC_SIGNUP=true — `pnpm dev` does, through .env.development.",
+    );
+    process.exit(1);
+  }
+
   // Already signed up on a previous run: sign in instead, which is equally
   // good — either way we end up holding a session cookie.
   if (!response.ok) {

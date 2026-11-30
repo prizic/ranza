@@ -1,4 +1,8 @@
-import { currentViewer, departedToday } from "../../../../server/viewer";
+import {
+  currentViewer,
+  departedToday,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * The Guests already checked out today, for a screen that polls.
@@ -14,7 +18,7 @@ export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body, not a redirect: an open screen fetches this, and a
   // redirect would be parsed as data.
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const property = new URL(request.url).searchParams.get("property") ?? "";
   // A malformed id would come back as a 500 from a failed cast, telling the

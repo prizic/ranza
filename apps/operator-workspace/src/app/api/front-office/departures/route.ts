@@ -1,4 +1,8 @@
-import { departures, currentViewer } from "../../../../server/viewer";
+import {
+  currentViewer,
+  departures,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * The departures list, for a screen that polls.
@@ -16,7 +20,7 @@ export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body, not a redirect: an open screen fetches this, and a
   // redirect would be parsed as data.
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const property = search.get("property") ?? "";

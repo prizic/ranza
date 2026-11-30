@@ -4,6 +4,8 @@ Status: Accepted
 Date: 2026-09-16
 Amended: 2026-09-16
 
+Proposed amendment: 2026-11-30 — the "nothing requires it" gap against blueprint 7.6 closes for the `owner` role, and the rate limit is stated by each host; see [ADR 0067](0067-mandatory-mfa-closed-signup-and-org-switching.md). Not accepted until the owner says so.
+
 ## Context
 
 Blueprint section 13 lists MFA under Phase 1 identity and section 7.6 makes it

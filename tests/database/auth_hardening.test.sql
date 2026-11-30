@@ -13,8 +13,35 @@
 --                capability gate and the permission all deny
 --   archived org Owner C, Organization C archived
 --   pending org  Owner D, Organization D pending     -> still operates
+--
+-- Each clause of the migration was weakened in turn, as DDL in the same
+-- transaction as this suite (its own ROLLBACK undoes it), after printing the
+-- definition that changed. The assertions that went red, by number:
+--
+--   a  `person.status = 'active'` out of app.set_request_context()
+--        7, 8, 9, 10, 11, 13, 14: a suspended and an archived person are
+--        published as themselves, reach a Property and an Organization, hold
+--        the capability and the permission, and their write lands
+--   b  the Organization clause out of app.accessible_property_ids()
+--        18, 24: a suspended and an archived Organization's Property is reached
+--   c  the Organization clause out of gate 1 of app.capability_is_available()
+--        20 only. 19 stays green, and that is the finding rather than a gap:
+--        app.can_use_capability() also asks gate 4, and (b) already denies it
+--        there. The two never diverge for Staff, so 20 is what pins gate 1, and
+--        it is the one the Resident path leans on
+--   d  the Organization clause out of app.has_organization_permission()
+--        21
+--   e  the Organization clause out of app.organization_permissions()
+--        22
+--   f  the allowlist in app.organization_is_operating() widened to every status
+--        18, 19, 20, 21, 22, 24: every Organization is operating, so the six
+--        denials all fail at once
+--   g  the allowlist narrowed to 'active' alone
+--        25, 26: an Organization that is pending is denied, which is what
+--        "pending operates" asserts, and a proposed decision (OA-S1-22)
 begin;
 select plan(28);
+
 
 insert into public.users (id, email, status) values
   ('fa000001-0000-4000-8000-000000000001', 'hardening-a@example.test', 'active'),

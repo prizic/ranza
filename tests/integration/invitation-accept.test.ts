@@ -22,7 +22,7 @@ vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
   getComposition: () => composition.value,
 }));
 vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
-  currentViewer: async () => null,
+  sessionViewer: async () => null,
 }));
 
 const { acceptInvitation } =

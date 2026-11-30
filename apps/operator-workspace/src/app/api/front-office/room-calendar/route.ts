@@ -1,4 +1,8 @@
-import { currentViewer, roomCalendar } from "../../../../server/viewer";
+import {
+  currentViewer,
+  roomCalendar,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * The room calendar, for a screen that polls and moves between windows.
@@ -21,7 +25,7 @@ export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body: fetched by a screen that is already open, where a
   // redirect would be parsed as data (RC-S1-47).
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const search = new URL(request.url).searchParams;
   const property = search.get("property") ?? "";

@@ -1,4 +1,8 @@
-import { currentViewer, todayStrip } from "../../../../server/viewer";
+import {
+  currentViewer,
+  todayStrip,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * The Organization strip's figures: each Property of the Organization the viewer
@@ -17,7 +21,7 @@ const UUID =
 export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body, never a redirect a polling screen would parse as data.
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const property = new URL(request.url).searchParams.get("property") ?? "";
   if (!UUID.test(property)) return Response.json({ entries: [] });

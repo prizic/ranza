@@ -1,7 +1,7 @@
 import "server-only";
 import { serveLogo } from "@ranza/branding";
 import { getComposition } from "./composition";
-import { currentViewer } from "./viewer";
+import { currentViewer, unauthenticatedResponse } from "./viewer";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -18,7 +18,7 @@ export async function brandLogoResponse(
   organizationId: string,
 ): Promise<Response> {
   const viewer = await currentViewer();
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
   if (!UUID.test(organizationId)) return new Response(null, { status: 404 });
 
   try {

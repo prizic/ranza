@@ -1,4 +1,8 @@
-import { arrivals, currentViewer } from "../../../../server/viewer";
+import {
+  arrivals,
+  currentViewer,
+  unauthenticatedResponse,
+} from "../../../../server/viewer";
 
 /**
  * Today's arrivals, for a screen that polls.
@@ -22,7 +26,7 @@ export async function GET(request: Request): Promise<Response> {
   const viewer = await currentViewer();
   // 401 with no body. Not a redirect: this is fetched by a screen that is
   // already open, and a redirect here would be parsed as data.
-  if (!viewer) return new Response(null, { status: 401 });
+  if (!viewer) return unauthenticatedResponse();
 
   const property = new URL(request.url).searchParams.get("property") ?? "";
   // A malformed id would reach the database as a failed cast and come back as a
