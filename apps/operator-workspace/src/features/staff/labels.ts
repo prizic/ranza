@@ -37,6 +37,7 @@ export const PERMISSION_CATALOGUE = [
   "front_desk.amend",
   "front_desk.close_day",
   "finance.manage_folio",
+  "finance.close_folio",
   "finance.post_charge",
   "finance.reverse_charge",
   "finance.post_payment",
@@ -110,6 +111,7 @@ const MESSAGE_KEYS = {
   "front_desk.amend": "amend",
   "front_desk.close_day": "closeDay",
   "finance.manage_folio": "manageFolio",
+  "finance.close_folio": "closeFolio",
   "finance.post_charge": "postCharge",
   "finance.reverse_charge": "reverseCharge",
   "finance.post_payment": "postPayment",
@@ -180,6 +182,7 @@ export const PERMISSION_SECTIONS = [
     key: "money",
     permissions: [
       "finance.manage_folio",
+      "finance.close_folio",
       "finance.post_charge",
       "finance.reverse_charge",
       "finance.post_payment",

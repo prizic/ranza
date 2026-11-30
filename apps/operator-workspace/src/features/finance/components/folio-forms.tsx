@@ -225,7 +225,6 @@ export function ChargeForm({
       <h3 className="text-step-0 font-medium">{t("addCharge")}</h3>
       <input name="folio" type="hidden" value={folio.folioId} />
       <input name="locale" type="hidden" value={locale} />
-      <input name="currency" type="hidden" value={folio.currency} />
 
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
         <Field htmlFor="charge-description" label={t("description")}>
@@ -414,7 +413,6 @@ export function PaymentDialog({
           />
           <input name="folio" type="hidden" value={folio.folioId} />
           <input name="locale" type="hidden" value={locale} />
-          <input name="currency" type="hidden" value={folio.currency} />
           <input name="paymentMethod" type="hidden" value={method} />
           <input
             name="description"

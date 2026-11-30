@@ -7,15 +7,21 @@
  * that stopped working for any reason goes red — not only a changed number.
  */
 import { act, cleanup, render } from "@testing-library/react";
+import {
+  useQueryClient,
+  type QueryClient,
+} from "../../apps/operator-workspace/node_modules/@tanstack/react-query/build/modern/index.js";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { frontOfficeKeys } from "../../apps/operator-workspace/src/features/front-office/query-keys";
 import { messages } from "../../apps/operator-workspace/src/messages";
 
-// The table is what the rows are handed to; its own tests render it.
+// The table is what the rows are handed to; its own tests render it. Mocked as
+// a spy so a test can read what the screen handed it.
+const arrivalsTable = vi.hoisted(() => vi.fn(() => null));
 vi.mock(
   "../../apps/operator-workspace/src/features/front-office/components/arrivals-table",
-  () => ({ ArrivalsTable: () => null }),
+  () => ({ ArrivalsTable: arrivalsTable }),
 );
 
 const { QueryProvider } =
@@ -90,5 +96,63 @@ describe("the arrivals screen", () => {
     } finally {
       visibility.mockRestore();
     }
+  });
+});
+
+describe("a refused poll (CI-DIFF-01, ADR 0019)", () => {
+  it("a_401_clears_every_cached_tenant_query_and_the_screen_stops_showing_guests", async () => {
+    const signedOut = vi.fn();
+    const shown: unknown[][] = [];
+    arrivalsTable.mockImplementation(
+      ({ arrivals }: { arrivals: unknown[] }) => {
+        shown.push(arrivals);
+        return null;
+      },
+    );
+    fetched.mockImplementation(async () => new Response("{}", { status: 401 }));
+
+    const prefetched = requestQueryClient();
+    const arrival = { reservationId: "r-1", guestName: "Ada Lovelace" };
+    prefetched.setQueryData(frontOfficeKeys.arrivals(scope), [arrival]);
+    let held: QueryClient | undefined;
+    function Probe() {
+      held = useQueryClient();
+      return null;
+    }
+    const { findByRole, queryByTestId } = render(
+      <NextIntlClientProvider locale="en" messages={messages.en}>
+        <QueryProvider onSignedOut={signedOut} scope={scope.userId}>
+          <Hydrated client={prefetched}>
+            <Probe />
+            <LiveArrivals
+              allHref=""
+              filter={null}
+              locale="en"
+              reach={{} as never}
+              scope={scope}
+              timeZone="Europe/Istanbul"
+            />
+          </Hydrated>
+        </QueryProvider>
+      </NextIntlClientProvider>,
+    );
+    // The last good rows are what a desk sees until the first refusal.
+    expect(shown.at(-1)).toEqual([arrival]);
+    // Some other tenant query, held for the same person on the same cache.
+    held!.setQueryData(["ranza", scope.userId, "other-screen"], { guests: 3 });
+
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+
+    const notice = await findByRole("alert");
+    expect(notice.textContent).toBe(messages.en.refusalSignedOut);
+    expect(signedOut).toHaveBeenCalled();
+    // The rows are gone from the screen, not merely flagged as old.
+    expect(shown.at(-1)).toEqual([]);
+    expect(held!.getQueryData(frontOfficeKeys.arrivals(scope))).toBeUndefined();
+    // And the rest of what the cache held for this person went with them.
+    expect(
+      held!.getQueryData(["ranza", scope.userId, "other-screen"]),
+    ).toBeUndefined();
+    expect(queryByTestId("list-updated-at")).toBeNull();
   });
 });

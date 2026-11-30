@@ -151,6 +151,7 @@ const MAINTENANCE_WORK = [
 
 const FINANCE_WORK = [
   "finance.manage_folio",
+  "finance.close_folio",
   "finance.post_charge",
   "finance.reverse_charge",
   "finance.post_payment",

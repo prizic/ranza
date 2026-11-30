@@ -375,6 +375,31 @@ describe("a Folio opens with the Stay", () => {
     expect(detail?.currency).toBe("AED");
   });
 
+  it("tells the module the currency the Folio is stored in, and nobody else's (FO-DIFF-01)", async () => {
+    const trade = await checkInAt(
+      PROPERTY,
+      ORG,
+      await aBilledUnit(),
+      "Zeynep Kamil",
+    );
+    await expect(folios.folioCurrency(MEMBER, trade.folioId!)).resolves.toBe(
+      "TRY",
+    );
+
+    const [abroad] = await folios.listFolios(OUTSIDER, OTHER_PROPERTY);
+    await expect(folios.folioCurrency(OUTSIDER, abroad!.folioId)).resolves.toBe(
+      "AED",
+    );
+
+    // A Folio of another Organization answers as one that does not exist.
+    await expect(
+      folios.folioCurrency(MEMBER, abroad!.folioId),
+    ).resolves.toBeNull();
+    await expect(
+      folios.folioCurrency(MEMBER, randomUUID()),
+    ).resolves.toBeNull();
+  });
+
   it("checks a Guest in with no Folio where the Property does not do billing", async () => {
     // The case that decided openFolioWithin returns null instead of raising.
     // front_desk and finance are separate Entitlements, so an Organization

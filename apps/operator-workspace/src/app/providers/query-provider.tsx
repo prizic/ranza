@@ -5,6 +5,7 @@ import {
   QueryCache,
   QueryClient,
   QueryClientProvider,
+  type Query,
 } from "@tanstack/react-query";
 
 /**
@@ -32,14 +33,44 @@ function isSignedOut(error: unknown): boolean {
   return (error as { status?: unknown } | null)?.status === 401;
 }
 
+/**
+ * Forgets everything this cache holds for the person whose session ended.
+ *
+ * ADR 0019: a 401 clears the relevant queries and shows the uniform message.
+ * Leaving the last good rows on screen behind the notice (CI-DIFF-01) meant a
+ * signed-out desk went on showing Guests' names and a Check in button that
+ * would be refused. Every query is reset, because the cache is the person's and
+ * all of it is tenant data: the screen drops back to what it shows before its
+ * first read, and each polled list says it has nothing to show.
+ *
+ * The query that was refused keeps its error, so the screen that asked can
+ * still say why it is empty. A reset would have erased that with the rows.
+ * Nothing is refetched here: the session is gone and a read would be refused
+ * again, so this is `setState` and not `resetQueries`, which refetches.
+ */
+function forgetTenantData(
+  client: QueryClient,
+  refused: Query<unknown, unknown>,
+): void {
+  for (const query of client.getQueryCache().getAll()) {
+    if (query === refused) {
+      query.setState({ data: undefined, dataUpdatedAt: 0 });
+    } else {
+      query.reset();
+    }
+  }
+}
+
 function createClient(onSignedOut: () => void): QueryClient {
-  return new QueryClient({
+  const client: QueryClient = new QueryClient({
     // Every read an open screen makes passes through here, so the session
     // ending is noticed once, centrally, and not by each screen's own
     // "couldn't refresh" (SHELL-07).
     queryCache: new QueryCache({
-      onError: (error) => {
-        if (isSignedOut(error)) onSignedOut();
+      onError: (error, query) => {
+        if (!isSignedOut(error)) return;
+        forgetTenantData(client, query);
+        onSignedOut();
       },
     }),
     defaultOptions: {
@@ -52,6 +83,7 @@ function createClient(onSignedOut: () => void): QueryClient {
       mutations: { retry: false },
     },
   });
+  return client;
 }
 
 /**

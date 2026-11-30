@@ -465,6 +465,40 @@ export function createFoliosModule(deps: FoliosDeps) {
   }
 
   /**
+   * The currency a Folio is kept in, as the database stores it (FO-DIFF-01).
+   *
+   * What decides how many digits an amount typed against this Folio means, so
+   * it is read from the Folio and never from the form that is about to post to
+   * it: a caller that names another currency would rescale what is posted. The
+   * Folio's currency is fixed when it opens (it is its Property's, and no
+   * column grant lets a request change it), so reading it a moment before the
+   * post cannot disagree with the post.
+   *
+   * Null for a Folio the viewer cannot reach and for one that does not exist,
+   * which are the same answer on purpose.
+   */
+  async function folioCurrency(
+    userId: string,
+    folioId: string,
+  ): Promise<string | null> {
+    const [row] = await withOrganizationContext(
+      deps.db,
+      { userId },
+      (tx) =>
+        tx.$queryRaw<{ currency: string }[]>`
+        select trim(folio.currency) as "currency"
+          from public.folios as folio
+         where folio.id = ${folioId}::uuid
+           and app.can_use_capability(
+                 folio.property_id,
+                 ${FOLIO_CAPABILITY.moduleKey},
+                 ${FOLIO_CAPABILITY.capabilityKey})
+      `,
+    );
+    return row?.currency ?? null;
+  }
+
+  /**
    * Posts a charge, and records who posted it.
    *
    * Two writes in one transaction, so they share one fate. A charge nobody
@@ -699,6 +733,7 @@ export function createFoliosModule(deps: FoliosDeps) {
     listFolioPage,
     chargesPostedToday,
     folioDetail,
+    folioCurrency,
     postCharge,
     postPayment,
     reverseLine,

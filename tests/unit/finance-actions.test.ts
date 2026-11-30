@@ -14,6 +14,7 @@ const postCharge = vi.fn();
 const postPayment = vi.fn();
 const reverseLine = vi.fn();
 const closeFolio = vi.fn();
+const folioCurrency = vi.fn();
 const revalidatePath = vi.fn();
 
 // The application resolves its own copy of next, so the mock names that copy.
@@ -25,7 +26,7 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
 }));
 vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
   getComposition: () => ({
-    folios: { postCharge, postPayment, reverseLine, closeFolio },
+    folios: { postCharge, postPayment, reverseLine, closeFolio, folioCurrency },
   }),
 }));
 
@@ -44,22 +45,20 @@ function form(fields: Record<string, string>): FormData {
   return data;
 }
 
-const charge = (amount: string, currency = "TRY") =>
+const charge = (amount: string) =>
   form({
     locale: "ar",
     folio: FOLIO,
     description: "Minibar",
-    currency,
     amount,
   });
 
-const payment = (amount: string, paymentMethod = "card", currency = "TRY") =>
+const payment = (amount: string, paymentMethod = "card") =>
   form({
     locale: "ar",
     folio: FOLIO,
     description: "Front desk payment",
     paymentMethod,
-    currency,
     amount,
   });
 
@@ -69,6 +68,7 @@ beforeEach(() => {
   for (const command of [postCharge, postPayment, reverseLine, closeFolio]) {
     command.mockReset().mockResolvedValue({});
   }
+  folioCurrency.mockReset().mockResolvedValue("TRY");
   revalidatePath.mockReset();
   logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
 });
@@ -85,9 +85,10 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
     ["12.5", "TRY", 1250],
     ["1.250", "KWD", 1250],
   ])("%s %s is %i minor units", async (typed, currency, minor) => {
-    await expect(
-      finance.postCharge("idle", charge(typed, currency)),
-    ).resolves.toBe("done");
+    folioCurrency.mockResolvedValue(currency);
+    await expect(finance.postCharge("idle", charge(typed))).resolves.toBe(
+      "done",
+    );
     expect(postCharge).toHaveBeenCalledWith(VIEWER, {
       amountMinor: minor,
       description: "Minibar",
@@ -105,12 +106,66 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
   ])(
     "%s %s is not an amount, says why, and nothing is posted",
     async (typed, currency, outcome) => {
-      await expect(
-        finance.postCharge("idle", charge(typed, currency)),
-      ).resolves.toBe(outcome);
+      folioCurrency.mockResolvedValue(currency);
+      await expect(finance.postCharge("idle", charge(typed))).resolves.toBe(
+        outcome,
+      );
       expect(postCharge).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["KWD", "JPY", "BHD", "zzz"])(
+    "FO-DIFF-01: a form naming %s for a TRY Folio cannot rescale a charge",
+    async (forgedCurrency) => {
+      const forged = charge("12.5");
+      forged.append("currency", forgedCurrency);
+      await expect(finance.postCharge("idle", forged)).resolves.toBe("done");
+      // Twelve lira fifty, in kuruş: the scale of the Folio's own currency.
+      expect(postCharge).toHaveBeenCalledWith(VIEWER, {
+        amountMinor: 1250,
+        description: "Minibar",
+        folioId: FOLIO,
+      });
+      expect(folioCurrency).toHaveBeenCalledWith(VIEWER, FOLIO);
+    },
+  );
+
+  it.each(["KWD", "JPY"])(
+    "FO-DIFF-01: a form naming %s for a TRY Folio cannot rescale a payment",
+    async (forgedCurrency) => {
+      const forged = payment("12.5");
+      forged.append("currency", forgedCurrency);
+      await expect(finance.postPayment("idle", forged)).resolves.toBe("done");
+      expect(postPayment).toHaveBeenCalledWith(VIEWER, {
+        amountMinor: 1250,
+        description: "Front desk payment",
+        folioId: FOLIO,
+        paymentMethod: "card",
+      });
+    },
+  );
+
+  it("FO-DIFF-01: a Folio the viewer cannot reach has no currency, so nothing is posted and the answer is the uniform refusal", async () => {
+    folioCurrency.mockResolvedValue(null);
+    await expect(finance.postCharge("idle", charge("5"))).resolves.toBe(
+      "refused",
+    );
+    await expect(finance.postPayment("idle", payment("5"))).resolves.toBe(
+      "refused",
+    );
+    expect(postCharge).not.toHaveBeenCalled();
+    expect(postPayment).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("FO-DIFF-01: a failed currency lookup is recorded and shown as the refusal it is", async () => {
+    folioCurrency.mockRejectedValue(new Error("connection lost"));
+    await expect(finance.postCharge("idle", charge("5"))).resolves.toBe(
+      "refused",
+    );
+    expect(postCharge).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledOnce();
+  });
 
   it("FIN-04: reads the grouping of the language the amount was typed in", async () => {
     await expect(
@@ -120,7 +175,6 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
           locale: "tr",
           folio: FOLIO,
           description: "Minibar",
-          currency: "TRY",
           amount: "1.250,00",
         }),
       ),
@@ -132,7 +186,6 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
           locale: "en",
           folio: FOLIO,
           description: "Minibar",
-          currency: "TRY",
           amount: "1,250.00",
         }),
       ),
@@ -161,7 +214,6 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
           locale: "en",
           folio: FOLIO,
           description,
-          currency: "TRY",
           amount: "5",
         }),
       ),
@@ -171,7 +223,7 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
 
   it("posts a payment with valid payment method", async () => {
     await expect(
-      finance.postPayment("idle", payment("50", "card", "TRY")),
+      finance.postPayment("idle", payment("50", "card")),
     ).resolves.toBe("done");
     expect(postPayment).toHaveBeenCalledWith(VIEWER, {
       amountMinor: 5000,
@@ -185,7 +237,7 @@ describe("an amount typed on the Finance screen (FO-S2-05)", () => {
     "FIN-06: a payment method of %j is asked for, not defaulted",
     async (method) => {
       await expect(
-        finance.postPayment("idle", payment("50", method, "TRY")),
+        finance.postPayment("idle", payment("50", method)),
       ).resolves.toBe("methodRequired");
       expect(postPayment).not.toHaveBeenCalled();
     },
@@ -277,7 +329,6 @@ describe("an id the form did not render", () => {
           locale: "en",
           folio: "x",
           description: "M",
-          currency: "TRY",
           amount: "5",
         }),
       ),

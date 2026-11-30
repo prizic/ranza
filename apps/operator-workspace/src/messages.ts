@@ -580,6 +580,7 @@ export interface Messages {
       | "amend"
       | "closeDay"
       | "manageFolio"
+      | "closeFolio"
       | "postCharge"
       | "reverseCharge"
       | "postPayment"
@@ -4337,6 +4338,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "Rezervasyon ve konaklama değiştirme, oda taşıma",
         closeDay: "Günü kapatma (iş günü sonu)",
         manageFolio: "Folyo (misafir hesabı) açma ve kapatma",
+        closeFolio:
+          "Bakiyesi olan bir folyoyu kapatma, kapalı folyoyu yeniden açma",
         postCharge: "Folyoya ücret işleme",
         reverseCharge: "Folyodaki ücreti ters kaydetme",
         postPayment: "Ödeme kaydetme",
@@ -8525,6 +8528,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "Change bookings and stays, and move Guests",
         closeDay: "Close the day (end of the business day)",
         manageFolio: "Open and close a Folio (a guest’s bill)",
+        closeFolio:
+          "Close a Folio that still has a balance, and reopen a closed one",
         postCharge: "Post a charge to a Folio",
         reverseCharge: "Reverse a charge on a Folio",
         postPayment: "Record a payment on a Folio",
@@ -12701,6 +12706,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         amend: "تعديل الحجوزات والإقامات ونقل النزلاء",
         closeDay: "إغلاق اليوم (نهاية يوم العمل)",
         manageFolio: "فتح وإغلاق الحساب (فاتورة النزيل)",
+        closeFolio: "إغلاق حساب لا يزال عليه رصيد، وإعادة فتح حساب مغلق",
         postCharge: "تسجيل رسم على الحساب",
         reverseCharge: "عكس رسم مسجَّل على الحساب",
         postPayment: "تسجيل دفعة على الحساب",

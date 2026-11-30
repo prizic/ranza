@@ -101,6 +101,28 @@ function typedAmount(
     : { ok: false, outcome: "amountZero" };
 }
 
+/**
+ * The currency the Folio is kept in, which decides how many digits an amount
+ * means (ADR 0015). Never the form's: the form carries one as a hidden input to
+ * show the person, and a caller that names another would rescale what is posted
+ * (FO-DIFF-01). Null for a Folio the viewer cannot reach, which the callers
+ * answer as every other refusal.
+ *
+ * A lookup that throws is a defect here and is recorded like one, then shown as
+ * the refusal it is to the person.
+ */
+async function storedCurrency(
+  userId: string,
+  folioId: string,
+): Promise<string | null> {
+  try {
+    return await getComposition().folios.folioCurrency(userId, folioId);
+  } catch (error) {
+    failed("folioCurrency", { folioId }, error);
+    return null;
+  }
+}
+
 function typedDescription(form: FormData): Typed<string> {
   const description = String(form.get("description") ?? "").trim();
   if (description.length === 0) {
@@ -123,13 +145,10 @@ export async function postCharge(
 
   const folioId = String(form.get("folio") ?? "");
   if (!UUID.test(folioId)) return "refused";
-  // The currency is read from the form, which carries the Folio's as a hidden
-  // input. It decides how many digits "12.5" means, so a caller that names
-  // another rescales what is charged — the known gap FO-DIFF-01, not a
-  // guarantee this code makes.
-  const currency = String(form.get("currency") ?? "");
   const description = typedDescription(form);
   if (!description.ok) return description.outcome;
+  const currency = await storedCurrency(viewer.userId, folioId);
+  if (currency === null) return "refused";
   const amount = typedAmount(form, locale, currency);
   if (!amount.ok) return amount.outcome;
 
@@ -163,9 +182,10 @@ export async function postPayment(
   if (!PAYMENT_METHODS.includes(paymentMethod as PaymentMethod)) {
     return "methodRequired";
   }
-  const currency = String(form.get("currency") ?? "");
   const description = typedDescription(form);
   if (!description.ok) return description.outcome;
+  const currency = await storedCurrency(viewer.userId, folioId);
+  if (currency === null) return "refused";
   const amount = typedAmount(form, locale, currency);
   if (!amount.ok) return amount.outcome;
 

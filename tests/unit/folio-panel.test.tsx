@@ -872,7 +872,6 @@ describe("what a form posts and when it clears (FIN-04, FIN-06)", () => {
     const posted = Object.fromEntries(new FormData(form));
     expect(Object.keys(posted).sort()).toEqual([
       "amount",
-      "currency",
       "description",
       "folio",
       "locale",
@@ -880,7 +879,6 @@ describe("what a form posts and when it clears (FIN-04, FIN-06)", () => {
     ]);
     expect(posted).toMatchObject({
       amount: "250.00",
-      currency: "TRY",
       folio: FOLIO.folioId,
       locale: "en",
       paymentMethod: "",
@@ -900,9 +898,11 @@ describe("what a form posts and when it clears (FIN-04, FIN-06)", () => {
     expect(Object.fromEntries(new FormData(form))).toMatchObject({
       amount: "5",
       description: "Minibar",
-      currency: "TRY",
       folio: FOLIO.folioId,
     });
+    // The Folio's currency is the database's to say (FO-DIFF-01): the form
+    // carries no field a caller could name another one in.
+    expect(new FormData(form).has("currency")).toBe(false);
   });
 
   it("an answer goes away when the person starts to change what they typed", async () => {
