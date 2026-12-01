@@ -47,6 +47,10 @@ import {
   type InventoryMessages,
 } from "./features/inventory/messages";
 import {
+  procurementMessages,
+  type ProcurementMessages,
+} from "./features/procurement/messages";
+import {
   portalDeskMessages,
   type PortalDeskMessages,
 } from "./features/portal-desk/messages";
@@ -678,6 +682,10 @@ export interface Messages {
       | "viewInventory"
       | "manageInventory"
       | "adjustInventory"
+      | "viewProcurement"
+      | "manageProcurement"
+      | "approveProcurement"
+      | "receiveProcurement"
       | "readAudit"
       | "manageConfiguration"
       | "manageRates"
@@ -2593,6 +2601,7 @@ export interface Messages {
   todayLayouts: TodayLayoutsMessages;
   imports: ImportsMessages;
   inventory: InventoryMessages;
+  procurement: ProcurementMessages;
   portalDesk: PortalDeskMessages;
   brandingPresentation: BrandingPresentationMessages;
   featureConfig: FeatureConfigMessages;
@@ -3604,6 +3613,7 @@ export interface Messages {
     | "maintenance"
     | "work"
     | "inventory"
+    | "procurement"
     | "staff"
     | "hr"
     | "customers"
@@ -3840,6 +3850,29 @@ export interface Messages {
       | "feedback_answered",
       string
     >;
+    procurement: Record<
+      | "supplier_created"
+      | "supplier_changed"
+      | "approval_threshold_set"
+      | "requisition_created"
+      | "requisition_submitted"
+      | "requisition_approved"
+      | "requisition_rejected"
+      | "requisition_converted"
+      | "purchase_order_created"
+      | "purchase_order_submitted"
+      | "purchase_order_approved"
+      | "purchase_order_cancelled"
+      | "purchase_order_closed"
+      | "goods_received"
+      | "goods_returned"
+      | "invoice_recorded"
+      | "invoice_approved"
+      | "invoice_disputed"
+      | "invoice_voided"
+      | "invoice_booked_to_ap",
+      string
+    >;
   };
   auditSubject: Record<
     | "reservation"
@@ -3896,7 +3929,14 @@ export interface Messages {
     | "crm_segment"
     | "crm_campaign"
     | "crm_interaction"
-    | "crm_feedback",
+    | "crm_feedback"
+    | "procurement_supplier"
+    | "procurement_approval_rule"
+    | "procurement_requisition"
+    | "procurement_purchase_order"
+    | "procurement_goods_receipt"
+    | "procurement_supplier_return"
+    | "procurement_supplier_invoice",
     string
   >;
 
@@ -5199,6 +5239,13 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Stok kalemlerini ve konumlarını tanımlama, giriş, çıkış, devir ve fire kaydetme, sayım yapma",
         adjustInventory:
           "Bir stok hareketini geri alma ve sayım farkını işleme",
+        viewProcurement:
+          "Satın alma belgelerini ve teslim alınan malları görme",
+        manageProcurement:
+          "Tedarikçi, talep ve sipariş oluşturup göndermeyi yönetme",
+        approveProcurement:
+          "Siparişleri ve talepleri onaylama, fatura farkını onaylama, onay eşiğini belirleme",
+        receiveProcurement: "Mal kabul etme ve tedarikçiye iade kaydetme",
         readAudit: "Denetim kaydını okuma",
         manageConfiguration: "Tesis ve Kuruluş ayarlarını değiştirme",
         manageRates: "Gecelik fiyatları belirleme",
@@ -6344,6 +6391,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.tr,
     imports: importsMessages.tr,
     inventory: inventoryMessages.tr,
+    procurement: procurementMessages.tr,
     portalDesk: portalDeskMessages.tr,
     brandingPresentation: brandingPresentationMessages.tr,
     featureConfig: featureConfigMessages.tr,
@@ -8392,6 +8440,16 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "yeni değer",
     auditInspectionFollowsOrganization: "Organizasyonun ayarı",
     auditContext: {
+      returnNumber: "İade numarası",
+      valueMinor: "Değer",
+      taxVarianceMinor: "Vergi farkı",
+      thresholdMinor: "Onay eşiği",
+      beforeMinor: "Önceki değer",
+      afterMinor: "Sonraki değer",
+      paymentTermsDays: "Ödeme vadesi (gün)",
+      closedShort: "Eksik kapatıldı",
+      matchStatus: "Eşleşme sonucu",
+      orderStatus: "Sipariş durumu",
       movementType: "Hareket türü",
       deltaMilli: "Miktar değişimi (birimin binde biri)",
       quantityMilli: "Taşınan miktar (birimin binde biri)",
@@ -8873,6 +8931,28 @@ export const messages: Record<SupportedLocale, Messages> = {
         stock_count_posted: "Stok sayımı işlendi",
         stock_count_cancelled: "Stok sayımı iptal edildi",
       },
+      procurement: {
+        supplier_created: "Tedarikçi eklendi",
+        supplier_changed: "Tedarikçi değiştirildi",
+        approval_threshold_set: "Onay eşiği belirlendi",
+        requisition_created: "Satın alma talebi oluşturuldu",
+        requisition_submitted: "Satın alma talebi karara gönderildi",
+        requisition_approved: "Satın alma talebi onaylandı",
+        requisition_rejected: "Satın alma talebi reddedildi",
+        requisition_converted: "Talep siparişe dönüştürüldü",
+        purchase_order_created: "Satın alma siparişi oluşturuldu",
+        purchase_order_submitted: "Satın alma siparişi gönderildi",
+        purchase_order_approved: "Satın alma siparişi onaylandı",
+        purchase_order_cancelled: "Satın alma siparişi iptal edildi",
+        purchase_order_closed: "Satın alma siparişi kapatıldı",
+        goods_received: "Mal teslim alınıp stoğa girdi",
+        goods_returned: "Mal tedarikçiye iade edildi",
+        invoice_recorded: "Tedarikçi faturası kaydedildi",
+        invoice_approved: "Tedarikçi faturası onaylandı",
+        invoice_disputed: "Tedarikçi faturasına itiraz edildi",
+        invoice_voided: "Tedarikçi faturası geçersiz kılındı",
+        invoice_booked_to_ap: "Tedarikçi faturası ödemelere gönderildi",
+      },
     },
     auditArea: {
       bookings: "Rezervasyonlar ve konaklamalar",
@@ -8881,6 +8961,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance: "Bakım",
       work: "Görevler ve vardiya notları",
       inventory: "Stok",
+      procurement: "Satın alma",
       staff: "Ekip ve roller",
       hr: "İK ve bordro",
       customers: "Müşteriler ve pazarlama",
@@ -8942,6 +9023,13 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Kampanya",
       crm_interaction: "Etkileşim",
       crm_feedback: "Geri bildirim",
+      procurement_supplier: "Tedarikçi",
+      procurement_approval_rule: "Onay eşiği",
+      procurement_requisition: "Satın alma talebi",
+      procurement_purchase_order: "Satın alma siparişi",
+      procurement_goods_receipt: "Mal kabul",
+      procurement_supplier_return: "Tedarikçi iadesi",
+      procurement_supplier_invoice: "Tedarikçi faturası",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9220,6 +9308,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       tasks: "Görevler",
       "food-and-beverage": "Yiyecek içecek",
       inventory: "Stok",
+      procurement: "Satın alma",
       finance: "Finans",
       people: "Ekip",
       hr: "İnsan kaynakları",
@@ -9243,6 +9332,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Öğün planları, satış noktaları ve tüketim kayıtları; Stok kullanıma girdikten ve misafirin hesabına ücret işlenebildikten sonra gelecek.",
       inventory:
         "Stok hareketleri, sayımlar ve satın alma sonraki bir sürümde yapılacak. Sizin tarafınızda önceden kurulması gereken bir şey yok.",
+      procurement:
+        "Tedarikçiler, satın alma talepleri, siparişler, mal kabul ve üçlü fatura eşleştirme.",
       people: "Personel kayıtları, vardiyalar ve yetkilendirme.",
       hr: "Personel sözleşmeleri, haftalık vardiya çizelgesi, izinler ve bordro.",
       analytics: "Doluluk, gelir ve operasyon raporları.",
@@ -10349,6 +10440,14 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Set up items and locations, and record receipts, issues, transfers, wastage and counts",
         adjustInventory:
           "Reverse a stock movement and post a count's differences",
+        viewProcurement:
+          "See purchase orders, goods received and supplier invoices",
+        manageProcurement:
+          "Raise requisitions and purchase orders, and keep suppliers",
+        approveProcurement:
+          "Approve requisitions and orders that wait, approve a supplier invoice with a variance, and set the approval threshold",
+        receiveProcurement:
+          "Receive goods into stock and send them back to the supplier",
         readAudit: "Reading the audit log",
         manageConfiguration: "Change Property and Organization settings",
         manageRates: "Set nightly rates",
@@ -11496,6 +11595,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.en,
     imports: importsMessages.en,
     inventory: inventoryMessages.en,
+    procurement: procurementMessages.en,
     portalDesk: portalDeskMessages.en,
     brandingPresentation: brandingPresentationMessages.en,
     featureConfig: featureConfigMessages.en,
@@ -13552,6 +13652,16 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "changed to",
     auditInspectionFollowsOrganization: "The Organization's setting",
     auditContext: {
+      returnNumber: "Return number",
+      valueMinor: "Value",
+      taxVarianceMinor: "Tax difference",
+      thresholdMinor: "Approval threshold",
+      beforeMinor: "Before",
+      afterMinor: "After",
+      paymentTermsDays: "Payment terms (days)",
+      closedShort: "Closed short",
+      matchStatus: "Match result",
+      orderStatus: "Order status",
       movementType: "Movement type",
       deltaMilli: "Change in quantity (thousandths of the unit)",
       quantityMilli: "Quantity moved (thousandths of the unit)",
@@ -14032,6 +14142,28 @@ export const messages: Record<SupportedLocale, Messages> = {
         stock_count_posted: "Stock count posted",
         stock_count_cancelled: "Stock count cancelled",
       },
+      procurement: {
+        supplier_created: "Supplier added",
+        supplier_changed: "Supplier changed",
+        approval_threshold_set: "Approval threshold set",
+        requisition_created: "Requisition raised",
+        requisition_submitted: "Requisition submitted",
+        requisition_approved: "Requisition approved",
+        requisition_rejected: "Requisition rejected",
+        requisition_converted: "Requisition made into an order",
+        purchase_order_created: "Purchase order raised",
+        purchase_order_submitted: "Purchase order submitted",
+        purchase_order_approved: "Purchase order approved",
+        purchase_order_cancelled: "Purchase order cancelled",
+        purchase_order_closed: "Purchase order closed",
+        goods_received: "Goods received into stock",
+        goods_returned: "Goods returned to the supplier",
+        invoice_recorded: "Supplier invoice recorded",
+        invoice_approved: "Supplier invoice approved",
+        invoice_disputed: "Supplier invoice disputed",
+        invoice_voided: "Supplier invoice voided",
+        invoice_booked_to_ap: "Supplier invoice sent to payables",
+      },
     },
     auditArea: {
       bookings: "Bookings and stays",
@@ -14040,6 +14172,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance: "Maintenance",
       work: "Tasks and handovers",
       inventory: "Inventory",
+      procurement: "Procurement",
       staff: "Staff and roles",
       hr: "HR and payroll",
       customers: "Customers and marketing",
@@ -14101,6 +14234,13 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Campaign",
       crm_interaction: "Interaction",
       crm_feedback: "Feedback",
+      procurement_supplier: "Supplier",
+      procurement_approval_rule: "Approval threshold",
+      procurement_requisition: "Requisition",
+      procurement_purchase_order: "Purchase order",
+      procurement_goods_receipt: "Goods receipt",
+      procurement_supplier_return: "Supplier return",
+      procurement_supplier_invoice: "Supplier invoice",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14378,6 +14518,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       tasks: "Tasks",
       "food-and-beverage": "Food & Beverage",
       inventory: "Inventory",
+      procurement: "Procurement",
       finance: "Finance",
       people: "People",
       hr: "HR & Payroll",
@@ -14401,6 +14542,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Meal plans, outlets and consumption records come after Inventory is in use and a Guest's Folio can take their charges.",
       inventory:
         "Stock movements, counts and procurement are built in a later release. Nothing needs to be set up on your side first.",
+      procurement:
+        "Suppliers, requisitions, purchase orders, goods receiving and three-way invoice matching.",
       people: "Staff records, shifts and permissions.",
       hr: "Staff contracts, weekly shift rota, leave and monthly payroll.",
       analytics: "Occupancy, revenue and operational reporting.",
@@ -15483,6 +15626,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         manageInventory:
           "تعريف الأصناف والمواقع، وتسجيل الاستلام والصرف والنقل والهالك والجرد",
         adjustInventory: "عكس حركة مخزون وترحيل فروقات الجرد",
+        viewProcurement:
+          "الاطلاع على أوامر الشراء والبضائع المستلمة وفواتير الموردين",
+        manageProcurement: "رفع طلبات الشراء وأوامر الشراء وإدارة الموردين",
+        approveProcurement:
+          "الموافقة على الطلبات والأوامر المنتظرة وعلى فاتورة مورد بها فرق وتحديد حد الموافقة",
+        receiveProcurement: "استلام البضائع إلى المخزون وإعادتها إلى المورد",
         readAudit: "قراءة سجل التدقيق",
         manageConfiguration: "تغيير إعدادات المنشأة والمؤسسة",
         manageRates: "تحديد أسعار الليلة",
@@ -16593,6 +16742,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     todayLayouts: todayLayoutsMessages.ar,
     imports: importsMessages.ar,
     inventory: inventoryMessages.ar,
+    procurement: procurementMessages.ar,
     portalDesk: portalDeskMessages.ar,
     brandingPresentation: brandingPresentationMessages.ar,
     featureConfig: featureConfigMessages.ar,
@@ -18602,6 +18752,16 @@ export const messages: Record<SupportedLocale, Messages> = {
     auditChangedTo: "تغيّر إلى",
     auditInspectionFollowsOrganization: "إعداد المؤسسة",
     auditContext: {
+      returnNumber: "رقم المرتجع",
+      valueMinor: "القيمة",
+      taxVarianceMinor: "فرق الضريبة",
+      thresholdMinor: "حد الموافقة",
+      beforeMinor: "قبل",
+      afterMinor: "بعد",
+      paymentTermsDays: "شروط الدفع (أيام)",
+      closedShort: "أُغلق ناقصًا",
+      matchStatus: "نتيجة المطابقة",
+      orderStatus: "حالة الأمر",
       movementType: "نوع الحركة",
       deltaMilli: "التغيّر في الكمية (بالألف من الوحدة)",
       quantityMilli: "الكمية المنقولة (بالألف من الوحدة)",
@@ -19082,6 +19242,28 @@ export const messages: Record<SupportedLocale, Messages> = {
         stock_count_posted: "رُحّل جرد المخزون",
         stock_count_cancelled: "أُلغي جرد المخزون",
       },
+      procurement: {
+        supplier_created: "أُضيف مورد",
+        supplier_changed: "عُدّل مورد",
+        approval_threshold_set: "حُدّد حد الموافقة",
+        requisition_created: "رُفع طلب شراء",
+        requisition_submitted: "أُرسل طلب الشراء للقرار",
+        requisition_approved: "وُوفق على طلب الشراء",
+        requisition_rejected: "رُفض طلب الشراء",
+        requisition_converted: "تحوّل طلب الشراء إلى أمر",
+        purchase_order_created: "أُنشئ أمر شراء",
+        purchase_order_submitted: "أُرسل أمر الشراء",
+        purchase_order_approved: "وُوفق على أمر الشراء",
+        purchase_order_cancelled: "أُلغي أمر الشراء",
+        purchase_order_closed: "أُغلق أمر الشراء",
+        goods_received: "استُلمت بضائع إلى المخزون",
+        goods_returned: "أُرجعت بضائع إلى المورد",
+        invoice_recorded: "سُجلت فاتورة مورد",
+        invoice_approved: "وُوفق على فاتورة المورد",
+        invoice_disputed: "اعتُرض على فاتورة المورد",
+        invoice_voided: "أُلغيت فاتورة مورد",
+        invoice_booked_to_ap: "أُرسلت فاتورة المورد إلى الدائنين",
+      },
     },
     auditArea: {
       bookings: "الحجوزات والإقامات",
@@ -19090,6 +19272,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       maintenance: "الصيانة",
       work: "المهام وملاحظات التسليم",
       inventory: "المخزون",
+      procurement: "المشتريات",
       staff: "الفريق والأدوار",
       hr: "الموارد البشرية والرواتب",
       customers: "العملاء والتسويق",
@@ -19151,6 +19334,13 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "حملة",
       crm_interaction: "تفاعل",
       crm_feedback: "ملاحظة",
+      procurement_supplier: "مورد",
+      procurement_approval_rule: "حد الموافقة",
+      procurement_requisition: "طلب شراء",
+      procurement_purchase_order: "أمر شراء",
+      procurement_goods_receipt: "استلام بضائع",
+      procurement_supplier_return: "مرتجع مورد",
+      procurement_supplier_invoice: "فاتورة مورد",
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -19430,6 +19620,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       tasks: "المهام",
       "food-and-beverage": "الأطعمة والمشروبات",
       inventory: "المخزون",
+      procurement: "المشتريات",
       finance: "المالية",
       people: "الفريق",
       hr: "الموارد البشرية",
@@ -19452,6 +19643,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         "خطط الوجبات والمنافذ وسجلات الاستهلاك تأتي بعد تشغيل المخزون وبعد أن يصبح بالإمكان تسجيل رسومها على حساب الضيف.",
       inventory:
         "حركات المخزون والجرد والمشتريات ستُبنى في إصدار لاحق، ولا يلزمك إعداد أي شيء مسبقًا.",
+      procurement:
+        "الموردون وطلبات الشراء وأوامر الشراء واستلام البضائع ومطابقة الفواتير ثلاثية الاتجاه.",
       people: "سجلات الموظفين والورديات والصلاحيات.",
       hr: "عقود الموظفين وجدول الورديات الأسبوعي والإجازات والرواتب الشهرية.",
       analytics: "تقارير الإشغال والإيرادات والتشغيل.",

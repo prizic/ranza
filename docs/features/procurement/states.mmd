@@ -1,0 +1,63 @@
+%% Every allowed transition is drawn and labelled with the command that causes
+%% it. Anything not drawn is forbidden.
+%%
+%% Four lifecycles: a requisition, a purchase order, a supplier invoice as the
+%% three-way match sees it, and a supplier. A goods receipt and a supplier
+%% return have no state: each is written once and never changed (PR-S7-01,
+%% PR-S7-03), and what has been received or sent back is the order line's own
+%% counter, bounded by the table's CHECK (PR-S7-05).
+stateDiagram-v2
+
+  state "Requisition" as R {
+    [*] --> Draft : raise (procurement.manage)
+    Draft --> Submitted : submit
+    Submitted --> Approved : approve (procurement.approve)
+    Submitted --> Rejected : reject (procurement.approve, reason)
+    Approved --> Converted : convert to a draft order, once
+    Rejected --> [*]
+    Converted --> [*]
+  }
+
+  state "Purchase order" as O {
+    [*] --> OrderDraft : create (procurement.manage)
+    OrderDraft --> OrderApproved : submit, below the Organization's threshold for the currency
+    OrderDraft --> PendingApproval : submit, at or above it (or no threshold set)
+    PendingApproval --> OrderApproved : approve (procurement.approve)
+    OrderDraft --> OrderCancelled : cancel (reason)
+    PendingApproval --> OrderCancelled : cancel (reason)
+    OrderApproved --> OrderCancelled : cancel (reason, nothing received)
+    OrderApproved --> PartiallyReceived : receive goods (procurement.receive and inventory.manage)
+    PartiallyReceived --> PartiallyReceived : receive or return goods
+    PartiallyReceived --> Received : the last line is received
+    OrderApproved --> Received : every line received at once
+    PartiallyReceived --> OrderClosed : close short
+    Received --> OrderClosed : close
+    OrderCancelled --> [*]
+    OrderClosed --> [*]
+  }
+
+  state "Supplier invoice" as I {
+    [*] --> Matched : record, agrees with what arrived net of returns
+    [*] --> VariancePending : record, differs in subtotal or tax
+    Matched --> ApprovedForPayment : approve (procurement.approve)
+    VariancePending --> ApprovedForPayment : approve with a reason
+    Matched --> Disputed : dispute (reason)
+    VariancePending --> Disputed : dispute (reason)
+    Disputed --> ApprovedForPayment : approve (a reason, as for any difference)
+    Disputed --> Voided : void (reason)
+    Matched --> Voided : void (reason)
+    VariancePending --> Voided : void (reason)
+    ApprovedForPayment --> Voided : void (reason), until it is booked
+    ApprovedForPayment --> Booked : send to payables, once (finance.manage_accounting, whole-Organization reach)
+    Booked --> [*]
+    Voided --> [*]
+  }
+
+  state "Supplier" as S {
+    [*] --> Active : create
+    Active --> Suspended : suspend
+    Suspended --> Active : reinstate
+    Active --> Archived : archive
+    Suspended --> Archived : archive
+    Archived --> [*]
+  }

@@ -203,7 +203,7 @@ psql(`
     select organization.id, wanted.module_key, 'active'
     from organization,
          (values ('front_office'), ('guest_services'), ('housekeeping'),
-                 ('food_and_beverage'), ('inventory'), ('billing_folios'),
+                 ('food_and_beverage'), ('inventory'), ('procurement'), ('billing_folios'),
                  ('human_resources'), ('analytics'), ('maintenance'),
                  ('turkey_pack'), ('crm'))
            as wanted (module_key)
@@ -213,7 +213,7 @@ psql(`
     select property.id, property.organization_id, wanted.capability_key, true
     from property,
          (values ('front_desk'), ('guest_experience'), ('housekeeping'),
-                 ('food_and_beverage'), ('inventory'), ('finance'),
+                 ('food_and_beverage'), ('inventory'), ('procurement'), ('finance'),
                  ('people'), ('staff_administration'), ('analytics'),
                  ('configuration'), ('maintenance'), ('integrations'), ('human_resources'),
                  ('turkey_pack'), ('crm'), ('direct_booking'))

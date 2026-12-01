@@ -9,8 +9,10 @@ database function that derives the entry from the Folio line itself (ADR 0042,
 proposed amendment). A mapping whose input an unprivileged process could forge
 belongs beside the data it reads, not in TypeScript handed a snapshot.
 `ranza-notifications/` is built: it renders Ranza's facts as messages in three
-languages and queues them on the platform notification queue. Planned:
-`ranza-inventory/`.
+languages and queues them on the platform notification queue.
+`ranza-inventory/` and `ranza-procurement/` are built: each translates a Property
+into the opaque scope its platform module takes, and names the capability and
+permissions a Property switches on.
 
 ## Why this tier exists
 

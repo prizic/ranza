@@ -137,7 +137,10 @@ export interface ProcurementModule {
     },
   ): Promise<PurchaseOrderSummary[]>;
 
-  postGoodsReceipt(actorId: string, input: ReceiptInput): Promise<{ id: string }>;
+  postGoodsReceipt(
+    actorId: string,
+    input: ReceiptInput,
+  ): Promise<{ id: string }>;
   postSupplierReturn(
     actorId: string,
     input: ReturnInput,
@@ -182,16 +185,16 @@ export interface ProcurementModule {
     },
   ): Promise<SupplierInvoice[]>;
 
-  getAccess(actorId: string, organizationId: string): Promise<ProcurementAccess>;
+  getAccess(
+    actorId: string,
+    organizationId: string,
+  ): Promise<ProcurementAccess>;
 }
 
 export function createProcurementModule(
   deps: ProcurementDeps,
 ): ProcurementModule {
-  const as = <T>(
-    actorId: string,
-    run: (tx: ProcurementClient) => Promise<T>,
-  ) =>
+  const as = <T>(actorId: string, run: (tx: ProcurementClient) => Promise<T>) =>
     withOrganizationContext(
       deps.db as unknown as Parameters<typeof withOrganizationContext>[0],
       { userId: actorId },
@@ -199,7 +202,8 @@ export function createProcurementModule(
     ) as Promise<T>;
 
   return {
-    createSupplier: (a, input) => as(a, (tx) => createSupplierWithin(tx, input)),
+    createSupplier: (a, input) =>
+      as(a, (tx) => createSupplierWithin(tx, input)),
     updateSupplier: (a, id, changes) =>
       as(a, (tx) => updateSupplierWithin(tx, id, changes)),
     listSuppliers: (a, query) => as(a, (tx) => listSuppliersWithin(tx, query)),
@@ -212,7 +216,8 @@ export function createProcurementModule(
 
     createRequisition: (a, input) =>
       as(a, (tx) => createRequisitionWithin(tx, input)),
-    submitRequisition: (a, id) => as(a, (tx) => submitRequisitionWithin(tx, id)),
+    submitRequisition: (a, id) =>
+      as(a, (tx) => submitRequisitionWithin(tx, id)),
     decideRequisition: (a, id, decision) =>
       as(a, (tx) => decideRequisitionWithin(tx, id, decision)),
     convertRequisition: (a, id, supplierId, expectedOn) =>

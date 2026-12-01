@@ -40,6 +40,7 @@ packages/
     files/                a file's record, three object stores, and the checks that make a file the one stored
     tasks/                work one department asks of another, and the note one shift leaves the next
     inventory/            items, locations, and an immutable ledger of stock movements
+    procurement/          suppliers, requisitions, purchase orders, goods receipts into stock, and matched supplier invoices
   ranza/                  Ranza domain modules (core domain)
     core/                 Organization, Property, membership, Entitlement reads
     accommodation/        Accommodation Units inside a Property
@@ -62,6 +63,7 @@ packages/
     ranza-notifications/  Ranza's facts as messages in three languages, queued
     ranza-tasks/          tasks and handovers in a Property's terms: reach, departments, the people
     ranza-inventory/      a Property as the scope of stock, and the capability names
+    ranza-procurement/    a Property as the scope of buying and receiving, and the capability names
   config, db, i18n, ui, observability
                           cross-cutting infrastructure
                           (ui is Tailwind + shadcn; there is no other CSS)

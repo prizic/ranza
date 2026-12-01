@@ -29,6 +29,7 @@ export interface SubjectReach {
   inventory: boolean;
   compliance: boolean;
   crm: boolean;
+  procurement: boolean;
 }
 
 export function subjectHref(
@@ -117,6 +118,14 @@ export function subjectHref(
     case "kvkk_retention_policy":
     case "kvkk_request":
       return reach.compliance ? here("compliance", "&tab=kvkk") : null;
+    case "procurement_supplier":
+    case "procurement_approval_rule":
+    case "procurement_requisition":
+    case "procurement_purchase_order":
+    case "procurement_goods_receipt":
+    case "procurement_supplier_return":
+    case "procurement_supplier_invoice":
+      return reach.procurement ? here("procurement") : null;
     default:
       return null;
   }

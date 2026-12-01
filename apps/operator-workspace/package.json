@@ -13,6 +13,7 @@
   "dependencies": {
     "@ranza/accommodation": "workspace:*",
     "@ranza/adapter-inventory": "workspace:*",
+    "@ranza/adapter-procurement": "workspace:*",
     "@ranza/adapter-notifications": "workspace:*",
     "@ranza/adapter-tasks": "workspace:*",
     "@ranza/attendance": "workspace:*",

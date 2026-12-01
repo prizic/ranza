@@ -430,8 +430,13 @@ select throws_ok(
 -- a different error, so what is owed is settled first and the trigger is asked.
 set constraints all immediate;
 
+-- Postgres refuses to truncate a table another table references before any
+-- trigger runs, so the tables that point at the ledger are named with it
+-- (procurement's receipt and return lines point at the movement they made,
+-- PR-S4-04) and what is asked is whether the ledger's own trigger refuses.
 select throws_ok(
-  $$truncate table inventory.movements$$,
+  $$truncate table inventory.movements,
+      procurement.goods_receipt_lines, procurement.supplier_return_lines$$,
   '42501', 'inventory history is append-only: a correction is a reversal',
   'INV-S2-16: nor truncated');
 

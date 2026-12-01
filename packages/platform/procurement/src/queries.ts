@@ -530,7 +530,10 @@ export async function listSupplierInvoicesWithin(
     invoiceNumber: row.invoice_number,
     invoiceDate: row.invoice_date,
     currency: row.currency,
-    invoicedSubtotalMinor: whole(row.invoiced_subtotal_minor, "invoicedSubtotalMinor"),
+    invoicedSubtotalMinor: whole(
+      row.invoiced_subtotal_minor,
+      "invoicedSubtotalMinor",
+    ),
     invoicedTaxMinor: whole(row.invoiced_tax_minor, "invoicedTaxMinor"),
     invoicedTotalMinor: whole(row.invoiced_total_minor, "invoicedTotalMinor"),
     poSubtotalMinor: whole(row.po_subtotal_minor, "poSubtotalMinor"),

@@ -74,6 +74,8 @@ export function testProperty(): string {
     configuration: true,
     // Inventory, for its four tabs.
     inventory: true,
+    // Procurement, for its five tabs and the stock a receipt puts on the shelf.
+    procurement: true,
   });
 }
 

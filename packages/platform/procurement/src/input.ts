@@ -55,11 +55,7 @@ export function minor(value: number, field: string, max?: number): number {
   return value;
 }
 
-export function basisPoints(
-  value: number,
-  field: string,
-  max: number,
-): number {
+export function basisPoints(value: number, field: string, max: number): number {
   if (!Number.isSafeInteger(value) || value < 0 || value > max) {
     throw new ProcurementInputError(
       `${field} is a whole number of basis points up to ${max}`,

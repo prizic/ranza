@@ -1,0 +1,59 @@
+%% Slices decide implementation order and nothing else:
+%%   s1 suppliers, and who may reach them
+%%   s2 requisitions
+%%   s3 purchase orders and the approval threshold
+%%   s4 receiving goods into stock
+%%   s5 returning goods to the supplier
+%%   s6 supplier invoices and the three-way match
+%%   s7 history that is never changed
+%%   s8 permissions, grants, audit and events
+%%   s9 the workspace screen
+%%   s10 three languages
+%% A flowchart rather than usecase-beta: see .claude/skills/feature-design/SKILL.md step b.
+%% UML directions: include points base --> included. extend points extension --> base.
+%% Refusals and contention are test cases, not use cases: they are rows in edge-cases.csv.
+%% State transitions are in states.mmd and are deliberately not repeated here.
+%%
+%% Proposed, not approved: every row in edge-cases.csv is `proposed` until the
+%% product owner accepts ADR 0076 (docs/adr/0076-platform-procurement-goods-receiving-and-three-way-match.md).
+%%
+%% Receiving goods is one transaction with the stock it puts on the shelf, and
+%% an invoice is compared with what arrived, not with what was promised.
+flowchart LR
+  buyer([Buyer<br/>procurement.manage])
+  approver([Approver<br/>procurement.approve])
+  receiver([Receiver<br/>procurement.receive and inventory.manage])
+  books([Person who keeps the books<br/>finance.manage_accounting])
+
+  subgraph Procurement
+    supplier[Keep the supplier register]
+    requisition[Raise and submit a requisition]
+    order[Raise and submit a purchase order]
+    receive[Receive goods into a location]
+    sendback[Return goods to the supplier]
+    record[Record a supplier invoice]
+    decide[Decide a requisition or an order]
+    threshold[Set the approval threshold]
+    approveInvoice[Approve, dispute or void an invoice]
+    book[Send an approved invoice to payables]
+    compare[Compare the invoice with what arrived]
+    stock[Post stock movements]
+    bill[Create the accounts payable bill]
+  end
+
+  buyer --> supplier
+  buyer --> requisition
+  buyer --> order
+  buyer --> record
+  approver --> decide
+  approver --> threshold
+  approver --> approveInvoice
+  receiver --> receive
+  receiver --> sendback
+  books --> book
+
+  record -. include .-> compare
+  receive -. include .-> stock
+  sendback -. include .-> stock
+  book -. include .-> bill
+  order -. extend .-> decide

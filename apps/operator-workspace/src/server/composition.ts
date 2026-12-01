@@ -11,6 +11,7 @@ import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
 import { createTasksModule } from "@ranza/adapter-tasks";
 import { createPropertyInventory } from "@ranza/adapter-inventory";
+import { createPropertyProcurement } from "@ranza/adapter-procurement";
 import {
   createPasswordResetSender,
   queuePortalInvitationEmail,
@@ -260,6 +261,9 @@ function compose() {
     maintenance: createMaintenanceModule({ db: tenantDb, ...withFiles }),
     // Stock is held at a Property: the adapter says so, the database gates it.
     inventory: createPropertyInventory({ db: tenantDb }),
+    // Buying is a Property's too, and receiving it posts stock through the
+    // database, in one transaction with the receipt (ADR 0076).
+    procurement: createPropertyProcurement({ db: tenantDb }),
     rates: createRatesModule({ db: tenantDb }),
     guestServices: createGuestServicesModule({ db: tenantDb }),
     // The people the Organization has served: read as a whole, corrected,

@@ -116,6 +116,16 @@ const SQL_INVENTORY_AUDIT_CALL =
 const SQL_CRM_RECORD =
   /app\.crm_record\(\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
 
+/**
+ * The procurement module's commands are the same shape in their own schema:
+ * each is one `procurement.record_audit(` call, whose action is the third
+ * argument (or the two a `case when` chooses between) and whose facts are an
+ * optional `jsonb_build_object(` literal (ADR 0076).
+ */
+const SQL_PROCUREMENT_AUDIT_CALL = /procurement\.record_audit\(([^;]*?)\);/g;
+const SQL_QUOTED_ACTION = /'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+const SQL_FACTS = /jsonb_build_object\(([^;]*)\)$/;
+
 function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
@@ -135,14 +145,23 @@ function actionsWrittenBySql(): string[] {
       match[2]!,
     ]),
     ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].map((match) => match[1]!),
+    ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) =>
+      [...call[1]!.matchAll(SQL_QUOTED_ACTION)].map((match) => match[1]!),
+    ),
   ]);
 }
 
-/** The keys of each `jsonb_build_object('key', value, ...)` an inventory command records. */
+/** The keys of each `jsonb_build_object('key', value, ...)` an inventory or procurement command records. */
 function sqlContextKeys(): string[] {
   return migrationSources().flatMap((sql) =>
-    [...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].flatMap((match) =>
-      [...match[2]!.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!),
+    [
+      ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].map((match) => match[2]!),
+      ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) => {
+        const facts = SQL_FACTS.exec(call[1]!.trimEnd());
+        return facts ? [facts[1]!] : [];
+      }),
+    ].flatMap((literal) =>
+      [...literal.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!),
     ),
   );
 }

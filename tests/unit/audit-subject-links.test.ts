@@ -30,6 +30,7 @@ const ALL: SubjectReach = {
   inventory: true,
   compliance: true,
   crm: true,
+  procurement: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -82,6 +83,13 @@ const OPENS: Record<string, string> = {
   crm_segment: "/en/crm?property=p1&tab=consent",
   crm_campaign: "/en/crm?property=p1&tab=campaigns",
   crm_feedback: "/en/crm?property=p1&tab=feedback",
+  procurement_supplier: "/en/procurement?property=p1",
+  procurement_approval_rule: "/en/procurement?property=p1",
+  procurement_requisition: "/en/procurement?property=p1",
+  procurement_purchase_order: "/en/procurement?property=p1",
+  procurement_goods_receipt: "/en/procurement?property=p1",
+  procurement_supplier_return: "/en/procurement?property=p1",
+  procurement_supplier_invoice: "/en/procurement?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [

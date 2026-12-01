@@ -48,7 +48,9 @@ const { id: orderId } = await procurement.createPurchaseOrder(actorId, {
   scopeId,
   supplierId,
   currency: "TRY",
-  lines: [{ itemId, quantityMilli: 100_000, unitPriceMinor: 300, taxBps: 1000 }],
+  lines: [
+    { itemId, quantityMilli: 100_000, unitPriceMinor: 300, taxBps: 1000 },
+  ],
 });
 await procurement.submitPurchaseOrder(actorId, orderId); // approved, or pending
 await procurement.postGoodsReceipt(actorId, {
@@ -87,7 +89,7 @@ in the schema or the API; a figure that is not a safe integer is refused.
 | A retry is not a second receipt                     | unique `(organization, idempotency_key)`, and the movement keys name the receipt and the line       |
 | An order at or above the threshold waits            | `submit` reads the Organization's per-currency rule; only `procurement.approve` approves            |
 | What was agreed is frozen                           | triggers: an order's totals and lines, an invoice's figures, a requisition's lines                  |
-| Every command is audited and published             | `audit.records` and `outbox.events` in the command's own transaction                                |
+| Every command is audited and published              | `audit.records` and `outbox.events` in the command's own transaction                                |
 
 ## Three-way match
 

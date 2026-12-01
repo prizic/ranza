@@ -130,7 +130,10 @@ export interface PropertyProcurement {
     currency: string,
     autoApproveBelowMinor: number,
   ): Promise<void>;
-  approvalRules(actorId: string, organizationId: string): Promise<ApprovalRule[]>;
+  approvalRules(
+    actorId: string,
+    organizationId: string,
+  ): Promise<ApprovalRule[]>;
 
   raiseRequisition(
     actorId: string,
@@ -184,7 +187,10 @@ export interface PropertyProcurement {
   ): Promise<PurchaseOrderSummary[]>;
 
   receiveGoods(actorId: string, receipt: ReceiptInput): Promise<{ id: string }>;
-  returnGoods(actorId: string, supplierReturn: ReturnInput): Promise<{ id: string }>;
+  returnGoods(
+    actorId: string,
+    supplierReturn: ReturnInput,
+  ): Promise<{ id: string }>;
   receipts(
     actorId: string,
     scope: PropertyScope,
@@ -196,7 +202,10 @@ export interface PropertyProcurement {
     purchaseOrderId?: string,
   ): Promise<SupplierReturn[]>;
 
-  recordInvoice(actorId: string, invoice: InvoiceInput): Promise<{ id: string }>;
+  recordInvoice(
+    actorId: string,
+    invoice: InvoiceInput,
+  ): Promise<{ id: string }>;
   approveInvoice(
     actorId: string,
     invoiceId: string,
@@ -207,7 +216,11 @@ export interface PropertyProcurement {
     invoiceId: string,
     reason: string,
   ): Promise<void>;
-  voidInvoice(actorId: string, invoiceId: string, reason: string): Promise<void>;
+  voidInvoice(
+    actorId: string,
+    invoiceId: string,
+    reason: string,
+  ): Promise<void>;
   bookInvoiceToPayables(
     actorId: string,
     invoiceId: string,
@@ -267,11 +280,15 @@ export function createPropertyProcurement(
     orders: (actor, scope, filter) =>
       procurement.listPurchaseOrders(actor, { ...scopeOf(scope), ...filter }),
 
-    receiveGoods: (actor, receipt) => procurement.postGoodsReceipt(actor, receipt),
+    receiveGoods: (actor, receipt) =>
+      procurement.postGoodsReceipt(actor, receipt),
     returnGoods: (actor, supplierReturn) =>
       procurement.postSupplierReturn(actor, supplierReturn),
     receipts: (actor, scope, purchaseOrderId) =>
-      procurement.listGoodsReceipts(actor, { ...scopeOf(scope), purchaseOrderId }),
+      procurement.listGoodsReceipts(actor, {
+        ...scopeOf(scope),
+        purchaseOrderId,
+      }),
     returns: (actor, scope, purchaseOrderId) =>
       procurement.listSupplierReturns(actor, {
         ...scopeOf(scope),
@@ -291,6 +308,7 @@ export function createPropertyProcurement(
     invoices: (actor, scope, filter) =>
       procurement.listSupplierInvoices(actor, { ...scopeOf(scope), ...filter }),
 
-    access: (actor, organizationId) => procurement.getAccess(actor, organizationId),
+    access: (actor, organizationId) =>
+      procurement.getAccess(actor, organizationId),
   };
 }

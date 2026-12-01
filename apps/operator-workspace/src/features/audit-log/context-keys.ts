@@ -17,6 +17,16 @@
  */
 
 export const CONTEXT_KEYS = [
+  "returnNumber",
+  "valueMinor",
+  "taxVarianceMinor",
+  "thresholdMinor",
+  "beforeMinor",
+  "afterMinor",
+  "paymentTermsDays",
+  "closedShort",
+  "matchStatus",
+  "orderStatus",
   "movementType",
   "deltaMilli",
   "quantityMilli",
@@ -213,6 +223,10 @@ export function isContextKey(key: string): key is ContextKey {
 export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "property",
   "stay",
+  "purchaseOrderId",
+  "supplierId",
+  "requisitionId",
+  "apBillId",
   "currency",
   "revisesRunId",
   "reversalRunId",

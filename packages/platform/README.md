@@ -3,8 +3,8 @@
 Host-agnostic reusable modules. These are the **generic subdomains** — capabilities
 that are not unique to hospitality and could serve a second Prizic product.
 
-`audit/`, `finance/`, `outbox/` and `notifications/` are built. Planned:
-`inventory/`, `procurement/`, `files/`, `tasks/`, `integrations/` — each when a slice needs
+`audit/`, `finance/`, `outbox/`, `notifications/`, `inventory/` and `procurement/` are built. Planned:
+`files/`, `tasks/`, `integrations/` — each when a slice needs
 it, not before (blueprint section 13).
 
 ## The rule that defines this tier

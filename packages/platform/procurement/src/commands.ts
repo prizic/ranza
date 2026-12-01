@@ -44,7 +44,11 @@ import { refusalOf } from "./refusals";
  * the database's, so there is no way to call these that skips one.
  */
 
-async function one<T>(tx: ProcurementClient, sql: string, ...values: unknown[]) {
+async function one<T>(
+  tx: ProcurementClient,
+  sql: string,
+  ...values: unknown[]
+) {
   try {
     const rows = await tx.$queryRawUnsafe<T[]>(sql, ...values);
     const [row] = rows;
@@ -120,7 +124,11 @@ export async function setApprovalThresholdWithin(
     `select app.procurement_set_approval_threshold($1::uuid, $2, $3::bigint)`,
     uuid(organizationId, "organizationId"),
     currency(currencyCode),
-    minor(autoApproveBelowMinor, "autoApproveBelowMinor", 1_000_000_000_000_000),
+    minor(
+      autoApproveBelowMinor,
+      "autoApproveBelowMinor",
+      1_000_000_000_000_000,
+    ),
   );
 }
 
@@ -176,10 +184,12 @@ export async function submitRequisitionWithin(
 export async function decideRequisitionWithin(
   tx: ProcurementClient,
   requisitionId: string,
-  decision: { approve: true; reason?: string | undefined } | {
-    approve: false;
-    reason: string;
-  },
+  decision:
+    | { approve: true; reason?: string | undefined }
+    | {
+        approve: false;
+        reason: string;
+      },
 ): Promise<void> {
   await run(
     tx,
@@ -258,7 +268,9 @@ export async function createPurchaseOrderWithin(
 export async function submitPurchaseOrderWithin(
   tx: ProcurementClient,
   purchaseOrderId: string,
-): Promise<{ status: Extract<PurchaseOrderStatus, "approved" | "pending_approval"> }> {
+): Promise<{
+  status: Extract<PurchaseOrderStatus, "approved" | "pending_approval">;
+}> {
   const row = await one<{ status: "approved" | "pending_approval" }>(
     tx,
     `select app.procurement_submit_purchase_order($1::uuid) as status`,

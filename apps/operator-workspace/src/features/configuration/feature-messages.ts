@@ -56,6 +56,7 @@ const en = {
       inventory: "Inventory",
       turkey_pack: "Turkey regional pack",
       crm: "Customers (CRM)",
+      procurement: "Procurement",
     },
     names: {
       today: "Today",
@@ -75,6 +76,7 @@ const en = {
       turkey_pack: "Turkey compliance (KBS, GIB, KVKK)",
       crm: "Customers and campaigns",
       direct_booking: "Direct booking",
+      procurement: "Procurement",
     },
   },
   settings: {
@@ -166,6 +168,7 @@ const tr: FeatureConfigMessages = {
       inventory: "Envanter",
       turkey_pack: "Türkiye mevzuat paketi",
       crm: "Müşteriler (CRM)",
+      procurement: "Satın alma",
     },
     names: {
       today: "Bugün",
@@ -185,6 +188,7 @@ const tr: FeatureConfigMessages = {
       turkey_pack: "Türkiye uyumluluk (KBS, GİB, KVKK)",
       crm: "Müşteriler ve kampanyalar",
       direct_booking: "Doğrudan rezervasyon",
+      procurement: "Satın alma",
     },
   },
   settings: {
@@ -273,6 +277,7 @@ const ar: FeatureConfigMessages = {
       inventory: "المخزون",
       turkey_pack: "حزمة الامتثال التركية",
       crm: "العملاء (CRM)",
+      procurement: "المشتريات",
     },
     names: {
       today: "اليوم",
@@ -292,6 +297,7 @@ const ar: FeatureConfigMessages = {
       turkey_pack: "الامتثال التركي (KBS وGİB وKVKK)",
       crm: "العملاء والحملات",
       direct_booking: "الحجز المباشر",
+      procurement: "المشتريات",
     },
   },
   settings: {

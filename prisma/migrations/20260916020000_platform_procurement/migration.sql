@@ -956,11 +956,6 @@ grant select on procurement.suppliers, procurement.approval_rules,
 -- The capability and the permissions
 -- ---------------------------------------------------------------------------
 
--- The pair a Property may switch on once the Organization holds the
--- Entitlement, as inventory's is.
-insert into public.capability_catalogue (module_key, capability_key, can_be_switched_off)
-values ('procurement', 'procurement', true);
-
 -- First, because staff_roles_permissions_are_known refuses a key the catalogue
 -- does not hold. Under the procurement Entitlement, which is the one the screen
 -- and the policies above are gated by.

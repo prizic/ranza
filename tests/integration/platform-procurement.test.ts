@@ -182,7 +182,10 @@ beforeAll(async () => {
     OWNER,
     FRONT_DESK,
   );
-  await owner.$executeRawUnsafe(`select finance.ensure_default_accounts($1::uuid)`, ORG);
+  await owner.$executeRawUnsafe(
+    `select finance.ensure_default_accounts($1::uuid)`,
+    ORG,
+  );
   // Every order waits for an approver, so the journey below meets the approval
   // step; the racing tests approve through the same path.
   await procurement.setApprovalThreshold(OWNER, ORG, "TRY", 0);
@@ -312,7 +315,10 @@ describe("the journey from a requisition to a matched invoice", () => {
     });
 
     await procurement.approveSupplierInvoice(OWNER, invoiceId);
-    const { billId } = await procurement.bookInvoiceToPayables(OWNER, invoiceId);
+    const { billId } = await procurement.bookInvoiceToPayables(
+      OWNER,
+      invoiceId,
+    );
     expect(
       await ownerNumber(
         `select amount_minor::bigint as n from finance.ap_bills where id = $1::uuid`,
@@ -490,9 +496,10 @@ describe("two writers, one order", () => {
       purchaseOrderId: order.id,
     });
     expect(invoices).toHaveLength(2);
-    expect(
-      invoices.map((invoice) => invoice.matchStatus).sort(),
-    ).toEqual(["matched", "variance_pending_approval"]);
+    expect(invoices.map((invoice) => invoice.matchStatus).sort()).toEqual([
+      "matched",
+      "variance_pending_approval",
+    ]);
     expect(
       invoices.reduce((sum, invoice) => sum + invoice.receivedValueMinor, 0),
     ).toBe(30_000);
