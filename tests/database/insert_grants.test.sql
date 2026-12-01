@@ -18,7 +18,7 @@
 -- `grant insert (every, column) on t` are byte-identical in it. That is how
 -- this defect survived six migrations and every audit run against the schema.
 begin;
-select plan(40);
+select plan(41);
 
 -- ---------------------------------------------------------------------------
 -- The shape of every write grant (IG-01)
@@ -452,7 +452,7 @@ select is_empty(
       cross join lateral (select regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as body) as code
      where n.nspname = 'app' and p.prosecdef
        and code.body ~* '(insert|update|delete)\s'
-       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id|storefront_property_by_slug)'$$,
+       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id|storefront_property_by_slug|public_api_key_organization)'$$,
   'every security definer function in app that writes also checks its caller');
 
 -- The storefront's two public writers have no caller to ask about, which is the
@@ -472,6 +472,25 @@ select set_eq(
        and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id)'$$,
   array['storefront_submit_lead', 'storefront_create_direct_booking'],
   'the two public storefront writers rely on the published-listing gate, and nothing else does (SF-S1-*)');
+
+-- The public API's two writers have no signed-in caller either: what stands in
+-- for one is the key. app.public_api_key_organization() resolves the key's hash
+-- to its Organization only while the key is active, unexpired, holds the scope
+-- asked and its Organization is operating with the integrations capability
+-- available. It is named in the sweep above only so these two are not read as
+-- unchecked, and this asserts they really are the only functions that rely on
+-- it, so the name is not a way to pass the sweep for a writer that reaches
+-- Staff data (ADR 0085).
+select set_eq(
+  $$select p.proname::text
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      cross join lateral (select regexp_replace(p.prosrc, '--[^\n]*', '', 'g') as body) as code
+     where n.nspname = 'app' and p.prosecdef
+       and code.body ~* '(insert|update|delete)\s'
+       and code.body ~* 'public_api_key_organization'
+       and code.body !~* '(current_user_id|accessible_|can_use_capability|has_organization_permission|worker_organization_id)'$$,
+  array['authenticate_public_api_key', 'public_api_create_reservation'],
+  'the two public API writers rely on the key gate, and nothing else does (LY-S3-*)');
 
 -- The assertion above is no longer vacuous, and that is the whole reason the
 -- two numbers below are pinned. It swept eleven functions and none of them
@@ -629,8 +648,8 @@ select set_eq(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  297,
-  'the definer sweep looked at 297 functions; change this number deliberately');
+  319,
+  'the definer sweep looked at 319 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -641,8 +660,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  182,
-  'one hundred and eighty-two of them write, which is what makes the assertion above a test');
+  197,
+  'one hundred and ninety-seven of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -729,6 +748,16 @@ select is(
 -- a page, and asks reach, configuration.manage and both capabilities itself.
 -- app.reservation_is_priced_when_taken() was replaced, not added, so a booking
 -- taken with nobody signed in is stamped with its price.
+--
+-- Loyalty, bookable resources and the public API (20260916024500 to 024800)
+-- brought twenty-two, fifteen of which write, and every writer asks its caller
+-- first: through app.loyalty_reaches(), app.resources_reaches() and
+-- app.api_keys_reach(), or, for the two public API writers, the key itself
+-- (above). Eight of the loyalty definers write (the tier, the point entry, the
+-- offer and the orders, three of those the Resident's own path, which asks
+-- app.resident_own_stay() and the Resident form of the capability gate); the
+-- two Resident readers, the key's six readers and the three resource definers'
+-- reads write nothing. Twenty-two and fifteen.
 --
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -1078,8 +1107,18 @@ select set_eq(
         'fnb_open_order', 'fnb_add_line',
         'fnb_fire_order', 'fnb_advance_kot_line',
         'fnb_void_line', 'fnb_void_order',
-        'fnb_apply_discount', 'fnb_settle_order'],
-  'and they are exactly the two hundred and ninety-seven the design gives a reason for');
+        'fnb_apply_discount', 'fnb_settle_order',
+        'save_loyalty_tier', 'delete_loyalty_tier', 'loyalty_record_points',
+        'save_upsell_offer', 'create_upsell_order', 'decide_upsell_order',
+        'resident_upsell_offers', 'resident_request_upsell',
+        'resident_upsell_orders', 'resident_cancel_upsell',
+        'save_bookable_resource', 'book_resource', 'set_resource_booking_status',
+        'create_public_api_key', 'revoke_public_api_key',
+        'authenticate_public_api_key', 'public_api_properties',
+        'public_api_availability', 'public_api_reservations',
+        'public_api_folios', 'public_api_resources',
+        'public_api_create_reservation'],
+  'and they are exactly the three hundred and nineteen the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
@@ -1100,7 +1139,10 @@ select set_eq(
 -- from app.export_requester_properties(). The last two are the guardian's and
 -- the service plan's candidate lists (20260916018600, 20260916018700): the
 -- caller is the worker again, scoped to one Organization, and "does this
--- Property keep billing, attendance or maintenance" is the whole of the gate. A new caller is a red test that
+-- Property keep billing, attendance or maintenance" is the whole of the gate.
+-- app.public_api_key_organization() is the public API's: the caller is a key,
+-- whose reach is its own Organization, and "does one of its Properties have
+-- integrations on" is the whole of the gate. A new caller is a red test that
 -- makes somebody decide which of the two they meant.
 select set_eq(
   $$select n.nspname || '.' || p.proname
@@ -1119,7 +1161,7 @@ select set_eq(
         'app.export_folio_lines',
         'app.guardian_alert_candidates', 'app.preventive_maintenance_candidates',
         'app.storefront_property_by_slug', 'app.storefront_resolve_property',
-        'app.storefront_list_properties'],
+        'app.storefront_list_properties', 'app.public_api_key_organization'],
   'app.capability_is_available() is called by exactly the functions that mean gates 1-3');
 
 -- A policy is where app.can_use_capability() is consulted, so a policy is the
