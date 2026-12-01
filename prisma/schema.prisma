@@ -65,20 +65,20 @@ model User {
   propertyBrandsSet       PropertyBrandOverride[]
   storefrontListingsSet   StorefrontProperty[]
   featureConfigurationsSet FeatureConfiguration[]
-  savedViews              WorkspaceSavedView[]
-  guestNotesWritten       GuestNote[]
-  bookingGroupsCreated    BookingGroup[]
-  portalInvitationsSent   GuestPortalInvitation[]  @relation("GuestPortalInvitationAuthor")
-  portalInvitationsTaken  GuestPortalInvitation[]  @relation("GuestPortalInvitationAcceptor")
-  portalInvitationsPulled GuestPortalInvitation[]  @relation("GuestPortalInvitationRevoker")
-  trKbsSettingsSaved      TrKbsSetting[]           @relation("TrKbsSettingAuthor")
-  trKbsDispatchesMade     TrKbsDispatch[]          @relation("TrKbsDispatchAuthor")
-  trGibSeriesMade         TrGibSeries[]            @relation("TrGibSeriesAuthor")
-  trGibDocumentsIssued    TrGibDocument[]          @relation("TrGibDocumentIssuer")
-  trGibDocumentEventsMade TrGibDocumentEvent[]     @relation("TrGibDocumentEventAuthor")
-  trKvkkRetentionSet      TrKvkkRetentionPolicy[]  @relation("TrKvkkRetentionAuthor")
-  trKvkkRequestsOpened    TrKvkkRequest[]          @relation("TrKvkkRequestOpener")
-  trKvkkRequestsClosed    TrKvkkRequest[]          @relation("TrKvkkRequestCloser")
+  savedViews               WorkspaceSavedView[]
+  guestNotesWritten        GuestNote[]
+  bookingGroupsCreated     BookingGroup[]
+  portalInvitationsSent    GuestPortalInvitation[]  @relation("GuestPortalInvitationAuthor")
+  portalInvitationsTaken   GuestPortalInvitation[]  @relation("GuestPortalInvitationAcceptor")
+  portalInvitationsPulled  GuestPortalInvitation[]  @relation("GuestPortalInvitationRevoker")
+  trKbsSettingsSaved       TrKbsSetting[]           @relation("TrKbsSettingAuthor")
+  trKbsDispatchesMade      TrKbsDispatch[]          @relation("TrKbsDispatchAuthor")
+  trGibSeriesMade          TrGibSeries[]            @relation("TrGibSeriesAuthor")
+  trGibDocumentsIssued     TrGibDocument[]          @relation("TrGibDocumentIssuer")
+  trGibDocumentEventsMade  TrGibDocumentEvent[]     @relation("TrGibDocumentEventAuthor")
+  trKvkkRetentionSet       TrKvkkRetentionPolicy[]  @relation("TrKvkkRetentionAuthor")
+  trKvkkRequestsOpened     TrKvkkRequest[]          @relation("TrKvkkRequestOpener")
+  trKvkkRequestsClosed     TrKvkkRequest[]          @relation("TrKvkkRequestCloser")
 
   @@map("users")
 }
@@ -107,36 +107,36 @@ model Organization {
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  properties           Property[]
-  memberships          OrganizationMembership[]
-  subscription         Subscription?
-  entitlements         Entitlement[]
-  guests               Guest[]
-  staffRoles           StaffRole[]
-  housekeepingSettings HousekeepingSetting[]
-  maintenanceSettings  MaintenanceSetting[]
-  serviceRequests      ServiceRequest[]
-  webhookEndpoints     WebhookEndpoint[]
-  webhookDeliveries    WebhookDelivery[]
-  failedOperations     FailedOperation[]
-  dataExports          DataExport[]
-  exportSchedules      ExportSchedule[]
-  hrEmployees          HrEmployee[]
-  hrShifts             HrShift[]
-  hrLeaveRequests      HrLeaveRequest[]
-  hrPayrollRuns        HrPayrollRun[]
-  hrPayslips           HrPayslip[]
-  hrDeductionRules     HrDeductionRule[]
-  hrPayrollPayouts     HrPayrollPayout[]
-  hrTimeEntries        HrTimeEntry[]
-  brand                OrganizationBrand?
-  brandDomains         BrandCustomDomain[]
+  properties            Property[]
+  memberships           OrganizationMembership[]
+  subscription          Subscription?
+  entitlements          Entitlement[]
+  guests                Guest[]
+  staffRoles            StaffRole[]
+  housekeepingSettings  HousekeepingSetting[]
+  maintenanceSettings   MaintenanceSetting[]
+  serviceRequests       ServiceRequest[]
+  webhookEndpoints      WebhookEndpoint[]
+  webhookDeliveries     WebhookDelivery[]
+  failedOperations      FailedOperation[]
+  dataExports           DataExport[]
+  exportSchedules       ExportSchedule[]
+  hrEmployees           HrEmployee[]
+  hrShifts              HrShift[]
+  hrLeaveRequests       HrLeaveRequest[]
+  hrPayrollRuns         HrPayrollRun[]
+  hrPayslips            HrPayslip[]
+  hrDeductionRules      HrDeductionRule[]
+  hrPayrollPayouts      HrPayrollPayout[]
+  hrTimeEntries         HrTimeEntry[]
+  brand                 OrganizationBrand?
+  brandDomains          BrandCustomDomain[]
   featureConfigurations FeatureConfiguration[]
-  trKvkkRetention      TrKvkkRetentionPolicy[]
-  trKvkkRequests       TrKvkkRequest[]
-  crmAccounts          CrmAccount[]
-  crmSegments          CrmSegment[]
-  crmCampaigns         CrmCampaign[]
+  trKvkkRetention       TrKvkkRetentionPolicy[]
+  trKvkkRequests        TrKvkkRequest[]
+  crmAccounts           CrmAccount[]
+  crmSegments           CrmSegment[]
+  crmCampaigns          CrmCampaign[]
 
   @@map("organizations")
 }
@@ -185,33 +185,37 @@ model Property {
   storefrontListings   StorefrontProperty[]
   storefrontLeads      StorefrontLead[]
   featureConfigurations FeatureConfiguration[]
-  savedViews           WorkspaceSavedView[]
-  housekeepingSettings HousekeepingSetting[]
-  stayoverSettings     HousekeepingStayoverSetting[]
-  closes               BusinessDayClose[]
-  dayReopenings        BusinessDayReopening[]
+  savedViews            WorkspaceSavedView[]
+  housekeepingSettings  HousekeepingSetting[]
+  stayoverSettings      HousekeepingStayoverSetting[]
+  closes                BusinessDayClose[]
+  dayReopenings         BusinessDayReopening[]
   /// At most one: `attendance_settings.property_id` is its primary key.
-  attendanceSettings   AttendanceSetting[]
-  imports              Import[]
-  maintenanceRequests  MaintenanceRequest[]
-  maintenanceSettings  MaintenanceSetting[]
-  maintenanceEquipment MaintenanceEquipment[]
-  maintenanceVendors   MaintenanceVendor[]
-  rates                PropertyRate[]
-  bookingChanges       ReservationChange[]
-  paymentPlans         PaymentPlan[]
-  serviceRequests      ServiceRequest[]
+  attendanceSettings    AttendanceSetting[]
+  imports               Import[]
+  maintenanceRequests   MaintenanceRequest[]
+  maintenanceSettings   MaintenanceSetting[]
+  maintenanceEquipment  MaintenanceEquipment[]
+  maintenanceVendors    MaintenanceVendor[]
+  rates                 PropertyRate[]
+  bookingChanges        ReservationChange[]
+  paymentPlans          PaymentPlan[]
+  serviceRequests       ServiceRequest[]
   /// At most one: `property_portal_info.property_id` is its primary key.
-  portalInfo           PropertyPortalInfo[]
-  announcements        PropertyAnnouncement[]
-  webhookDeliveries    WebhookDelivery[]
-  failedOperations     FailedOperation[]
-  hrEmployees          HrEmployee[]
-  hrShifts             HrShift[]
-  hrTimeEntries        HrTimeEntry[]
-  trKbsSettings        TrKbsSetting[]
-  trKbsDispatches      TrKbsDispatch[]
-  trGibSeries          TrGibSeries[]
+  portalInfo            PropertyPortalInfo[]
+  announcements         PropertyAnnouncement[]
+  webhookDeliveries     WebhookDelivery[]
+  failedOperations      FailedOperation[]
+  hrEmployees           HrEmployee[]
+  hrShifts              HrShift[]
+  hrTimeEntries         HrTimeEntry[]
+  trKbsSettings         TrKbsSetting[]
+  trKbsDispatches       TrKbsDispatch[]
+  trGibSeries           TrGibSeries[]
+  paymentGatewayConfigs PaymentGatewayConfig[]
+  ratePlans             RatePlan[]
+  rateRestrictions      RateRestriction[]
+  channelConnections    ChannelConnection[]
 
   @@unique([id, organizationId])
   @@index([organizationId], map: "properties_organization_idx")
@@ -387,80 +391,80 @@ model HousekeepingStayoverCleaning {
 /// in `maintenance_unit_holds`, because a different permission writes it
 /// (ADR 0032).
 model MaintenanceRequest {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String   @map("organization_id") @db.Uuid
-  propertyId          String   @map("property_id") @db.Uuid
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  propertyId             String    @map("property_id") @db.Uuid
   /// Stamped by the database: one more than the Property's highest.
-  number              Int
-  title               String
-  details             String?
-  accommodationUnitId String?  @map("accommodation_unit_id") @db.Uuid
+  number                 Int
+  title                  String
+  details                String?
+  accommodationUnitId    String?   @map("accommodation_unit_id") @db.Uuid
   /// The equipment it is about, when it is about equipment (slice 3).
-  equipmentId         String?  @map("equipment_id") @db.Uuid
+  equipmentId            String?   @map("equipment_id") @db.Uuid
   /// Where it came from: `manual` (a Staff Member reported it), `portal` (a
   /// Resident did), `guest_service` (raised from a service request),
   /// `housekeeping` or `preventive` (the worker). Stamped by the database and
   /// in no request role's insert grant, so nobody can pose as a Resident or the
   /// worker.
-  sourceType          String   @default("manual") @map("source_type")
+  sourceType             String    @default("manual") @map("source_type")
   /// The Stay of the Resident who reported it, when one did, or the Stay of
   /// the request it was escalated from.
-  stayId              String?  @map("stay_id") @db.Uuid
+  stayId                 String?   @map("stay_id") @db.Uuid
   /// A fault somebody found, or a service the plan asked for (slice 4).
-  kind                String   @default("fault")
-  priority            String   @default("this_week")
-  status              String   @default("new")
+  kind                   String    @default("fault")
+  priority               String    @default("this_week")
+  status                 String    @default("new")
   /// Why it was cancelled. Present exactly when `status` is `cancelled`.
-  cancelReason        String?  @map("cancel_reason")
+  cancelReason           String?   @map("cancel_reason")
   /// Who is working on it. No foreign key, for the reason `reportedBy` has
   /// none; a trigger proves the assignee reaches the Property when it is set.
-  assigneeId          String?  @map("assignee_id") @db.Uuid
+  assigneeId             String?   @map("assignee_id") @db.Uuid
   /// The Staff Member who reported it, stamped by the database. History, not a
   /// live reference, like `audit.records.actor_id`. Null exactly when the
   /// worker raised it from a service plan (`source_type = 'preventive'`).
-  reportedBy          String?  @map("reported_by") @db.Uuid
-  reportedAt          DateTime @default(now()) @map("reported_at") @db.Timestamptz(6)
+  reportedBy             String?   @map("reported_by") @db.Uuid
+  reportedAt             DateTime  @default(now()) @map("reported_at") @db.Timestamptz(6)
   /// When `status` last changed, stamped by the database.
-  statusChangedAt     DateTime @default(now()) @map("status_changed_at") @db.Timestamptz(6)
+  statusChangedAt        DateTime  @default(now()) @map("status_changed_at") @db.Timestamptz(6)
   /// What the repair cost, in whole minor units of the Property's currency.
-  costMinor           BigInt?  @map("cost_minor")
+  costMinor              BigInt?   @map("cost_minor")
   /// Who did the work: the name of the vendor picked, or the words of whoever
   /// recorded it. A trigger keeps the two from disagreeing.
-  vendor              String?
+  vendor                 String?
   /// The vendor picked from the Property's own list (MT-DEF-12).
-  vendorId            String?  @map("vendor_id") @db.Uuid
+  vendorId               String?   @map("vendor_id") @db.Uuid
   /// The service request this was escalated from.
-  sourceServiceRequestId String? @map("source_service_request_id") @db.Uuid
+  sourceServiceRequestId String?   @map("source_service_request_id") @db.Uuid
   /// The day the plan said the service was due, for a work order the worker
   /// raised: the idempotency key of the preventive job.
-  scheduledDueDate    DateTime? @map("scheduled_due_date") @db.Date
-  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  scheduledDueDate       DateTime? @map("scheduled_due_date") @db.Date
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  property  Property                   @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  vendorRecord MaintenanceVendor?      @relation(fields: [vendorId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_vendor_fkey")
-  sourceServiceRequest ServiceRequest? @relation(fields: [sourceServiceRequestId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_service_request_fkey")
-  parts     MaintenancePartUsed[]
-  unit      AccommodationUnit?         @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  equipment MaintenanceEquipment?      @relation(fields: [equipmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  stay      Stay?                      @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_stay_fkey")
-  hold      MaintenanceUnitHold?
-  charges   MaintenanceRequestCharge[]
-  attachments MaintenanceAttachment[]
+  property             Property                   @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  vendorRecord         MaintenanceVendor?         @relation(fields: [vendorId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_vendor_fkey")
+  sourceServiceRequest ServiceRequest?            @relation(fields: [sourceServiceRequestId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_service_request_fkey")
+  parts                MaintenancePartUsed[]
+  unit                 AccommodationUnit?         @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  equipment            MaintenanceEquipment?      @relation(fields: [equipmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  stay                 Stay?                      @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "maintenance_requests_stay_fkey")
+  hold                 MaintenanceUnitHold?
+  charges              MaintenanceRequestCharge[]
+  attachments          MaintenanceAttachment[]
 
   @@unique([propertyId, number])
   @@unique([id, propertyId, organizationId])
   /// One open work order per item (MT-S4-03).
   @@unique([equipmentId], map: "maintenance_requests_one_open_work_order", where: raw("((kind = 'service'::text) AND (status <> ALL (ARRAY['done'::text, 'cancelled'::text])))"))
+  /// One work order per due date of an item's plan, however often the job runs.
+  @@unique([equipmentId, scheduledDueDate], map: "maintenance_requests_one_per_due_date")
+  /// A service request is escalated once, unless the work order was cancelled.
+  @@unique([sourceServiceRequestId], map: "maintenance_requests_one_open_escalation", where: raw("((source_service_request_id IS NOT NULL) AND (status <> 'cancelled'::text))"))
   @@index([propertyId, status])
   @@index([accommodationUnitId])
   @@index([equipmentId])
   @@index([stayId], map: "maintenance_requests_stay_idx")
   @@index([vendorId], map: "maintenance_requests_vendor_idx")
-  /// One work order per due date of an item's plan, however often the job runs.
-  @@unique([equipmentId, scheduledDueDate], map: "maintenance_requests_one_per_due_date")
-  /// A service request is escalated once, unless the work order was cancelled.
-  @@unique([sourceServiceRequestId], map: "maintenance_requests_one_open_escalation", where: raw("((source_service_request_id IS NOT NULL) AND (status <> 'cancelled'::text))"))
   @@map("maintenance_requests")
 }
 
@@ -801,56 +805,56 @@ model PropertyAssignment {
 /// never do; `stays.user_id` is the separate, nullable fact that gives one a
 /// Portal (ADR 0009).
 model Guest {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String   @map("organization_id") @db.Uuid
-  fullName       String   @map("full_name")
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String    @map("organization_id") @db.Uuid
+  fullName           String    @map("full_name")
   /// Stored trimmed and lowercased — `guests_email_is_normalized` requires it,
   /// because the partial unique below is over the stored value and two
   /// spellings of one address is exactly the duplicate this table exists to
   /// avoid. Null when the front desk was given none, which is normal.
-  email          String?
-  phone          String?
+  email              String?
+  phone              String?
   /// `female` or `male` when recorded, null when not. Asked for only when a
   /// gendered room needs it (RB-S5-*).
-  gender         String?
+  gender             String?
   /// A flat object of short strings (a pillow, a floor). Written only through
   /// `app.update_guest` (ADR 0071).
-  preferencesJson     Json?     @map("preferences_json")
-  accessibilityNotes  String?   @map("accessibility_notes")
+  preferencesJson    Json?     @map("preferences_json")
+  accessibilityNotes String?   @map("accessibility_notes")
   /// False until somebody records that the Guest agreed (KVKK).
-  marketingConsent    Boolean   @default(false) @map("marketing_consent")
-  consentRecordedAt   DateTime? @map("consent_recorded_at") @db.Timestamptz(6)
+  marketingConsent   Boolean   @default(false) @map("marketing_consent")
+  consentRecordedAt  DateTime? @map("consent_recorded_at") @db.Timestamptz(6)
   /// A record a legal obligation keeps from erasure. Its reason is not granted
   /// to the runtime role; `app.guest_privacy_status` reads it.
-  legalHold           Boolean   @default(false) @map("legal_hold")
-  legalHoldReason     String?   @map("legal_hold_reason")
+  legalHold          Boolean   @default(false) @map("legal_hold")
+  legalHoldReason    String?   @map("legal_hold_reason")
   /// Set by `app.anonymize_guest`. The row stays so history keeps its joins.
-  anonymizedAt        DateTime? @map("anonymized_at") @db.Timestamptz(6)
+  anonymizedAt       DateTime? @map("anonymized_at") @db.Timestamptz(6)
   /// The survivor, when staff found this Guest to be a duplicate (blueprint
   /// 18.7). Set only by `app.merge_guests`.
-  mergedIntoGuestId   String?   @map("merged_into_guest_id") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  mergedIntoGuestId  String?   @map("merged_into_guest_id") @db.Uuid
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  mergedInto      Guest?                  @relation("GuestMerge", fields: [mergedIntoGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guests_merged_into_guest_fkey")
-  mergedGuests    Guest[]                 @relation("GuestMerge")
-  notes           GuestNote[]
-  contactOfGroups BookingGroup[]
-  reservations    Reservation[]
-  serviceRequests ServiceRequest[]
+  organization       Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  mergedInto         Guest?                  @relation("GuestMerge", fields: [mergedIntoGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "guests_merged_into_guest_fkey")
+  mergedGuests       Guest[]                 @relation("GuestMerge")
+  notes              GuestNote[]
+  contactOfGroups    BookingGroup[]
+  reservations       Reservation[]
+  serviceRequests    ServiceRequest[]
   /// At most one: `guest_particulars.guest_id` is its primary key. A list here
   /// only because Prisma wants a unique over both columns of the composite key
   /// for a one-to-one, and an index to say what the primary key already does
   /// is not worth its writes.
-  particulars     GuestParticulars[]
-  portalInvites   GuestPortalInvitation[]
-  trKbsDispatches TrKbsDispatch[]
-  trKvkkRequests  TrKvkkRequest[]
-  crmAccountLinks CrmAccountGuest[]
-  marketingConsents GuestMarketingConsent[]
-  crmInteractions CrmInteraction[]
-  crmFeedback     CrmFeedback[]
+  particulars        GuestParticulars[]
+  portalInvites      GuestPortalInvitation[]
+  trKbsDispatches    TrKbsDispatch[]
+  trKvkkRequests     TrKvkkRequest[]
+  crmAccountLinks    CrmAccountGuest[]
+  marketingConsents  GuestMarketingConsent[]
+  crmInteractions    CrmInteraction[]
+  crmFeedback        CrmFeedback[]
   campaignRecipients CrmCampaignRecipient[]
 
   /// What a Reservation's composite foreign key resolves against, so a
@@ -1000,19 +1004,21 @@ model Reservation {
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  property     Property            @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  bookingGroup BookingGroup?       @relation(fields: [bookingGroupId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "reservations_booking_group_fkey")
-  unit         AccommodationUnit   @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  guest        Guest               @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  property              Property               @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  bookingGroup          BookingGroup?          @relation(fields: [bookingGroupId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "reservations_booking_group_fkey")
+  unit                  AccommodationUnit      @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  guest                 Guest                  @relation(fields: [guestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   /// Several, of which at most one is not cancelled. A withdrawn check-in keeps
   /// its `reservation_id` so the mistake stays visible (ADR 0022), and the
   /// partial unique on `stays` is what stops a second live one.
-  stays        Stay[]
-  changes      ReservationChange[]
+  stays                 Stay[]
+  changes               ReservationChange[]
   /// At most one, by `payment_plans_reservation_key`: a change of plan is a
   /// revision of it.
-  paymentPlans PaymentPlan[]
-  storefrontBookings StorefrontBooking[]
+  paymentPlans          PaymentPlan[]
+  storefrontBookings    StorefrontBooking[]
+  channelBookingImports ChannelBookingImport[]
+  paymentIntents        PaymentIntent[]
 
   @@unique([id, propertyId, organizationId])
   @@unique([reference], map: "reservations_reference_key")
@@ -1061,10 +1067,10 @@ model BookingGroup {
   createdBy      String   @map("created_by") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  property     Property      @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_property_fkey")
-  contactGuest Guest?        @relation(fields: [contactGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_contact_fkey")
-  creator      User          @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_created_by_fkey")
-  reservations Reservation[]
+  property        Property                 @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_property_fkey")
+  contactGuest    Guest?                   @relation(fields: [contactGuestId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_contact_fkey")
+  creator         User                     @relation(fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "booking_groups_created_by_fkey")
+  reservations    Reservation[]
   crmAccountLinks CrmAccountBookingGroup[]
 
   @@unique([id, propertyId, organizationId], map: "booking_groups_id_property_organization_key")
@@ -1103,22 +1109,22 @@ model Stay {
   /// was marked before or after it. Null on every Stay that has not departed.
   departedAt          DateTime? @map("departed_at") @db.Timestamptz(6)
 
-  property        Property            @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  unit            AccommodationUnit   @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  user            User?               @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  reservation     Reservation?        @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  folios          Folio[]
-  depositEvents   SecurityDepositEvent[]
-  statusHistory   StayStatusHistory[]
-  changes         ReservationChange[]
-  leaves          AttendanceLeave[]
-  attendanceMarks AttendanceMark[]
-  serviceRequests ServiceRequest[]
+  property                    Property                     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  unit                        AccommodationUnit            @relation(fields: [accommodationUnitId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  user                        User?                        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  reservation                 Reservation?                 @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  folios                      Folio[]
+  depositEvents               SecurityDepositEvent[]
+  statusHistory               StayStatusHistory[]
+  changes                     ReservationChange[]
+  leaves                      AttendanceLeave[]
+  attendanceMarks             AttendanceMark[]
+  serviceRequests             ServiceRequest[]
   announcementAcknowledgments AnnouncementAcknowledgment[]
-  leaveRequests   AttendanceLeaveRequest[]
-  maintenanceRequests MaintenanceRequest[]
-  trKbsDispatches TrKbsDispatch[]
-  crmFeedback     CrmFeedback[]
+  leaveRequests               AttendanceLeaveRequest[]
+  maintenanceRequests         MaintenanceRequest[]
+  trKbsDispatches             TrKbsDispatch[]
+  crmFeedback                 CrmFeedback[]
 
   // The composite foreign key above forces property and organization to be the
   // Reservation's own, so uniqueness across the three is uniqueness on
@@ -1200,24 +1206,24 @@ model PropertyCapability {
 /// currency of their own: a line that could disagree with its Folio would make
 /// the sum meaningless.
 model Folio {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId String    @map("organization_id") @db.Uuid
-  propertyId     String    @map("property_id") @db.Uuid
-  stayId         String    @map("stay_id") @db.Uuid
-  currency       String    @db.Char(3)
-  status         String    @default("open")
-  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  propertyId       String    @map("property_id") @db.Uuid
+  stayId           String    @map("stay_id") @db.Uuid
+  currency         String    @db.Char(3)
+  status           String    @default("open")
+  closedAt         DateTime? @map("closed_at") @db.Timestamptz(6)
   /// `Primary` for the Folio opened with the Stay; a split Folio is named by
   /// whoever opens it (`Company Billing`, `Incidentals`).
-  folioLabel       String   @default("Primary") @map("folio_label")
+  folioLabel       String    @default("Primary") @map("folio_label")
   /// Who a secondary Folio bills; required when `isPrimary` is false.
-  billingPartyName String?  @map("billing_party_name")
-  billingTaxId     String?  @map("billing_tax_id")
+  billingPartyName String?   @map("billing_party_name")
+  billingTaxId     String?   @map("billing_tax_id")
   /// Exactly one Folio per Stay is primary; every lookup of "the Stay's Folio"
   /// means that one (ADR 0072).
-  isPrimary        Boolean  @default(true) @map("is_primary")
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  isPrimary        Boolean   @default(true) @map("is_primary")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   property           Property                   @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   stay               Stay                       @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
@@ -1226,6 +1232,7 @@ model Folio {
   receipts           FolioReceipt[]
   depositEvents      SecurityDepositEvent[]
   trGibDocuments     TrGibDocument[]
+  paymentIntents     PaymentIntent[]
 
   @@unique([id, propertyId, organizationId])
   /// One PRIMARY Folio per Stay. Split Folios (blueprint 5.9) are secondary.
@@ -1277,16 +1284,18 @@ model FolioLine {
   postedBy       String?   @map("posted_by") @db.Uuid
   transferPairId String?   @map("transfer_pair_id") @db.Uuid
 
-  folio             Folio                     @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  reverses          FolioLine?                @relation("FolioLineReversal", fields: [reversesLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction)
-  maintenanceCharge MaintenanceRequestCharge?
-  reversal          FolioLine?                @relation("FolioLineReversal")
-  parent            FolioLine?                @relation("FolioLineParent", fields: [parentLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_parent_fkey")
-  children          FolioLine[]               @relation("FolioLineParent")
-  taxRule           PropertyTaxRule?          @relation(fields: [taxRuleId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_tax_rule_fkey")
-  receiptsEndingHere FolioReceipt[]
-  depositEvents     SecurityDepositEvent[]
-  instalment        PlanInstalment?           @relation(fields: [instalmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_instalment_fkey")
+  folio                Folio                     @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  reverses             FolioLine?                @relation("FolioLineReversal", fields: [reversesLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction)
+  maintenanceCharge    MaintenanceRequestCharge?
+  reversal             FolioLine?                @relation("FolioLineReversal")
+  parent               FolioLine?                @relation("FolioLineParent", fields: [parentLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_parent_fkey")
+  children             FolioLine[]               @relation("FolioLineParent")
+  taxRule              PropertyTaxRule?          @relation(fields: [taxRuleId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_tax_rule_fkey")
+  receiptsEndingHere   FolioReceipt[]
+  depositEvents        SecurityDepositEvent[]
+  instalment           PlanInstalment?           @relation(fields: [instalmentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "folio_lines_instalment_fkey")
+  paymentIntents       PaymentIntent[]
+  paymentWebhookEvents PaymentWebhookEvent[]
 
   /// What the reversal's composite foreign key resolves against, so a reversal
   /// cannot reference a line on a different Folio.
@@ -1473,9 +1482,9 @@ model SecurityDepositEvent {
   recordedBy     String?  @map("recorded_by") @db.Uuid
   recordedAt     DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
 
-  stay     Stay       @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_stay_fkey")
-  folio    Folio      @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_folio_fkey")
-  line     FolioLine? @relation(fields: [folioLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_line_fkey")
+  stay  Stay       @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_stay_fkey")
+  folio Folio      @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_folio_fkey")
+  line  FolioLine? @relation(fields: [folioLineId, folioId], references: [id, folioId], onDelete: Restrict, onUpdate: NoAction, map: "security_deposit_events_line_fkey")
 
   @@unique([folioLineId], map: "security_deposit_events_line_key", where: raw("folio_line_id IS NOT NULL"))
   @@unique([stayId, idempotencyKey], map: "security_deposit_events_idempotency_key", where: raw("idempotency_key IS NOT NULL"))
@@ -1677,37 +1686,37 @@ model StayStatusHistory {
 /// snapshot, so a Staff Member's close and the worker's cannot record different
 /// things. Only a finalized day is stored: draft and superseded are derived.
 model BusinessDayClose {
-  id                  String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId      String   @map("organization_id") @db.Uuid
-  propertyId          String   @map("property_id") @db.Uuid
-  businessDate        DateTime @map("business_date") @db.Date
-  closedAt            DateTime @default(now()) @map("closed_at") @db.Timestamptz(6)
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  propertyId          String    @map("property_id") @db.Uuid
+  businessDate        DateTime  @map("business_date") @db.Date
+  closedAt            DateTime  @default(now()) @map("closed_at") @db.Timestamptz(6)
   /// The Staff Member, or null when the worker closed it and `closedByJob` says which job.
-  closedBy            String?  @map("closed_by") @db.Uuid
-  closedByJob         String?  @map("closed_by_job")
+  closedBy            String?   @map("closed_by") @db.Uuid
+  closedByJob         String?   @map("closed_by_job")
   /// Required when anything was left open, and then recorded beside `exceptions`.
   reason              String?
-  arrived             Int      @default(0)
-  departed            Int      @default(0)
-  nightsOccupied      Int      @default(0) @map("nights_occupied")
+  arrived             Int       @default(0)
+  departed            Int       @default(0)
+  nightsOccupied      Int       @default(0) @map("nights_occupied")
   /// Departed Guests whose Folio is still open. Reported, never blocking.
-  foliosLeftOpen      Int      @default(0) @map("folios_left_open")
+  foliosLeftOpen      Int       @default(0) @map("folios_left_open")
   /// What was left open: `{kind: "not_arrived", reservationId}` or `{kind: "not_departed", stayId}`.
-  exceptions          Json     @default("[]")
+  exceptions          Json      @default("[]")
   /// Every room night dated this business date, whoever posted it (ADR 0038).
-  roomNightsPosted    Int      @default(0) @map("room_nights_posted")
-  roomRevenueMinor    BigInt   @default(0) @map("room_revenue_minor")
+  roomNightsPosted    Int       @default(0) @map("room_nights_posted")
+  roomRevenueMinor    BigInt    @default(0) @map("room_revenue_minor")
   /// The currency of `roomRevenueMinor`; null when nothing was posted.
-  roomRevenueCurrency String?  @map("room_revenue_currency") @db.Char(3)
+  roomRevenueCurrency String?   @map("room_revenue_currency") @db.Char(3)
   /// Guest nights of this date that could not be charged, never blocking.
-  roomNightsUnposted  Int      @default(0) @map("room_nights_unposted")
+  roomNightsUnposted  Int       @default(0) @map("room_nights_unposted")
   /// Which, and why: `{stayId, reason}`.
-  unposted            Json     @default("[]")
+  unposted            Json      @default("[]")
   /// When this close was undone (ADR 0068). Null for a close in effect; set once, by `app.reopen_business_day`.
   reopenedAt          DateTime? @map("reopened_at") @db.Timestamptz(6)
 
-  property  Property                 @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
-  closer    User?                    @relation(fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property  Property              @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
+  closer    User?                 @relation(fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
   reopening BusinessDayReopening?
 
   /// One close in effect per Property and day; a reopened close no longer counts, so the day can be closed again.
@@ -1768,11 +1777,11 @@ model AttendanceLeave {
   closedBy       String?   @map("closed_by") @db.Uuid
   closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
 
-  stay    Stay                    @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "attendance_leaves_stay_fkey")
-  grantor User                    @relation("LeaveGrantor", fields: [grantedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  closer  User?                   @relation("LeaveCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  stay     Stay                     @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "attendance_leaves_stay_fkey")
+  grantor  User                     @relation("LeaveGrantor", fields: [grantedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  closer   User?                    @relation("LeaveCloser", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
   /// At most one: `attendance_leave_reasons.leave_id` is its primary key.
-  reasons AttendanceLeaveReason[]
+  reasons  AttendanceLeaveReason[]
   /// The Resident's request this leave came from, when it came from one: at
   /// most one, by the unique key on `attendance_leave_requests.leave_id`.
   requests AttendanceLeaveRequest[]
@@ -1844,19 +1853,19 @@ model PropertyPortalInfo {
 /// moving `expires_at`. One that `requires_acknowledgment` is answered once per
 /// Stay in `announcement_acknowledgments`.
 model PropertyAnnouncement {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId          String    @map("organization_id") @db.Uuid
-  propertyId              String    @map("property_id") @db.Uuid
-  title                   String
-  body                    String
-  severity                String    @default("info")
-  requiresAcknowledgment  Boolean   @default(false) @map("requires_acknowledgment")
-  publishedAt             DateTime  @default(now()) @map("published_at") @db.Timestamptz(6)
-  expiresAt               DateTime? @map("expires_at") @db.Timestamptz(6)
+  id                     String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId         String    @map("organization_id") @db.Uuid
+  propertyId             String    @map("property_id") @db.Uuid
+  title                  String
+  body                   String
+  severity               String    @default("info")
+  requiresAcknowledgment Boolean   @default(false) @map("requires_acknowledgment")
+  publishedAt            DateTime  @default(now()) @map("published_at") @db.Timestamptz(6)
+  expiresAt              DateTime? @map("expires_at") @db.Timestamptz(6)
   /// Who published it, stamped by the database. History, not a live reference.
-  createdBy               String    @map("created_by") @db.Uuid
+  createdBy              String    @map("created_by") @db.Uuid
 
-  property        Property                      @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_announcements_property_fkey")
+  property        Property                     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_announcements_property_fkey")
   acknowledgments AnnouncementAcknowledgment[]
 
   @@unique([id, propertyId, organizationId], map: "property_announcements_id_property_key")
@@ -1867,13 +1876,13 @@ model PropertyAnnouncement {
 /// One Stay's answer to one announcement. Append-only for every role, the
 /// owner included; written only by `app.resident_acknowledge_announcement()`.
 model AnnouncementAcknowledgment {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  organizationId   String   @map("organization_id") @db.Uuid
-  propertyId       String   @map("property_id") @db.Uuid
-  announcementId   String   @map("announcement_id") @db.Uuid
-  stayId           String   @map("stay_id") @db.Uuid
-  residentUserId   String   @map("resident_user_id") @db.Uuid
-  acknowledgedAt   DateTime @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  announcementId String   @map("announcement_id") @db.Uuid
+  stayId         String   @map("stay_id") @db.Uuid
+  residentUserId String   @map("resident_user_id") @db.Uuid
+  acknowledgedAt DateTime @default(now()) @map("acknowledged_at") @db.Timestamptz(6)
 
   announcement PropertyAnnouncement @relation(fields: [announcementId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "announcement_acknowledgments_announcement_fkey")
   stay         Stay                 @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "announcement_acknowledgments_stay_fkey")
@@ -2476,21 +2485,21 @@ model HrTimeEntry {
 /// colour never reads them. A row with no colour and no logo is the default
 /// theme; nothing is deleted, a reset empties it.
 model OrganizationBrand {
-  organizationId String   @id @map("organization_id") @db.Uuid
+  organizationId     String   @id @map("organization_id") @db.Uuid
   /// Lower-case `#rrggbb`. The foreground is derived when it is read.
-  primaryColor   String?  @map("primary_color")
+  primaryColor       String?  @map("primary_color")
   /// The name shown in the Workspace header, the Portal, receipts and mail.
-  brandName      String?  @map("brand_name")
+  brandName          String?  @map("brand_name")
   /// A preset NAME mapped to a bundled font; never a URL or CSS (ADR 0081).
-  typographyPreset String @default("geist") @map("typography_preset")
-  emailSenderName String? @map("email_sender_name")
+  typographyPreset   String   @default("geist") @map("typography_preset")
+  emailSenderName    String?  @map("email_sender_name")
   /// Used as `From` only while it sits on a verified domain of the Organization.
-  emailSenderAddress String? @map("email_sender_address")
+  emailSenderAddress String?  @map("email_sender_address")
   /// Allowlisted label overrides per language (`app.terminology_overrides_are_valid`).
-  terminologyJson Json    @default("{}") @map("terminology_json")
-  updatedBy      String   @map("updated_by") @db.Uuid
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  terminologyJson    Json     @default("{}") @map("terminology_json")
+  updatedBy          String   @map("updated_by") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   updater      User                   @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -2561,8 +2570,8 @@ model PropertyBrandOverride {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_brand_overrides_property_fkey")
-  updater      User         @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "property_brand_overrides_property_fkey")
+  updater  User     @relation(fields: [updatedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@map("property_brand_overrides")
 }
@@ -2637,8 +2646,8 @@ model WorkspaceSavedView {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  property     Property     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "workspace_saved_views_property_fkey")
-  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property Property @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "workspace_saved_views_property_fkey")
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 
   @@unique([userId, propertyId, screenSegment, name], map: "workspace_saved_views_name_key", where: raw("archived_at IS NULL"))
   @@index([propertyId, screenSegment], map: "workspace_saved_views_shared_idx", where: raw("(is_shared AND (archived_at IS NULL))"))
@@ -2845,10 +2854,10 @@ model TrGibDocument {
   issuedBy       String    @map("issued_by") @db.Uuid
   issuedAt       DateTime  @default(now()) @map("issued_at") @db.Timestamptz(6)
 
-  series   TrGibSeries         @relation(fields: [seriesId, organizationId, propertyId], references: [id, organizationId, propertyId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_series_fkey")
-  folio    Folio               @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_folio_fkey")
-  issuer   User                @relation("TrGibDocumentIssuer", fields: [issuedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  events   TrGibDocumentEvent[]
+  series TrGibSeries          @relation(fields: [seriesId, organizationId, propertyId], references: [id, organizationId, propertyId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_series_fkey")
+  folio  Folio                @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "tr_gib_documents_folio_fkey")
+  issuer User                 @relation("TrGibDocumentIssuer", fields: [issuedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  events TrGibDocumentEvent[]
 
   @@unique([id, organizationId, propertyId], map: "tr_gib_documents_id_scope_key")
   @@unique([organizationId, documentNumber], map: "tr_gib_documents_number_key")
@@ -3071,9 +3080,9 @@ model CrmCampaign {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_organization_fkey")
-  property     Property?     @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_property_fkey")
-  segment      CrmSegment?   @relation(fields: [segmentId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_segment_fkey")
+  organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_organization_fkey")
+  property     Property?              @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_property_fkey")
+  segment      CrmSegment?            @relation(fields: [segmentId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "crm_campaigns_segment_fkey")
   recipients   CrmCampaignRecipient[]
 
   @@unique([id, organizationId], map: "crm_campaigns_id_organization_key")
@@ -3240,4 +3249,249 @@ model StorefrontLead {
 
   @@index([propertyId, createdAt(sort: Desc)], map: "storefront_leads_property_idx", where: raw("property_id IS NOT NULL"))
   @@map("storefront_leads")
+}
+
+// Payment gateways and distribution (ADR 0084). ranza_app reads these and
+// writes none: every change is a command in migrations 20260916024100 and
+// 20260916024300. payment_gateway_secrets is granted to nobody but its owner.
+
+model ChannelBookingImport {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String            @map("organization_id") @db.Uuid
+  propertyId        String            @map("property_id") @db.Uuid
+  connectionId      String            @map("connection_id") @db.Uuid
+  channelCode       String            @map("channel_code")
+  externalBookingId String            @map("external_booking_id")
+  status            String
+  conflictReason    String?           @map("conflict_reason")
+  unitType          String            @map("unit_type")
+  startsOn          DateTime          @map("starts_on") @db.Date
+  endsOn            DateTime          @map("ends_on") @db.Date
+  quotedTotalMinor  BigInt?           @map("quoted_total_minor")
+  currency          String?           @db.Char(3)
+  reservationId     String?           @unique(map: "channel_booking_imports_reservation_key", where: raw("(reservation_id IS NOT NULL)")) @map("reservation_id") @db.Uuid
+  createdBy         String            @map("created_by") @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @default(now()) @map("updated_at") @db.Timestamptz(6)
+  connection        ChannelConnection @relation(fields: [connectionId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "channel_booking_imports_connection_fkey")
+  reservation       Reservation?      @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "channel_booking_imports_reservation_fkey")
+
+  @@unique([organizationId, channelCode, externalBookingId], map: "channel_booking_imports_channel_booking_key")
+  @@index([connectionId, createdAt(sort: Desc)], map: "channel_booking_imports_connection_idx")
+  @@index([propertyId, createdAt(sort: Desc)], map: "channel_booking_imports_open_conflicts_idx", where: raw("(status = 'conflict'::text)"))
+  @@map("channel_booking_imports")
+}
+
+model ChannelConnection {
+  id                 String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String                 @map("organization_id") @db.Uuid
+  propertyId         String                 @map("property_id") @db.Uuid
+  channelCode        String                 @map("channel_code")
+  externalPropertyId String                 @map("external_property_id")
+  feedUrl            String?                @map("feed_url")
+  defaultRatePlanId  String?                @map("default_rate_plan_id") @db.Uuid
+  syncMode           String                 @default("pull_only") @map("sync_mode")
+  status             String                 @default("disconnected")
+  lastSyncedAt       DateTime?              @map("last_synced_at") @db.Timestamptz(6)
+  lastError          String?                @map("last_error")
+  updatedBy          String                 @map("updated_by") @db.Uuid
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @default(now()) @map("updated_at") @db.Timestamptz(6)
+  imports            ChannelBookingImport[]
+  defaultRatePlan    RatePlan?              @relation(fields: [defaultRatePlanId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "channel_connections_plan_fkey")
+  property           Property               @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "channel_connections_property_fkey")
+  syncLogs           ChannelSyncLog[]
+
+  @@unique([id, propertyId, organizationId], map: "channel_connections_id_property_organization_key")
+  @@unique([organizationId, propertyId, channelCode], map: "channel_connections_property_channel_key")
+  @@map("channel_connections")
+}
+
+model ChannelSyncLog {
+  id             String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String            @map("organization_id") @db.Uuid
+  propertyId     String            @map("property_id") @db.Uuid
+  connectionId   String            @map("connection_id") @db.Uuid
+  direction      String
+  outcome        String
+  recordsCount   Int               @default(0) @map("records_count")
+  importedCount  Int               @default(0) @map("imported_count")
+  conflictCount  Int               @default(0) @map("conflict_count")
+  errorCode      String?           @map("error_code")
+  errorMessage   String?           @map("error_message")
+  createdBy      String            @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  connection     ChannelConnection @relation(fields: [connectionId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "channel_sync_logs_connection_fkey")
+
+  @@index([connectionId, createdAt(sort: Desc)], map: "channel_sync_logs_connection_idx")
+  @@map("channel_sync_logs")
+}
+
+model PaymentGatewayConfig {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId   String                @map("organization_id") @db.Uuid
+  propertyId       String                @map("property_id") @db.Uuid
+  provider         String
+  mode             String                @default("sandbox")
+  displayLabel     String                @map("display_label")
+  publicKey        String?               @map("public_key")
+  merchantId       String?               @map("merchant_id")
+  enabled          Boolean               @default(false)
+  secretsUpdatedAt DateTime?             @map("secrets_updated_at") @db.Timestamptz(6)
+  updatedBy        String                @map("updated_by") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  property         Property              @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_gateway_configs_property_fkey")
+  secrets          PaymentGatewaySecret?
+  intents          PaymentIntent[]
+  webhookEvents    PaymentWebhookEvent[]
+
+  @@unique([id, propertyId, organizationId], map: "payment_gateway_configs_id_property_organization_key")
+  @@unique([organizationId, propertyId, provider], map: "payment_gateway_configs_property_provider_key")
+  @@index([propertyId], map: "payment_gateway_configs_property_idx")
+  @@map("payment_gateway_configs")
+}
+
+model PaymentGatewaySecret {
+  configId               String               @id @map("config_id") @db.Uuid
+  secretKeyEncrypted     String               @map("secret_key_encrypted")
+  webhookSecretEncrypted String               @map("webhook_secret_encrypted")
+  keyVersion             Int                  @default(1) @map("key_version")
+  updatedAt              DateTime             @default(now()) @map("updated_at") @db.Timestamptz(6)
+  config                 PaymentGatewayConfig @relation(fields: [configId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "payment_gateway_secrets_config_fkey")
+
+  @@map("payment_gateway_secrets")
+}
+
+model PaymentIntent {
+  id                    String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String                @map("organization_id") @db.Uuid
+  propertyId            String                @map("property_id") @db.Uuid
+  folioId               String                @map("folio_id") @db.Uuid
+  reservationId         String?               @map("reservation_id") @db.Uuid
+  gatewayConfigId       String                @map("gateway_config_id") @db.Uuid
+  provider              String
+  amountMinor           BigInt                @map("amount_minor")
+  currency              String                @db.Char(3)
+  status                String                @default("created")
+  externalIntentId      String?               @map("external_intent_id")
+  checkoutUrl           String?               @map("checkout_url")
+  idempotencyKey        String                @map("idempotency_key")
+  reconciledFolioLineId String?               @map("reconciled_folio_line_id") @db.Uuid
+  failureCode           String?               @map("failure_code")
+  failureMessage        String?               @map("failure_message")
+  createdBy             String                @map("created_by") @db.Uuid
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @default(now()) @map("updated_at") @db.Timestamptz(6)
+  folio                 Folio                 @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_intents_folio_fkey")
+  gateway               PaymentGatewayConfig  @relation(fields: [gatewayConfigId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_intents_gateway_fkey")
+  reconciledFolioLine   FolioLine?            @relation(fields: [reconciledFolioLineId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "payment_intents_reconciled_line_fkey")
+  reservation           Reservation?          @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_intents_reservation_fkey")
+  webhookEvents         PaymentWebhookEvent[]
+
+  @@unique([id, propertyId, organizationId], map: "payment_intents_id_property_organization_key")
+  @@unique([organizationId, idempotencyKey], map: "payment_intents_organization_idempotency_key")
+  @@unique([provider, externalIntentId], map: "payment_intents_provider_external_key", where: raw("(external_intent_id IS NOT NULL)"))
+  @@index([folioId, createdAt(sort: Desc)], map: "payment_intents_folio_idx")
+  @@index([propertyId, status, createdAt(sort: Desc)], map: "payment_intents_property_status_idx")
+  @@map("payment_intents")
+}
+
+model PaymentWebhookEvent {
+  id                   String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId       String               @map("organization_id") @db.Uuid
+  propertyId           String               @map("property_id") @db.Uuid
+  gatewayConfigId      String               @map("gateway_config_id") @db.Uuid
+  provider             String
+  externalEventId      String               @map("external_event_id")
+  eventType            String               @map("event_type")
+  paymentIntentId      String?              @map("payment_intent_id") @db.Uuid
+  payloadSha256        String               @map("payload_sha256")
+  signatureVerified    Boolean              @map("signature_verified")
+  reconciliationStatus String               @default("received") @map("reconciliation_status")
+  folioLineId          String?              @map("folio_line_id") @db.Uuid
+  errorMessage         String?              @map("error_message")
+  duplicateCount       Int                  @default(0) @map("duplicate_count")
+  receivedAt           DateTime             @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt          DateTime?            @map("processed_at") @db.Timestamptz(6)
+  gateway              PaymentGatewayConfig @relation(fields: [gatewayConfigId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_webhook_events_gateway_fkey")
+  intent               PaymentIntent?       @relation(fields: [paymentIntentId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "payment_webhook_events_intent_fkey")
+  folioLine            FolioLine?           @relation(fields: [folioLineId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "payment_webhook_events_line_fkey")
+
+  @@unique([gatewayConfigId, externalEventId], map: "payment_webhook_events_config_event_key", where: raw("signature_verified"))
+  @@index([paymentIntentId], map: "payment_webhook_events_intent_idx", where: raw("(payment_intent_id IS NOT NULL)"))
+  @@index([propertyId, receivedAt(sort: Desc)], map: "payment_webhook_events_property_received_idx")
+  @@map("payment_webhook_events")
+}
+
+model RatePlan {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId     String              @map("organization_id") @db.Uuid
+  propertyId         String              @map("property_id") @db.Uuid
+  code               String
+  name               String
+  mealBasis          String              @default("room_only") @map("meal_basis")
+  cancellationPolicy String              @default("flexible") @map("cancellation_policy")
+  adjustmentBps      Int                 @default(0) @map("adjustment_bps")
+  currency           String              @db.Char(3)
+  isActive           Boolean             @default(true) @map("is_active")
+  createdBy          String              @map("created_by") @db.Uuid
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime            @default(now()) @map("updated_at") @db.Timestamptz(6)
+  channelConnections ChannelConnection[]
+  property           Property            @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "rate_plans_property_fkey")
+  restrictions       RateRestriction[]
+  rules              RateRule[]
+
+  @@unique([id, propertyId, organizationId], map: "rate_plans_id_property_organization_key")
+  @@unique([organizationId, propertyId, code], map: "rate_plans_property_code_key")
+  @@index([propertyId, isActive], map: "rate_plans_property_active_idx")
+  @@map("rate_plans")
+}
+
+model RateRestriction {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId    String    @map("organization_id") @db.Uuid
+  propertyId        String    @map("property_id") @db.Uuid
+  ratePlanId        String?   @map("rate_plan_id") @db.Uuid
+  unitType          String?   @map("unit_type")
+  startsOn          DateTime  @map("starts_on") @db.Date
+  endsOn            DateTime  @map("ends_on") @db.Date
+  stopSell          Boolean   @default(false) @map("stop_sell")
+  minStayNights     Int?      @map("min_stay_nights")
+  maxStayNights     Int?      @map("max_stay_nights")
+  closedToArrival   Boolean   @default(false) @map("closed_to_arrival")
+  closedToDeparture Boolean   @default(false) @map("closed_to_departure")
+  createdBy         String    @map("created_by") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+  ratePlan          RatePlan? @relation(fields: [ratePlanId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "rate_restrictions_plan_fkey")
+  property          Property  @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "rate_restrictions_property_fkey")
+
+  @@index([propertyId, startsOn, endsOn], map: "rate_restrictions_property_idx")
+  @@map("rate_restrictions")
+}
+
+model RateRule {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  ratePlanId     String   @map("rate_plan_id") @db.Uuid
+  unitType       String?  @map("unit_type")
+  name           String
+  startsOn       DateTime @map("starts_on") @db.Date
+  endsOn         DateTime @map("ends_on") @db.Date
+  daysOfWeek     Int[]    @map("days_of_week") @db.SmallInt
+  ruleKind       String   @map("rule_kind")
+  valueAmount    BigInt   @map("value_amount")
+  priority       Int      @default(100)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  ratePlan       RatePlan @relation(fields: [ratePlanId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "rate_rules_plan_fkey")
+
+  @@index([ratePlanId, isActive, startsOn], map: "rate_rules_plan_idx")
+  @@index([propertyId, startsOn, endsOn], map: "rate_rules_property_idx")
+  @@map("rate_rules")
 }

@@ -604,11 +604,23 @@ select set_eq(
 -- the sweep counts it as a definer and not as a writer, which is why the writers
 -- number rises by eighteen and not nineteen. It is asserted in
 -- platform_procurement.test.sql instead (PR-S1, PR-S3).
+-- Payments and distribution (20260916024000 to 024300, ADR 0084) brought
+-- sixteen, and thirteen write. Every Staff command names current_user_id() and
+-- asks app.payments_reaches() or app.distribution_reaches() before anything
+-- else: configure_payment_gateway(), create_payment_intent() and its three
+-- follow-ons, save_rate_plan(), save_rate_rule(), save_rate_restriction(),
+-- remove_rate_restriction(), save_channel_connection(), record_channel_sync()
+-- and import_channel_booking(). payment_gateway_credentials() reads only, and
+-- hands the application ciphertext. The provider's side has no user: the three
+-- functions a delivery reaches are executable by ranza_worker alone and name
+-- worker_organization_id() before they read or write (reconcile_payment_webhook()
+-- is the one that writes); payment_webhook_organization() lists one id.
+-- quote_stay_rate() and property_revenue_forecast() are invokers.
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  261,
-  'the definer sweep looked at 261 functions; change this number deliberately');
+  277,
+  'the definer sweep looked at 277 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -619,8 +631,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  149,
-  'one hundred and forty-nine of them write, which is what makes the assertion above a test');
+  162,
+  'one hundred and sixty-two of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -1038,8 +1050,16 @@ select set_eq(
         'procurement_post_goods_receipt', 'procurement_post_supplier_return',
         'procurement_record_supplier_invoice', 'procurement_approve_supplier_invoice',
         'procurement_dispute_supplier_invoice', 'procurement_void_supplier_invoice',
-        'procurement_book_invoice_to_ap'],
-  'and they are exactly the two hundred and sixty-one the design gives a reason for');
+        'procurement_book_invoice_to_ap',
+        'configure_payment_gateway', 'payment_gateway_credentials',
+        'create_payment_intent', 'record_payment_intent_checkout',
+        'fail_payment_intent', 'cancel_payment_intent',
+        'payment_webhook_organization', 'payment_gateway_webhook_material',
+        'reconcile_payment_webhook', 'save_rate_plan', 'save_rate_rule',
+        'save_rate_restriction', 'remove_rate_restriction',
+        'save_channel_connection', 'record_channel_sync',
+        'import_channel_booking'],
+  'and they are exactly the two hundred and seventy-seven the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
