@@ -31,6 +31,13 @@ storefront needs `STOREFRONT_HOST` in the host's `.env` (see `.env.example`);
 the compose file refuses to start without it. It is given `ranza_app` alone: no
 credential role and no auth secret.
 
+Webhook signing secrets are encrypted at rest when `WEBHOOK_ENCRYPTION_KEY_V1`
+is set in the host's `.env` (ADR 0085). The compose file hands the same value to
+the workspace, which seals a secret, and to the worker, which opens it to sign a
+delivery; a worker without it sends nothing for an encrypted secret and records
+`secret_unreadable`. There is no rotation yet: changing the key means
+registering each endpoint's secret again.
+
 The Prizic Control Plane (ADR 0070) is a sixth service and is off until the
 host's `.env` sets `COMPOSE_PROFILES=control-plane`, `CONTROL_PLANE_HOST` and
 `RANZA_CONTROL_PLANE_PASSWORD`. `apply.sh` then sets its role's password and

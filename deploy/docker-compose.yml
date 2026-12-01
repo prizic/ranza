@@ -110,6 +110,11 @@ services:
       PORTAL_URL: https://${PORTAL_HOST:?}
       # The address a Property's public page is shared by (ADR 0082).
       STOREFRONT_URL: https://${STOREFRONT_HOST:?}
+      # Encrypts the webhook signing secrets the desk registers (ADR 0085). The
+      # worker that signs deliveries must be given the SAME value, or every
+      # delivery of an encrypted secret fails as secret_unreadable. Empty leaves
+      # secrets stored as before.
+      WEBHOOK_ENCRYPTION_KEY_V1: ${WEBHOOK_ENCRYPTION_KEY_V1:-}
     networks:
       - web
       - internal
@@ -253,6 +258,9 @@ services:
     environment:
       WORKER_DATABASE_URL: postgresql://ranza_worker:${RANZA_WORKER_PASSWORD:?}@db:5432/ranza
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # The same key as the workspace's (ADR 0085): the worker opens the secret
+      # that the workspace sealed. Without it an encrypted secret is not sent.
+      WEBHOOK_ENCRYPTION_KEY_V1: ${WEBHOOK_ENCRYPTION_KEY_V1:-}
     # Not on `web`: nothing routes to it and it listens on nothing (ADR 0016).
     networks:
       - internal

@@ -144,14 +144,14 @@ async function seed(): Promise<void> {
   );
   await exec(
     `insert into public.organizations (id, name, status) values
-       ($1::uuid, 'LY Integration A', 'active'), ($2::uuid, 'LY Integration B', 'active')`,
+       ($1::uuid, 'Integration Org A', 'active'), ($2::uuid, 'Integration Org B', 'active')`,
     ORG,
     OTHER_ORG,
   );
   await exec(
     `insert into public.properties (id, organization_id, name, timezone, currency) values
-       ($1::uuid, $2::uuid, 'LY Integration Hotel', 'Europe/Istanbul', 'TRY'),
-       ($3::uuid, $4::uuid, 'LY Other Hotel', 'Europe/Istanbul', 'TRY')`,
+       ($1::uuid, $2::uuid, 'Integration Hotel A', 'Europe/Istanbul', 'TRY'),
+       ($3::uuid, $4::uuid, 'Integration Hotel B', 'Europe/Istanbul', 'TRY')`,
     PROPERTY,
     ORG,
     OTHER_PROPERTY,
@@ -722,7 +722,7 @@ describe("a booking is not left behind by a refused charge (LY-S3)", () => {
 });
 
 describe("the commands that answer nothing still run through a real connection (LY-S1, LY-S3, LY-S4)", () => {
-  it("LY-S1-04: a tier is removed, and the programme has one fewer", async () => {
+  it("LY-S1-09: a tier is removed, and the programme has one fewer", async () => {
     const code = `tier_${randomUUID().slice(0, 6)}`;
     const tierId = await loyalty.saveTier(OWNER, {
       organizationId: ORG,

@@ -173,7 +173,7 @@ screen and Retry, Retry all, Stop retrying and Mark resolved recording who and w
 `20260916011200_an_organization_registers_a_webhook`,
 [ADR 0045](adr/0045-the-first-integration-is-a-signed-outbound-webhook-the-worker-sends-and-refuses-private-addresses.md),
 [`features/integrations/`](features/integrations/edge-cases.csv)). The choice of
-system, whole-Organization scope, plaintext secret storage and the six events are
+system, whole-Organization scope, plaintext secret storage (sealed at rest when a key is set, ADR 0085) and the six events are
 the owner's to confirm (INT-S1-60, INT-S1-61, INT-DEF-03, INT-DEF-04), as are
 sending from the row an event names and not from its payload (INT-S1-27,
 INT-S1-62, INT-S1-63), one delivery on the wire per endpoint without strict
@@ -204,6 +204,36 @@ copy is unreviewed.
 Not started: Door locks and
 specialized devices · Advanced forecasting beyond the 30, 60 and 90 day figures · Native
 applications only where validated · Public APIs, integration catalog · Reusable
+
+**Loyalty and add-ons, bookable resources, the public API and encrypted webhook
+secrets: built, proposed.** An Organization keeps tiers and an append-only points
+ledger (a balance is a sum and never a column), sells add-ons a Resident asks for
+from the Portal and the desk accepts onto the Stay's Folio for exactly the total
+asked, rents bookable resources by the hour with double booking refused by an
+exclusion constraint, and issues API keys (SHA-256 only, the raw key shown once)
+for a governed REST API under `/api/v1` with a served OpenAPI 3.1.0 document, 401,
+403 and 429, and an `x-request-id` on every answer
+(`packages/ranza/loyalty`, `packages/ranza/resources`,
+`packages/ranza/integrations`, migrations `20260916024500` to `024900`,
+`tests/database/loyalty_resources_and_api.test.sql`,
+`tests/integration/loyalty-resources-api.test.ts`,
+`tests/browser/loyalty-resources-api.spec.ts`,
+[ADR 0085](adr/0085-loyalty-upsells-bookable-resources-public-api-and-webhook-encryption.md),
+rows `LY-*` in [`features/loyalty-resources-api`](features/loyalty-resources-api/edge-cases.csv),
+breaks in its [`sabotage.md`](features/loyalty-resources-api/sabotage.md), all
+proposed). Webhook signing secrets are now sealed at rest with
+`WEBHOOK_ENCRYPTION_KEY_V1` (AES-256-GCM); the workspace and the worker must be
+given the same key, and a secret that cannot be opened is never sent with. This
+supersedes the plaintext storage INT-S1-60 and INT-DEF-03 describe for a
+Property that sets the key. **Missing:** Guest merge does not move points
+(LY-DEF-01), an accepted add-on has no Portal reversal (LY-DEF-02), loyalty is
+organization-wide (LY-DEF-03), key rotation (LY-DEF-05), per-key rate limits
+(LY-DEF-06) and recurring resource bookings (LY-DEF-07).
+
+Not started: External payments · Channel and distribution integrations (and
+messaging, which needs a contract and credentials; KBS and e-Arşiv are above) · Door locks and
+specialized devices · Advanced forecasting and revenue optimization · Native
+applications only where validated · Integration catalog · Reusable
 Platform Module publication **only when a second real product requires it**
 (blueprint 9.9).
 

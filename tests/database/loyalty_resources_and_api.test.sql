@@ -9,7 +9,7 @@
 -- Dates and times are relative to now() and to the Property's own today, never
 -- fixed, so the suite is the same suite on every day it runs.
 begin;
-select plan(220);
+select plan(221);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -397,6 +397,20 @@ select throws_ok(
             'earn', 1000000, 'Forged', 'ly-forged-0001', '1f100000-0000-4000-8000-000000000001')$$,
   '42501', null,
   'LY-S1-22: the runtime role cannot write the ledger directly');
+
+-- The refusal above holds with no grant as well, because the table has no write
+-- policy. Both must hold on their own, so the grant is asked of the catalogue:
+-- were it given, the only thing left between the runtime role and a forged entry
+-- would be a policy somebody can add.
+select is(
+  (select count(*)::integer
+     from information_schema.table_privileges as privilege
+    where privilege.grantee = 'ranza_app'
+      and privilege.table_schema = 'public'
+      and privilege.table_name = 'loyalty_point_ledger'
+      and privilege.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')),
+  0,
+  'LY-S1-22b: the runtime role holds no write grant on the ledger, whatever the policies say');
 
 reset role;
 
