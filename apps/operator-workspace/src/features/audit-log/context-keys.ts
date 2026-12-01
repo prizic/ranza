@@ -220,7 +220,6 @@ export const CONTEXT_KEYS = [
   "minPoints",
   "entryKind",
   "pointsDelta",
-  "priceMinor",
   "viaPortal",
   "resourceKind",
   "resourceId",
