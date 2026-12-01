@@ -27,10 +27,11 @@ const EVIDENCE = path.resolve(
 );
 
 /**
- * A Property with Food and Beverage and Inventory switched on. Food and
- * Beverage is the one Planned screen left; Inventory is built and carries no mark. Given only those, an Owner there reaches few
- * enough pages to be offered chips across the top; given the front office's
- * work as well, the same Owner has a sidebar.
+ * A Property with Food and Beverage and Inventory switched on. Every
+ * destination is built now (Food and Beverage was the last Planned one, ADR
+ * 0077), so what is asserted here is the absence of "Soon". Given only those
+ * two, an Owner there reaches few enough pages to be offered chips across the
+ * top; given the front office's work as well, the same Owner has a sidebar.
  */
 function aPropertyWithPlannedScreens(layout: "chips" | "sidebar"): string {
   const name =
@@ -123,7 +124,7 @@ test("the Workspace sign-in says who can help with a password, in every language
   });
 });
 
-test("a Planned screen says it is not available yet, what comes first, and leads back to Today", async ({
+test("Food and Beverage opens as a built screen, with a way back to Today, in every language", async ({
   page,
   request,
   baseURL,
@@ -135,33 +136,32 @@ test("a Planned screen says it is not available yet, what comes first, and leads
 
   await page.goto(`/en/food-and-beverage?property=${propertyId}`);
   const main = page.locator("main");
-  await expect(main).toContainText("Coming later");
-  await expect(main).toContainText("Not available yet.");
-  await expect(main).toContainText(
-    "come after Inventory is in use and a Guest's Folio can take their charges",
-  );
+  await expect(main.getByRole("tab", { name: "Orders" })).toBeVisible();
+  await expect(main).not.toContainText("Coming later");
+  await expect(main).not.toContainText("Not available yet.");
   await expect(main.locator("a[href*='github']")).toHaveCount(0);
   await page.screenshot({
-    path: path.join(EVIDENCE, "planned-food-and-beverage-en.png"),
+    path: path.join(EVIDENCE, "food-and-beverage-en.png"),
   });
 
-  await main.getByRole("link", { name: "Go to Today" }).click();
+  await page.getByRole("link", { name: "Back" }).first().click();
   await expect(page).toHaveURL(
     new RegExp(`/en/today\\?property=${propertyId}`),
   );
 
-  const lead = { tr: "Henüz kullanılamıyor.", ar: "غير متاح بعد." } as const;
-  for (const [locale, sentence] of Object.entries(lead)) {
+  const tab = { tr: "Siparişler", ar: "الطلبات" } as const;
+  for (const [locale, name] of Object.entries(tab)) {
     await page.goto(`/${locale}/food-and-beverage?property=${propertyId}`);
-    await expect(main).toContainText(sentence);
+    await expect(main.getByRole("tab", { name })).toBeVisible();
+    await expect(main).not.toContainText("Henüz kullanılamıyor.");
   }
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await page.screenshot({
-    path: path.join(EVIDENCE, "planned-food-and-beverage-ar.png"),
+    path: path.join(EVIDENCE, "food-and-beverage-ar.png"),
   });
 });
 
-test("the sidebar and the chips keep the unbuilt destinations and mark them as coming soon", async ({
+test("the sidebar marks no destination as coming soon once every one is built", async ({
   page,
   request,
   baseURL,
@@ -175,7 +175,8 @@ test("the sidebar and the chips keep the unbuilt destinations and mark them as c
   const rail = page.locator("aside nav");
   await expect(
     rail.getByRole("link", { name: /Food & Beverage/ }),
-  ).toContainText("Soon");
+    "Food and Beverage is built, so it carries no mark",
+  ).not.toContainText("Soon");
   await expect(
     rail.getByRole("link", { name: /Inventory/ }),
     "Inventory is built, so it carries no mark",
@@ -184,25 +185,12 @@ test("the sidebar and the chips keep the unbuilt destinations and mark them as c
     rail.getByRole("link", { name: /^Finance/ }),
     "a built destination carries no mark",
   ).not.toContainText("Soon");
-  await page.screenshot({ path: path.join(EVIDENCE, "rail-soon-en.png") });
+  await page.screenshot({ path: path.join(EVIDENCE, "rail-built-en.png") });
 
   await page.goto(`/ar/today?property=${sidebar}`);
   await expect(
     page.locator("aside nav").getByRole("link", { name: /الأطعمة والمشروبات/ }),
-  ).toContainText("قريبًا");
-
-  const chips = aPropertyWithPlannedScreens("chips");
-  await page.context().clearCookies();
-  await anOwnerOf(page, request, baseURL!, chips);
-  await page.goto(`/en/today?property=${chips}`);
-  const row = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(
-    row.getByRole("link", { name: /Food & Beverage/ }),
-  ).toContainText("Soon");
-  await expect(row.getByRole("link", { name: /^Today/ })).not.toContainText(
-    "Soon",
-  );
-  await page.screenshot({ path: path.join(EVIDENCE, "chips-soon-en.png") });
+  ).not.toContainText("قريبًا");
 });
 
 test("the Portal sign-in answers a forgotten password where the Guest is, with no link to a page that says it again", async ({

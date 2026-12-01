@@ -100,6 +100,11 @@ export const PERMISSION_CATALOGUE = [
   "compliance.kbs",
   "compliance.gib",
   "compliance.kvkk",
+  "fnb.view",
+  "fnb.take_orders",
+  "fnb.kitchen",
+  "fnb.manage",
+  "fnb.void_or_discount",
 ] as const;
 
 export type ShippedRole = (typeof SHIPPED_ROLES)[number];
@@ -192,6 +197,11 @@ const MESSAGE_KEYS = {
   "distribution.view": "viewDistribution",
   "distribution.manage": "manageDistribution",
   "distribution.channels": "manageChannels",
+  "fnb.view": "viewFoodAndBeverage",
+  "fnb.take_orders": "takeFoodOrders",
+  "fnb.kitchen": "workTheKitchen",
+  "fnb.manage": "manageFoodAndBeverage",
+  "fnb.void_or_discount": "voidOrDiscountFood",
   "integrations.view": "viewIntegrations",
   "integrations.manage": "manageIntegrations",
   "branding.manage": "manageBranding",
@@ -273,6 +283,11 @@ export const PERMISSION_SECTIONS = [
       "procurement.manage",
       "procurement.approve",
       "procurement.receive",
+      "fnb.view",
+      "fnb.take_orders",
+      "fnb.kitchen",
+      "fnb.manage",
+      "fnb.void_or_discount",
     ],
   },
   {

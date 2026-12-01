@@ -236,6 +236,7 @@ describe("every catalogue parses", () => {
                 permission: "x",
                 permissions: "x",
                 place: "x",
+                plan: "x",
                 emailed: 2,
                 invited: 3,
                 lines: 3,

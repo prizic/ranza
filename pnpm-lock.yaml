@@ -229,6 +229,9 @@ importers:
       '@ranza/folios':
         specifier: workspace:*
         version: link:../../packages/ranza/folios
+      '@ranza/food-and-beverage':
+        specifier: workspace:*
+        version: link:../../packages/ranza/food-and-beverage
       '@ranza/guest-services':
         specifier: workspace:*
         version: link:../../packages/ranza/guest-services
@@ -675,6 +678,12 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+
+  packages/ranza/food-and-beverage:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
 
   packages/ranza/guest-services:
     dependencies:

@@ -18,6 +18,10 @@ import {
   type PaymentsMessages,
 } from "./features/payments/messages";
 import {
+  foodAndBeverageMessages,
+  type FoodAndBeverageMessages,
+} from "./features/food-and-beverage/messages";
+import {
   complianceMessages,
   type ComplianceMessages,
 } from "./features/turkey-pack/messages";
@@ -719,6 +723,11 @@ export interface Messages {
       | "viewDistribution"
       | "manageDistribution"
       | "manageChannels"
+      | "viewFoodAndBeverage"
+      | "takeFoodOrders"
+      | "workTheKitchen"
+      | "manageFoodAndBeverage"
+      | "voidOrDiscountFood"
       | "viewIntegrations"
       | "manageIntegrations"
       | "manageBranding"
@@ -2632,6 +2641,8 @@ export interface Messages {
   hrProduction: HrProductionMessages;
   /** The Turkey pack screen (ADR 0083). */
   compliance: ComplianceMessages;
+  /** The food and beverage screen (ADR 0077). */
+  foodAndBeverage: FoodAndBeverageMessages;
   /** The Today dashboard (docs/features/today-dashboard). */
   dashboard: {
     /** Greeting before noon, followed by the name. */
@@ -5330,6 +5341,15 @@ export const messages: Record<SupportedLocale, Messages> = {
           "Fiyat planlarını, kısıtları, kanalları ve gelir tahminini görme",
         manageDistribution: "Fiyat planlarını, kuralları ve kısıtları yönetme",
         manageChannels: "Kanal bağlantılarını ve eşitlemeyi yönetme",
+        viewFoodAndBeverage:
+          "Yiyecek ve içecek siparişlerini, menüleri ve planları görme",
+        takeFoodOrders:
+          "Sipariş açma, ürün ekleme, mutfağa gönderme ve siparişi kapatma",
+        workTheKitchen:
+          "Mutfak panosundaki fişleri hazırlama, hazır ve servis edildi diye işaretleme",
+        manageFoodAndBeverage:
+          "Satış noktalarını, menüleri, reçeteleri ve öğün planlarını yönetme",
+        voidOrDiscountFood: "Sipariş ya da ürün iptal etme ve indirim uygulama",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
@@ -6468,6 +6488,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
     compliance: complianceMessages.tr,
+    foodAndBeverage: foodAndBeverageMessages.tr,
     dashboard: {
       greetingMorning: "Günaydın,",
       greetingAfternoon: "İyi günler,",
@@ -9433,7 +9454,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Konuk ve sakin talepleri, duyurular ve hizmet takibi.",
       housekeeping: "Oda durumu, temizlik planı ve görev atamaları.",
       "food-and-beverage":
-        "Öğün planları, satış noktaları ve tüketim kayıtları; Stok kullanıma girdikten ve misafirin hesabına ücret işlenebildikten sonra gelecek.",
+        "Siparişler, mutfak panosu, menüler ve reçeteler, öğün planları; siparişi misafirin folyosuna yazma.",
       inventory:
         "Stok hareketleri, sayımlar ve satın alma sonraki bir sürümde yapılacak. Sizin tarafınızda önceden kurulması gereken bir şey yok.",
       procurement:
@@ -10582,6 +10603,13 @@ export const messages: Record<SupportedLocale, Messages> = {
           "See rate plans, restrictions, channels and the forecast",
         manageDistribution: "Manage rate plans, rules and restrictions",
         manageChannels: "Manage channel connections and sync",
+        viewFoodAndBeverage: "See food and beverage orders, menus and plans",
+        takeFoodOrders:
+          "Open orders, add items, send them to the kitchen and settle them",
+        workTheKitchen:
+          "Move tickets on the kitchen board: preparing, ready and served",
+        manageFoodAndBeverage: "Manage outlets, menus, recipes and meal plans",
+        voidOrDiscountFood: "Void an order or an item and apply a discount",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
         manageBranding: "Manage the Organization's brand (colour and logo)",
@@ -11722,6 +11750,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
     compliance: complianceMessages.en,
+    foodAndBeverage: foodAndBeverageMessages.en,
     dashboard: {
       greetingMorning: "Good morning,",
       greetingAfternoon: "Good afternoon,",
@@ -14693,7 +14722,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Guest and Resident requests, announcements and service tracking.",
       housekeeping: "Unit readiness, cleaning schedule and task assignment.",
       "food-and-beverage":
-        "Meal plans, outlets and consumption records come after Inventory is in use and a Guest's Folio can take their charges.",
+        "Orders, the kitchen board, menus and recipes, and meal plans; settling an order onto a Guest's Folio.",
       inventory:
         "Stock movements, counts and procurement are built in a later release. Nothing needs to be set up on your side first.",
       procurement:
@@ -15813,6 +15842,14 @@ export const messages: Record<SupportedLocale, Messages> = {
         viewDistribution: "عرض خطط الأسعار والقيود والقنوات والتوقعات",
         manageDistribution: "إدارة خطط الأسعار والقواعد والقيود",
         manageChannels: "إدارة اتصالات القنوات والمزامنة",
+        viewFoodAndBeverage: "عرض طلبات الأطعمة والمشروبات والقوائم والخطط",
+        takeFoodOrders:
+          "فتح الطلبات وإضافة الأصناف وإرسالها إلى المطبخ وتسديدها",
+        workTheKitchen:
+          "نقل التذاكر في لوحة المطبخ: قيد التحضير وجاهز ومُقدَّم",
+        manageFoodAndBeverage:
+          "إدارة نقاط البيع والقوائم والوصفات وخطط الوجبات",
+        voidOrDiscountFood: "إلغاء طلب أو صنف وتطبيق خصم",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
@@ -16918,6 +16955,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
     compliance: complianceMessages.ar,
+    foodAndBeverage: foodAndBeverageMessages.ar,
     dashboard: {
       greetingMorning: "صباح الخير،",
       greetingAfternoon: "طاب يومك،",
@@ -19843,7 +19881,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       "guest-experience": "طلبات الضيوف والمقيمين والإعلانات ومتابعة الخدمة.",
       housekeeping: "جاهزية الوحدات وجدول التنظيف وتوزيع المهام.",
       "food-and-beverage":
-        "خطط الوجبات والمنافذ وسجلات الاستهلاك تأتي بعد تشغيل المخزون وبعد أن يصبح بالإمكان تسجيل رسومها على حساب الضيف.",
+        "الطلبات ولوحة المطبخ والقوائم والوصفات وخطط الوجبات، وتسجيل الطلب على حساب النزيل.",
       inventory:
         "حركات المخزون والجرد والمشتريات ستُبنى في إصدار لاحق، ولا يلزمك إعداد أي شيء مسبقًا.",
       procurement:

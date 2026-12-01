@@ -1,78 +1,68 @@
 import { notFound } from "next/navigation";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
-import { PlannedScreen } from "@ranza/ui";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { gateOf, screenFor } from "../../../../lib/screens";
+import { setRequestLocale } from "next-intl/server";
+import { gateOf } from "../../../../lib/screens";
+import { FoodAndBeverageView } from "../../../../features/food-and-beverage/components/food-and-beverage-view";
 import { frontDeskProperty } from "../../../../server/front-desk";
-import { ScreenDenied } from "../screen-denied";
-import { HomeButton } from "../workspace-home";
+import {
+  foodAndBeverageViewData,
+  readFnbQuery,
+} from "../../../../server/food-and-beverage-data";
 import {
   requireViewer,
   screenProperties,
   whyDenied,
 } from "../../../../server/viewer";
+import { ScreenDenied } from "../screen-denied";
 
 const SEGMENT = "food-and-beverage";
 
 /**
- * Food And Beverage — a destination with nothing behind it yet.
+ * Food and beverage (blueprint 5.6, ADR 0077): orders at the till, the
+ * kitchen's tickets, what each outlet sells and what it draws from stock, and
+ * the meal plans of the Guests in house.
  *
- * The route is real and the gate is real: a viewer whose Organization is not
- * entitled to it sees the empty state, exactly as they would for a capability
- * that exists. What is missing is the workflow, and blueprint section 13
- * forbids building the tables for one ahead of the workflow that needs them.
- *
- * docs/handover/operator-workspace-screens.md says what this screen must do
- * and what has to exist first.
+ * Gated like every built screen: the Organization must be entitled to it, the
+ * Property must have the capability, and the viewer must hold one of the five
+ * `fnb.*` permissions there. A viewer who fails any of them sees the reason;
+ * the database decides the rest, so a read the gate let through still returns
+ * nothing a role may not see.
  */
-export default async function Page({
+export default async function FoodAndBeveragePage({
   params,
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ property?: string }>;
+  searchParams: Promise<{
+    property?: string;
+    tab?: string;
+    order?: string;
+    outlet?: string;
+  }>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
   setRequestLocale(locale);
   await requireViewer(locale);
 
-  const t = await getTranslations();
-  const screen = screenFor(SEGMENT);
-  if (!screen) notFound();
-
-  // Same gate as every built screen, asked about the Property named in the
-  // address when one is: entitlement is not waived because the workflow is
-  // unfinished, and a Property that has not bought this says so, not "soon"
-  // (audit 2026-11-07, D-11). The Property is written into the address, as it
-  // is on built screens, so the Go to Today button carries one that was checked.
   const search = await searchParams;
   const property = await frontDeskProperty(
-    await screenProperties(gateOf("food-and-beverage")),
+    await screenProperties(gateOf(SEGMENT)),
     search,
     localizeHref(locale, SEGMENT),
   );
+  const data = property
+    ? await foodAndBeverageViewData(property.propertyId, readFnbQuery(search))
+    : null;
 
-  if (!property) {
+  if (!property || !data) {
     return (
       <ScreenDenied
-        denial={await whyDenied(gateOf("food-and-beverage"), search.property)}
+        denial={await whyDenied(gateOf(SEGMENT), search.property)}
         locale={locale}
       />
     );
   }
 
-  return (
-    <PlannedScreen
-      action={<HomeButton locale={locale} />}
-      heading={t("planned")}
-      lead={t("plannedLead")}
-      summary={
-        t.has(`screenSummary.${SEGMENT}`) ? t(`screenSummary.${SEGMENT}`) : ""
-      }
-      title={
-        t.has(`navigation.${SEGMENT}`) ? t(`navigation.${SEGMENT}`) : SEGMENT
-      }
-    />
-  );
+  return <FoodAndBeverageView data={data} locale={locale} />;
 }

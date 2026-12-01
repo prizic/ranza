@@ -152,7 +152,7 @@ test("the audit log's refusal has the same way on as every other", async ({
   await expect(page.getByRole("link", { name: "Go to Today" })).toBeVisible();
 });
 
-test("a Planned screen says it is coming later and sends nobody to a repository", async ({
+test("a screen switched off at the Property sends nobody to a repository", async ({
   page,
   request,
   baseURL,
@@ -160,8 +160,8 @@ test("a Planned screen says it is coming later and sends nobody to a repository"
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signedInAs(page, request, baseURL!, "owner");
-  // The Property has neither switched on; the page answers with its refusal, so
-  // the Planned screen is drawn only where it is open. Asserted on both.
+  // The Property has neither switched on; the page answers with its refusal,
+  // and that refusal names no repository and no handover document.
   await page.goto(`/en/food-and-beverage?property=${testProperty()}`);
   await expect(page.locator("main a[href*='github']")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText("Blueprint");

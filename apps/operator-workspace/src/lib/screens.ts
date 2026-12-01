@@ -142,6 +142,15 @@ export const COMPLIANCE_WORK = [
   "compliance.kvkk",
 ] as const;
 
+/** What the food and beverage screen is for: any one of its five permissions opens it. */
+export const FOOD_AND_BEVERAGE_WORK = [
+  "fnb.view",
+  "fnb.take_orders",
+  "fnb.kitchen",
+  "fnb.manage",
+  "fnb.void_or_discount",
+] as const;
+
 export const ROOM_WORK = [
   ...FRONT_DESK_WORK,
   "accommodation.configure",
@@ -347,12 +356,12 @@ export const SCREENS: Screen[] = [
   {
     segment: "food-and-beverage",
     capability: "food_and_beverage",
-    permission: "configuration.manage",
+    permission: FOOD_AND_BEVERAGE_WORK,
     requires: "food_and_beverage",
     module: "food_and_beverage",
     icon: ChefHat,
     blueprint: "5.6",
-    built: false,
+    built: true,
     section: "operations",
   },
   {

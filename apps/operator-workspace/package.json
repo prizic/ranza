@@ -28,6 +28,7 @@
     "@ranza/direct-booking": "workspace:*",
     "@ranza/distribution": "workspace:*",
     "@ranza/folios": "workspace:*",
+    "@ranza/food-and-beverage": "workspace:*",
     "@ranza/guest-services": "workspace:*",
     "@ranza/guests": "workspace:*",
     "@ranza/housekeeping": "workspace:*",

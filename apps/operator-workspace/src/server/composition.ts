@@ -58,6 +58,7 @@ import { createGuestServicesModule } from "@ranza/guest-services";
 import { createGuestsModule } from "@ranza/guests";
 import { createHousekeepingModule } from "@ranza/housekeeping";
 import { createHrModule } from "@ranza/hr";
+import { createFoodAndBeverageModule } from "@ranza/food-and-beverage";
 import { createTurkeyPackModule } from "@ranza/turkey-pack";
 import { createImportsModule } from "@ranza/imports";
 import { createIntegrationsModule } from "@ranza/integrations";
@@ -312,6 +313,7 @@ function compose() {
       adapters: [createIcalFeedAdapter({ fetch: (url) => fetch(url) })],
       report: reportFailure,
     }),
+    foodAndBeverage: createFoodAndBeverageModule({ db: tenantDb }),
     branding: createBrandingModule({ db: tenantDb, ...withFiles, lookupTxt }),
     dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),
