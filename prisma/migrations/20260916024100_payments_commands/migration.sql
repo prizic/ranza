@@ -527,14 +527,18 @@ comment on function app.payment_webhook_organization(uuid) is
 revoke execute on function app.payment_webhook_organization(uuid) from public, ranza_app, ranza_auth;
 grant execute on function app.payment_webhook_organization(uuid) to ranza_worker;
 
--- What verifying a delivery needs: the provider and the webhook secret's
--- ciphertext. Scoped: a worker transaction for one Organization reads the
+-- What verifying a delivery needs: the provider, the webhook secret's
+-- ciphertext and, for a provider whose notification carries no amount, the key
+-- to ask it what was paid (iyzico). Scoped: a worker transaction for one Organization reads the
 -- gateways of that Organization and no other.
 create function app.payment_gateway_webhook_material(p_config_id uuid)
 returns table (
   out_provider text,
   out_mode text,
   out_property_id uuid,
+  out_public_key text,
+  out_merchant_id text,
+  out_secret_key_encrypted text,
   out_webhook_secret_encrypted text,
   out_key_version integer
 )
@@ -558,14 +562,15 @@ begin
 
   return query
     select config.provider, config.mode, config.property_id,
-           secret.webhook_secret_encrypted, secret.key_version
+           config.public_key, config.merchant_id,
+           secret.secret_key_encrypted, secret.webhook_secret_encrypted, secret.key_version
       from public.payment_gateway_secrets as secret
      where secret.config_id = config.id;
 end;
 $$;
 
 comment on function app.payment_gateway_webhook_material(uuid) is
-  'The webhook secret''s ciphertext of a gateway in the worker''s Organization, so a delivery''s signature can be verified. Executable by the worker role alone (ADR 0084).';
+  'The ciphertext of a gateway''s webhook secret and secret key, in the worker''s Organization, so a delivery''s signature can be verified and, for iyzico, the amount confirmed with the provider. Executable by the worker role alone (ADR 0084).';
 
 revoke execute on function app.payment_gateway_webhook_material(uuid) from public, ranza_app, ranza_auth;
 grant execute on function app.payment_gateway_webhook_material(uuid) to ranza_worker;

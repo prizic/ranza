@@ -223,6 +223,9 @@ importers:
       '@ranza/direct-booking':
         specifier: workspace:*
         version: link:../../packages/ranza/storefront
+      '@ranza/distribution':
+        specifier: workspace:*
+        version: link:../../packages/ranza/distribution
       '@ranza/folios':
         specifier: workspace:*
         version: link:../../packages/ranza/folios
@@ -256,6 +259,9 @@ importers:
       '@ranza/payment-plans':
         specifier: workspace:*
         version: link:../../packages/ranza/payment-plans
+      '@ranza/payments':
+        specifier: workspace:*
+        version: link:../../packages/ranza/payments
       '@ranza/platform-files':
         specifier: workspace:*
         version: link:../../packages/platform/files
@@ -652,6 +658,12 @@ importers:
         specifier: workspace:*
         version: link:../../platform/files
 
+  packages/ranza/distribution:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
   packages/ranza/folios:
     dependencies:
       '@ranza/core':
@@ -762,6 +774,12 @@ importers:
       '@ranza/platform-audit':
         specifier: workspace:*
         version: link:../../platform/audit
+
+  packages/ranza/payments:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
 
   packages/ranza/rates:
     dependencies:
