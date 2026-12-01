@@ -181,9 +181,29 @@ INT-S1-62, INT-S1-63), one delivery on the wire per endpoint without strict
 order (INT-S1-76) and the address a viewer is shown (INT-S1-67). The screen was
 re-audited against UX findings INTEGRATIONS-01 to -12 (RANZ-72).
 
-Not started: External payments · Channel and distribution integrations (and
-messaging, which needs a contract and credentials; KBS and e-Arşiv are above) · Door locks and
-specialized devices · Advanced forecasting and revenue optimization · Native
+**Online payments and distribution: partial, proposed.** A Property with the
+`payments` capability takes a Stripe or iyzico gateway whose keys are stored
+encrypted and never read back, makes a payment link on a Folio, and posts a
+payment to it only when a signed delivery from the provider says the money
+arrived, once however often it is sent. A Property with `distribution` has rate
+plans, seasonal and weekend rules, stop-sell and stay restrictions, a quote the
+screen and the database compute alike, a calendar-feed channel that imports
+bookings atomically and says why it could not take one, and a 30, 60 and 90 day
+revenue forecast. Evidence: `packages/ranza/payments`, `packages/ranza/distribution`,
+`20260916024000…024300`, [ADR 0084](adr/0084-payment-gateways-and-distribution-revenue.md)
+(Proposed), [`features/payments-distribution/`](features/payments-distribution/edge-cases.csv)
+(all rows proposed), `tests/database/payments_and_distribution.test.sql`,
+`tests/integration/payments-and-distribution.test.ts`,
+`tests/browser/payments-and-distribution.spec.ts`, and the red runs in
+[`sabotage.md`](features/payments-distribution/sabotage.md). Not done: an
+adapter for Booking.com, Expedia, Airbnb or Hotels.com (the pass fails visibly
+with `adapter_unavailable`; only a calendar feed is real), billing a Reservation
+from its plan, a refund history per charge, and a check of the iyzico signature
+and Stripe's refund metadata against a live provider. The Turkish and Arabic
+copy is unreviewed.
+
+Not started: Door locks and
+specialized devices · Advanced forecasting beyond the 30, 60 and 90 day figures · Native
 applications only where validated · Public APIs, integration catalog · Reusable
 Platform Module publication **only when a second real product requires it**
 (blueprint 9.9).

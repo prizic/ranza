@@ -324,14 +324,14 @@ select throws_ok(
 
 select is(
   (select (context ->> 'secretsChanged')::boolean from audit.records
-    where action = 'payments.gateway_configured'
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and action = 'payments.gateway_configured'
       and subject_id = (select id from pd_ids where name = 'stripe')),
   true,
   'PG-S2-08: configuring a gateway is audited, and says only that the secrets changed');
 
 select is_empty(
   $$select id from audit.records
-     where action like 'payments.%'
+     where organization_id = 'd1000002-0000-4000-8000-000000000001' and action like 'payments.%'
        and context::text ~* '(sk_test|whsec|plaintext|secret_key|c2VjcmV0|d2Via2V5)'$$,
   'PG-S2-08: no audit record of payments carries a key, a secret or ciphertext');
 
@@ -713,17 +713,18 @@ select is(
 
 select is(
   (select count(*)::int from audit.records
-    where action in ('payments.intent_reconciled', 'payments.intent_refunded', 'payments.webhook_rejected',
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and action in ('payments.intent_reconciled', 'payments.intent_refunded', 'payments.webhook_rejected',
                      'payments.webhook_failed', 'payments.webhook_unmatched', 'payments.intent_unposted')),
   7,
   'PG-S4-13: every delivery that did something, or failed to, is in the audit log');
 select is(
-  (select count(*)::int from outbox.events where event_type = 'payments.intent_succeeded'),
+  (select count(*)::int from outbox.events
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and event_type = 'payments.intent_succeeded'),
   1,
   'PG-S4-13: and the one that posted money published it');
 select is_empty(
   $$select id from audit.records
-     where action like 'payments.%'
+     where organization_id = 'd1000002-0000-4000-8000-000000000001' and action like 'payments.%'
        and context::text ~* '(sk_test|whsec|c2VjcmV0|d2Via2V5|payer|email)'$$,
   'PG-S4-13: none of them carries a secret or anything about the payer');
 
@@ -1035,7 +1036,7 @@ select lives_ok(
   'PG-S6-18: a restriction window is closed by a definer');
 select is(
   (select count(*)::int from audit.records
-    where action = 'distribution.restriction_removed' and subject_id = (select id from pd_ids where name = 'planonly')),
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and action = 'distribution.restriction_removed' and subject_id = (select id from pd_ids where name = 'planonly')),
   1,
   'PG-S6-18: and the audit log remembers it');
 
@@ -1353,10 +1354,10 @@ select is(
   'PG-S8-18: another Organization''s owner reads no connection, import or sync');
 select is(
   (select count(*)::int from audit.records
-    where action in ('distribution.booking_imported', 'distribution.booking_conflicted')
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and action in ('distribution.booking_imported', 'distribution.booking_conflicted')
       and context::text !~* '(ayse|demir|conflict guest|example\.test)'),
   (select count(*)::int from audit.records
-    where action in ('distribution.booking_imported', 'distribution.booking_conflicted')),
+    where organization_id = 'd1000002-0000-4000-8000-000000000001' and action in ('distribution.booking_imported', 'distribution.booking_conflicted')),
   'PG-S8-19: no import audit record names a Guest');
 
 select * from finish();

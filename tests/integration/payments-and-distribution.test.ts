@@ -482,6 +482,28 @@ describe("a provider's notification", () => {
     expect(events!.verified).toBe(1);
   });
 
+  it("different_events_for_one_intent_racing_on_two_connections_leave_one_payment", async () => {
+    // The same event racing is settled by the dedupe index. Two events the
+    // provider sent for one payment pass it, and only the intent's own row
+    // lock and the Folio line's idempotency key stand between them and a second
+    // payment.
+    const folio = await openFolio();
+    const intentId = await newIntent(folio);
+
+    const answers = await Promise.all(
+      [handlerA, handlerB, handlerA, handlerB].map((handle) =>
+        handle({
+          gatewayConfigId: gatewayId,
+          provider: "stripe",
+          ...delivery(intentId),
+        }),
+      ),
+    );
+
+    expect(answers.every((answer) => answer.httpStatus === 200)).toBe(true);
+    expect(await paymentLines(folio)).toBe(1);
+  });
+
   it("with_a_wrong_signature_is_recorded_and_does_nothing", async () => {
     const folio = await openFolio();
     const intentId = await newIntent(folio);

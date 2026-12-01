@@ -48,6 +48,8 @@ packages/
     maintenance/          problems reported and worked, and rooms out of order
     guests/               the people a Reservation and a Stay are for
     crm/                  corporate accounts, consent, segments, campaigns and guest feedback
+    payments/             online card payments: gateways, encrypted keys, signed provider deliveries
+    distribution/         rate plans, seasonal rules, restrictions, channel sync and a revenue forecast
     stays/                Stays, and the Resident access path
     reservations/         Reservations, taking a booking, check-in, check-out
     folios/               the Folio: a Stay's financial record, and its lines
