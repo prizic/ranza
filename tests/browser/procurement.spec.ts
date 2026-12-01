@@ -27,6 +27,7 @@ test.describe.configure({ mode: "serial" });
 
 let propertyId = "";
 let approvedInvoice = "";
+let partlyReceived = "";
 
 test.beforeAll(() => {
   propertyId = testProperty();
@@ -73,7 +74,7 @@ test("a purchase is raised, approved, received into stock and its invoice matche
   await signIn(page);
   await stockTheCatalogue(page, stamp, item, place);
 
-  // PR-S1-01: a supplier is added where the purchaser already is.
+  // PR-S9-01: a supplier is added where the purchaser already is.
   await page.goto(`/en/procurement?property=${propertyId}&tab=suppliers`);
   await page.getByRole("button", { name: "Add a supplier" }).first().click();
   let dialog = page.getByRole("dialog");
@@ -85,7 +86,7 @@ test("a purchase is raised, approved, received into stock and its invoice matche
     page.getByRole("cell", { name: supplier, exact: true }),
   ).toBeVisible();
 
-  // PR-S2-01: the order says who, what, how many and at what price.
+  // PR-S9-01: the order says who, what, how many and at what price.
   await page.getByRole("tab", { name: "Purchase orders" }).click();
   await page
     .getByRole("button", { name: "New purchase order" })
@@ -104,34 +105,34 @@ test("a purchase is raised, approved, received into stock and its invoice matche
   const order = page.getByRole("row").filter({ hasText: supplier });
   await expect(order).toContainText("Draft");
 
-  // PR-S3-06: below no threshold, an order waits for a second person's approval.
+  // PR-S9-01: with no threshold set, an order waits for somebody who may approve it.
   await order.getByRole("button", { name: "Submit" }).click();
   await expect(order).toContainText("Waiting for approval");
   await order.getByRole("button", { name: "Approve" }).click();
   await expect(order).toContainText("Approved");
 
-  // PR-S4-01: goods are received with the quantity that came, reviewed first.
+  // PR-S9-01: goods are received with the quantity that came, reviewed first.
   await page.getByRole("tab", { name: "Goods receiving" }).click();
   const waiting = page.getByRole("row").filter({ hasText: supplier });
   await waiting.getByRole("button", { name: "Receive" }).click();
   dialog = page.getByRole("dialog");
   await choose(dialog, "goods-location", place);
-  await dialog.getByLabel(new RegExp(item)).fill("10");
+  await dialog.getByLabel(new RegExp(item)).fill("4");
   await dialog.locator("#goods-note").fill(`DN-${stamp}`);
   await dialog.getByRole("button", { name: "Review" }).click();
   await expect(dialog.getByText("Check before you confirm")).toBeVisible();
   await dialog.getByRole("button", { name: "Put it in stock" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // PR-S4-02: the same transaction put the rice on the shelf.
+  // PR-S9-01: the same transaction put the rice on the shelf.
   await page.goto(`/en/inventory?property=${propertyId}&tab=stock`);
   const shelf = page
     .getByRole("row")
     .filter({ hasText: item })
     .filter({ hasText: place });
-  await expect(shelf).toContainText("10 kg");
+  await expect(shelf).toContainText("4 kg");
 
-  // PR-S6-01: an invoice for more than arrived is held for a reason.
+  // PR-S9-01: an invoice for more than arrived is held for a reason.
   await page.goto(`/en/procurement?property=${propertyId}&tab=invoices`);
   await page.getByRole("button", { name: "Record an invoice" }).first().click();
   dialog = page.getByRole("dialog");
@@ -156,12 +157,13 @@ test("a purchase is raised, approved, received into stock and its invoice matche
   await expect(invoice).toContainText("Approved for payment");
 
   approvedInvoice = `INV-${stamp}`;
+  partlyReceived = supplier;
 });
 
 test("an invoice is sent to payables only by someone who keeps the books", async ({
   page,
 }) => {
-  // PR-S6-06: a Manager may approve but is refused by finance, and is told why.
+  // PR-S9-06: a Manager may approve but is refused by finance, and is told why.
   await signIn(page);
   await page.goto(`/en/procurement?property=${propertyId}&tab=invoices`);
   let invoice = page.getByRole("row").filter({ hasText: approvedInvoice });
@@ -173,7 +175,7 @@ test("an invoice is sent to payables only by someone who keeps the books", async
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
 
-  // PR-S6-09: the Owner sends it, once, after a review.
+  // PR-S9-06: the Owner sends it, once, after a review.
   await page.context().clearCookies();
   await signIn(page, OWNER_EMAIL);
   await page.goto(`/en/procurement?property=${propertyId}&tab=invoices`);
@@ -193,7 +195,7 @@ test("a role that may only read sees no buttons that change anything", async ({
   request,
   baseURL,
 }) => {
-  // PR-S1-13: view reads; every button that writes is not drawn.
+  // PR-S9-02: view reads; every button that writes is not drawn.
   const reader = await aStaffMemberHolding(request, baseURL!, propertyId, [
     "procurement.view",
   ]);
@@ -232,6 +234,20 @@ test("a role that may only receive reads the screen and is offered no purchasing
   await expect(
     page.getByText("You can read procurement here but not change it"),
   ).toHaveCount(0);
+
+  // PR-S9-03: receiving also posts stock, so a receiver who cannot read the
+  // locations is told what is missing rather than shown an empty picker.
+  await page.getByRole("tab", { name: "Goods receiving" }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: partlyReceived })
+    .getByRole("button", { name: "Receive" })
+    .click();
+  await expect(
+    page
+      .getByRole("dialog")
+      .getByText("There is no stock location you can put goods into"),
+  ).toBeVisible();
 });
 
 test("a role with no procurement permission is told so", async ({
@@ -239,6 +255,7 @@ test("a role with no procurement permission is told so", async ({
   request,
   baseURL,
 }) => {
+  // PR-S9-04: the page says the role cannot open it rather than showing nothing.
   const outsider = await aStaffMemberHolding(request, baseURL!, propertyId, [
     "housekeeping.update_status",
   ]);
@@ -268,6 +285,7 @@ test("the screen reads in Turkish and in Arabic, mirrored", async ({
 test("the tab lives in the address and what is not understood means the first tab", async ({
   page,
 }) => {
+  // PR-S9-05: a link is a view, and what is not understood means the first tab.
   await signIn(page);
   await page.goto(`/en/procurement?property=${propertyId}&tab=nonsense`);
   await expect(

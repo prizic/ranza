@@ -191,6 +191,8 @@ export const tr: ProcurementMessages = {
     review: "İncele",
     confirmReceipt: "Stoğa al",
     confirmReturn: "Geri gönder",
+    noLocations:
+      "Malı koyabileceğiniz bir stok konumu yok. Mal kabul stoğa da işlediği için rolünüzün “{permission}” yetkisi ve Mülkün Stok bölümünde bir konumu olmalı.",
     confirmTitle: "Onaylamadan önce kontrol edin",
     cannotBeEdited:
       "Bu, stok defterine yazılır ve düzenlenemez. Hata, ters hareketle düzeltilir.",

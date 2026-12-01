@@ -195,6 +195,8 @@ export const en = {
     review: "Review",
     confirmReceipt: "Put it in stock",
     confirmReturn: "Send it back",
+    noLocations:
+      "There is no stock location you can put goods into. Receiving also posts stock, so your role needs “{permission}” and the Property needs a location under Inventory.",
     confirmTitle: "Check before you confirm",
     cannotBeEdited:
       "This is recorded in the stock ledger and cannot be edited. A mistake is answered by the opposite movement.",

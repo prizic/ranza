@@ -162,3 +162,12 @@ Postgres refuses to truncate `inventory.movements` before inventory's own
 trigger can answer. `INV-S2-16` in `platform_inventory.test.sql` now names the
 two referencing tables in its `truncate`, which asks the question it always
 meant to: whether the ledger's own trigger refuses.
+
+One sabotage did not show red on its own, and the record says so. Granting
+INSERT on `procurement.suppliers` to `ranza_app` fails `PR-S1-15` (the privilege
+list) and leaves `PR-S1-13` (a direct insert is refused) green, because the
+table's forced row-level security has no INSERT policy and refuses the row
+anyway. The two diverge only when both a grant and a permissive policy exist:
+that sabotage turns `PR-S1-13` red, with `PR-S1-05` and `PR-S1-09` beside it.
+Either guard alone holds the line; `PR-S1-15` is the one that catches a stray
+grant.

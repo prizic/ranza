@@ -78,6 +78,7 @@ export function GoodsDialog({
   onDone: (kind: GoodsKind) => void;
 }) {
   const t = useTranslations("procurement");
+  const permissionNames = useTranslations("staff.permissions");
   const unitLabel = useUnitLabel();
   const pickers = usePickerLabels(t("receiving.chooseLocation"));
   const [outcome, act, pending] = useActionState<ProcurementOutcome, FormData>(
@@ -223,13 +224,21 @@ export function GoodsDialog({
                   labelFor="goods-location"
                   title={t("receiving.location")}
                 >
-                  <Combobox
-                    id="goods-location"
-                    labels={pickers}
-                    onValueChange={setLocationId}
-                    options={locationOptions}
-                    value={locationId}
-                  />
+                  {locationOptions.length === 0 ? (
+                    <DialogNotice>
+                      {t("receiving.noLocations", {
+                        permission: permissionNames("manageInventory"),
+                      })}
+                    </DialogNotice>
+                  ) : (
+                    <Combobox
+                      id="goods-location"
+                      labels={pickers}
+                      onValueChange={setLocationId}
+                      options={locationOptions}
+                      value={locationId}
+                    />
+                  )}
                 </DialogSection>
                 {returning ? (
                   <DialogSection
