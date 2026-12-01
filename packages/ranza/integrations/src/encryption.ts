@@ -23,9 +23,7 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
 export type SecretUnreadableReason =
-  | "no_key"
-  | "malformed"
-  | "authentication_failed";
+  "no_key" | "malformed" | "authentication_failed";
 
 /**
  * A stored secret that cannot be turned back into the one that signs. Carries

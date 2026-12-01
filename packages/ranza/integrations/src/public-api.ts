@@ -30,7 +30,10 @@ export type RateBucket = "read" | "write";
 export class PublicApiRefusedError extends Error {
   readonly reason: "key_refused" | "bad_request";
 
-  constructor(reason: "key_refused" | "bad_request", options?: { cause?: unknown }) {
+  constructor(
+    reason: "key_refused" | "bad_request",
+    options?: { cause?: unknown },
+  ) {
     super(`the public API call was refused: ${reason}`, options);
     this.name = "PublicApiRefusedError";
     this.reason = reason;
@@ -165,11 +168,16 @@ export type CreateReservationResult =
     }
   | {
       readonly outcome:
-        | "unavailable"
-        | "not_found"
-        | "idempotency_conflict"
-        | "price_changed";
+        "unavailable" | "not_found" | "idempotency_conflict" | "price_changed";
     };
+
+/** A column that must be there once the answer is "booked"; its absence is a fault. */
+function need<T>(value: T | null, column: string): T {
+  if (value === null) {
+    throw new Error(`the booking answered without ${column}`);
+  }
+  return value;
+}
 
 export function createPublicApi({ db }: { readonly db: PrismaClient }) {
   return {
@@ -187,15 +195,21 @@ export function createPublicApi({ db }: { readonly db: PrismaClient }) {
     },
 
     properties: (keyHash: string): Promise<ApiProperty[]> =>
-      refusing(() =>
-        db.$queryRaw<ApiProperty[]>`
+      refusing(
+        () =>
+          db.$queryRaw<ApiProperty[]>`
           select property_id as "propertyId", name, timezone, currency, status
             from app.public_api_properties(${keyHash})`,
       ),
 
     availability: (
       keyHash: string,
-      query: { propertyId: string; startsOn: string; endsOn: string; guests: number },
+      query: {
+        propertyId: string;
+        startsOn: string;
+        endsOn: string;
+        guests: number;
+      },
     ): Promise<ApiAvailability[]> =>
       refusing(async () => {
         const rows = await db.$queryRaw<
@@ -244,7 +258,8 @@ export function createPublicApi({ db }: { readonly db: PrismaClient }) {
           ...row,
           startsOn: row.startsOn.toISOString().slice(0, 10),
           endsOn: row.endsOn.toISOString().slice(0, 10),
-          nightlyMinor: row.nightlyMinor === null ? null : money(row.nightlyMinor),
+          nightlyMinor:
+            row.nightlyMinor === null ? null : money(row.nightlyMinor),
         }));
       });
     },
@@ -287,15 +302,15 @@ export function createPublicApi({ db }: { readonly db: PrismaClient }) {
         return {
           outcome: "booked",
           replayed: row.replayed ?? false,
-          reservationId: row.reservationId!,
+          reservationId: need(row.reservationId, "reservation_id"),
           reference: row.reference,
-          status: row.status!,
-          startsOn: row.startsOn!.toISOString().slice(0, 10),
-          endsOn: row.endsOn!.toISOString().slice(0, 10),
-          nights: row.nights!,
-          nightlyMinor: money(row.nightlyMinor!),
-          totalMinor: money(row.totalMinor!),
-          currency: row.currency!,
+          status: need(row.status, "status"),
+          startsOn: need(row.startsOn, "starts_on").toISOString().slice(0, 10),
+          endsOn: need(row.endsOn, "ends_on").toISOString().slice(0, 10),
+          nights: need(row.nights, "nights"),
+          nightlyMinor: money(need(row.nightlyMinor, "nightly_minor")),
+          totalMinor: money(need(row.totalMinor, "total_minor")),
+          currency: need(row.currency, "currency"),
         };
       }),
 

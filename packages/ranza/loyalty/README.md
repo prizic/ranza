@@ -38,9 +38,22 @@ import { createLoyaltyModule } from "@ranza/loyalty";
 
 const loyalty = createLoyaltyModule({ db }); // ranza_app, never a privileged role
 
-await loyalty.recordPoints(userId, { guestId, propertyId, entryKind: "earn", pointsDelta: 600, reason, idempotencyKey });
+await loyalty.recordPoints(userId, {
+  guestId,
+  propertyId,
+  entryKind: "earn",
+  pointsDelta: 600,
+  reason,
+  idempotencyKey,
+});
 await loyalty.decideOrder(userId, orderId, "approved");
-await loyalty.residentRequest(userId, { stayId, offerId, quantity: 2, note: null, requestKey });
+await loyalty.residentRequest(userId, {
+  stayId,
+  offerId,
+  quantity: 2,
+  note: null,
+  requestKey,
+});
 ```
 
 A refusal is a `LoyaltyRefusedError` with a `reason`; the database's SQLSTATE is

@@ -14,11 +14,7 @@ export type OfferCategory = (typeof OFFER_CATEGORIES)[number];
 
 /** `upsell_orders.status`. */
 export type OrderStatus =
-  | "requested"
-  | "approved"
-  | "fulfilled"
-  | "declined"
-  | "cancelled";
+  "requested" | "approved" | "fulfilled" | "declined" | "cancelled";
 
 /** What a Staff Member decides about a requested order. */
 export type OrderDecision = "approved" | "fulfilled" | "declined";

@@ -53,7 +53,9 @@ function sqlStatesOf(error: unknown): readonly string[] {
 
 function refusal(error: unknown): Error {
   const states = sqlStatesOf(error);
-  const known = LOYALTY_REFUSALS.find(([sqlState]) => states.includes(sqlState));
+  const known = LOYALTY_REFUSALS.find(([sqlState]) =>
+    states.includes(sqlState),
+  );
   if (known) return new LoyaltyRefusedError(known[1], { cause: error });
   return error instanceof Error ? error : new Error(String(error));
 }
@@ -67,7 +69,8 @@ function whole(field: string, value: number, min: number, max: number): number {
 
 function text(field: string, value: string, max: number): string {
   const trimmed = value.trim();
-  if (trimmed === "" || trimmed.length > max) throw new LoyaltyInputError(field);
+  if (trimmed === "" || trimmed.length > max)
+    throw new LoyaltyInputError(field);
   return trimmed;
 }
 
@@ -89,6 +92,12 @@ function requestKey(field: string, value: string): string {
     throw new LoyaltyInputError(field);
   }
   return trimmed;
+}
+
+/** The row a statement is known to return; its absence is a fault, not a refusal. */
+function present<T>(row: T | undefined): T {
+  if (row === undefined) throw new Error("the statement returned no row");
+  return row;
 }
 
 const asNumber = (value: bigint | number): number => Number(value);
@@ -145,7 +154,12 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       const code = text("code", input.code, 32);
       const name = text("name", input.name, 80);
       const minPoints = whole("minPoints", input.minPoints, 0, 100_000_000);
-      const earn = whole("earnPointsPer100Minor", input.earnPointsPer100Minor, 0, 1_000);
+      const earn = whole(
+        "earnPointsPer100Minor",
+        input.earnPointsPer100Minor,
+        0,
+        1_000,
+      );
       const perk = optionalText("perkSummary", input.perkSummary, 200);
       const sortOrder = whole("sortOrder", input.sortOrder, 0, 1_000);
       return inContext(userId, async (tx) => {
@@ -153,7 +167,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
           select app.save_loyalty_tier(
                    ${input.organizationId}::uuid, ${code}, ${name}, ${minPoints}::int,
                    ${earn}::int, ${perk}, ${sortOrder}::int) as id`;
-        return row!.id;
+        return present(row).id;
       });
     },
 
@@ -175,8 +189,10 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       const term = search?.trim() ?? "";
       if (term.length > SEARCH_MAX) throw new LoyaltyInputError("search");
       const bounded = whole("limit", limit, 1, 200);
-      return inContext(userId, (tx) =>
-        tx.$queryRaw<GuestBalance[]>`
+      return inContext(
+        userId,
+        (tx) =>
+          tx.$queryRaw<GuestBalance[]>`
           select guest.id as "guestId", guest.full_name as "fullName",
                  held.balance::int as balance,
                  tier.code as "tierCode", tier.name as "tierName"
@@ -209,8 +225,10 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       limit: number,
     ): Promise<LedgerEntry[]> => {
       const bounded = whole("limit", limit, 1, 200);
-      return inContext(userId, (tx) =>
-        tx.$queryRaw<LedgerEntry[]>`
+      return inContext(
+        userId,
+        (tx) =>
+          tx.$queryRaw<LedgerEntry[]>`
           select id, entry_kind as "entryKind", points_delta as "pointsDelta",
                  reason, property_id as "propertyId", created_at as "createdAt"
             from public.loyalty_point_ledger
@@ -225,7 +243,12 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       input: PointsInput,
     ): Promise<PointsRecorded> => {
       const reason = text("reason", input.reason, REASON_MAX);
-      const delta = whole("pointsDelta", input.pointsDelta, -10_000_000, 10_000_000);
+      const delta = whole(
+        "pointsDelta",
+        input.pointsDelta,
+        -10_000_000,
+        10_000_000,
+      );
       const key = requestKey("idempotencyKey", input.idempotencyKey);
       return inContext(userId, async (tx) => {
         const [row] = await tx.$queryRaw<
@@ -242,7 +265,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
             from app.loyalty_record_points(
                    ${input.guestId}::uuid, ${input.propertyId}::uuid, null::uuid,
                    ${input.entryKind satisfies EntryKind}, ${delta}::int, ${reason}, ${key})`;
-        return row!;
+        return present(row);
       });
     },
 
@@ -276,7 +299,9 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       const code = text("code", input.code, 40);
       const price = whole("priceMinor", input.priceMinor, 1, 1_000_000_000);
       if (
-        input.titleTr === null && input.titleEn === null && input.titleAr === null
+        input.titleTr === null &&
+        input.titleEn === null &&
+        input.titleAr === null
       ) {
         throw new LoyaltyInputError("title");
       }
@@ -292,7 +317,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
                    ${optionalText("descriptionAr", input.descriptionAr, 400)},
                    ${price}::bigint, ${input.currency}, ${input.category satisfies OfferCategory},
                    ${input.isActive}) as id`;
-        return row!.id;
+        return present(row).id;
       });
     },
 
@@ -338,7 +363,12 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
 
     createOrder: async (
       userId: string,
-      input: { stayId: string; offerId: string; quantity: number; note: string | null },
+      input: {
+        stayId: string;
+        offerId: string;
+        quantity: number;
+        note: string | null;
+      },
     ): Promise<string> => {
       const quantity = whole("quantity", input.quantity, 1, 20);
       return inContext(userId, async (tx) => {
@@ -346,7 +376,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
           select app.create_upsell_order(
                    ${input.stayId}::uuid, ${input.offerId}::uuid, ${quantity}::int,
                    ${optionalText("note", input.note, 200)}) as id`;
-        return row!.id;
+        return present(row).id;
       });
     },
 
@@ -362,10 +392,13 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
           select order_id as "orderId", order_status as status,
                  folio_line_id as "folioLineId"
             from app.decide_upsell_order(${orderId}::uuid, ${decision})`;
-        return { ...row!, status: row!.status as OrderStatus };
+        return { ...present(row), status: present(row).status as OrderStatus };
       }),
 
-    residentOffers: (userId: string, stayId: string): Promise<ResidentOffer[]> =>
+    residentOffers: (
+      userId: string,
+      stayId: string,
+    ): Promise<ResidentOffer[]> =>
       inContext(userId, async (tx) => {
         const rows = await tx.$queryRaw<
           (Omit<ResidentOffer, "priceMinor"> & { priceMinor: bigint })[]
@@ -383,7 +416,10 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
         }));
       }),
 
-    residentOrders: (userId: string, stayId: string): Promise<ResidentOrder[]> =>
+    residentOrders: (
+      userId: string,
+      stayId: string,
+    ): Promise<ResidentOrder[]> =>
       inContext(userId, async (tx) => {
         const rows = await tx.$queryRaw<
           (Omit<ResidentOrder, "totalMinor" | "status"> & {
@@ -417,7 +453,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
             from app.resident_request_upsell(
                    ${input.stayId}::uuid, ${input.offerId}::uuid, ${quantity}::int,
                    ${optionalText("note", input.note, 200)}, ${key})`;
-        return row!;
+        return present(row);
       });
     },
 

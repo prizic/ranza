@@ -9,7 +9,7 @@
 -- Dates and times are relative to now() and to the Property's own today, never
 -- fixed, so the suite is the same suite on every day it runs.
 begin;
-select plan(196);
+select plan(220);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -22,7 +22,7 @@ select plan(196);
 --   S  Subscription suspended.   X  the Organization itself suspended.
 -- Users: 01 owner of A, 02 front desk of A, 03 owner of B, 04 to 08 Residents
 -- of A (see the Stays), 09 owner of N, 0a owner of S, 0b owner of X, 0c a
--- manager of A.
+-- manager of A, 0d a manager of A assigned to Property Two alone.
 insert into public.users (id, email) values
   ('1f100000-0000-4000-8000-000000000001', 'ly-owner-a@example.test'),
   ('1f100000-0000-4000-8000-000000000002', 'ly-desk-a@example.test'),
@@ -35,7 +35,8 @@ insert into public.users (id, email) values
   ('1f100000-0000-4000-8000-000000000009', 'ly-owner-n@example.test'),
   ('1f100000-0000-4000-8000-00000000000a', 'ly-owner-s@example.test'),
   ('1f100000-0000-4000-8000-00000000000b', 'ly-owner-x@example.test'),
-  ('1f100000-0000-4000-8000-00000000000c', 'ly-manager-a@example.test');
+  ('1f100000-0000-4000-8000-00000000000c', 'ly-manager-a@example.test'),
+  ('1f100000-0000-4000-8000-00000000000d', 'ly-manager-two@example.test');
 
 insert into public.organizations (id, name, status) values
   ('1f200000-0000-4000-8000-00000000000a', 'LY Org A', 'active'),
@@ -83,10 +84,14 @@ insert into public.organization_memberships
   ('1f200000-0000-4000-8000-00000000000a', '1f100000-0000-4000-8000-000000000001', 'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
   ('1f200000-0000-4000-8000-00000000000a', '1f100000-0000-4000-8000-000000000002', 'front_desk', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
   ('1f200000-0000-4000-8000-00000000000a', '1f100000-0000-4000-8000-00000000000c', 'manager', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
+  ('1f200000-0000-4000-8000-00000000000a', '1f100000-0000-4000-8000-00000000000d', 'manager', '00000000-0000-0000-0000-000000000000', 'assigned_properties'),
   ('1f200000-0000-4000-8000-00000000000b', '1f100000-0000-4000-8000-000000000003', 'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
   ('1f200000-0000-4000-8000-00000000000c', '1f100000-0000-4000-8000-000000000009', 'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
   ('1f200000-0000-4000-8000-00000000000d', '1f100000-0000-4000-8000-00000000000a', 'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide'),
   ('1f200000-0000-4000-8000-00000000000e', '1f100000-0000-4000-8000-00000000000b', 'owner', '00000000-0000-0000-0000-000000000000', 'organization_wide');
+
+insert into public.property_assignments (property_id, organization_id, user_id) values
+  ('1f300000-0000-4000-8000-0000000000a2', '1f200000-0000-4000-8000-00000000000a', '1f100000-0000-4000-8000-00000000000d');
 
 insert into public.accommodation_units
   (id, property_id, organization_id, name, unit_type, capacity) values
@@ -469,6 +474,13 @@ insert into public.upsell_offers
   (organization_id, property_id, code, title_en, price_minor, currency, category, created_by)
 values ('1f200000-0000-4000-8000-00000000000a', '1f300000-0000-4000-8000-0000000000a2',
         'spa_two', 'Spa at Two', 90000, 'TRY', 'amenity', '1f100000-0000-4000-8000-000000000001');
+-- The ids are captured here, as the owner of the table, because a Resident
+-- reads no offer from it: a lookup made while acting as one returns NULL, and a
+-- refusal for "no such offer" would then pass for the reason under test.
+create temp table ly_offers as
+  select code, id from public.upsell_offers
+   where organization_id = '1f200000-0000-4000-8000-00000000000a';
+grant select on ly_offers to ranza_app;
 set local role ranza_app;
 select app.set_request_context('1f100000-0000-4000-8000-000000000001');
 create temp table ly_orders (name text primary key, id uuid);
@@ -476,7 +488,7 @@ grant select, insert on ly_orders to ranza_app;
 
 insert into ly_orders
 select 'late_s1', app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-         (select id from public.upsell_offers where code = 'late_out'), 2, 'For two rooms');
+         (select id from ly_offers where code = 'late_out'), 2, 'For two rooms');
 
 select is(
   (select unit_price_minor::text || '/' || total_minor::text || '/' || status
@@ -490,22 +502,22 @@ select is(
 
 select throws_ok(
   $$select app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-      (select id from public.upsell_offers where code = 'old_deal'), 1, null)$$,
+      (select id from ly_offers where code = 'old_deal'), 1, null)$$,
   'RZY07', null,
   'LY-S2-05: an offer that is switched off cannot be sold');
 select throws_ok(
   $$select app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-      (select id from public.upsell_offers where code = 'spa_two'), 1, null)$$,
+      (select id from ly_offers where code = 'spa_two'), 1, null)$$,
   'RZY07', null,
   'LY-S2-05: nor an offer of another Property');
 select throws_ok(
   $$select app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-      (select id from public.upsell_offers where code = 'late_out'), 21, null)$$,
+      (select id from ly_offers where code = 'late_out'), 21, null)$$,
   'RZY01', null,
   'LY-S2-05: nor more than twenty of it');
 select throws_ok(
   $$select app.create_upsell_order('1f700000-0000-4000-8000-000000000004',
-      (select id from public.upsell_offers where code = 'late_out'), 1, null)$$,
+      (select id from ly_offers where code = 'late_out'), 1, null)$$,
   'RZY07', null,
   'LY-S2-06: a Stay that has left cannot be sold to');
 
@@ -559,10 +571,39 @@ select throws_ok(
   'RZY05', null,
   'LY-S2-11: a fulfilled order cannot be declined');
 
+reset role;
+select is(
+  (select count(*)::int from audit.records
+    where action = 'upsell.order_decided'
+      and subject_id = (select id from ly_orders where name = 'late_s1')),
+  2,
+  'LY-S2-10: each decision is in the audit record once: approved and fulfilled, and the repeat of the approval left none');
+select is(
+  (select count(*)::int from outbox.events
+    where event_type = 'upsell.order_decided'
+      and payload ->> 'orderId' = (select id::text from ly_orders where name = 'late_s1')),
+  2,
+  'LY-S2-10: and each is published once');
+select is(
+  (select string_agg(distinct key, ',' order by key)
+     from audit.records, lateral jsonb_object_keys(context) as key
+    where action = 'upsell.order_decided'
+      and subject_id = (select id from ly_orders where name = 'late_s1')),
+  'from,to,totalMinor',
+  'LY-S2-10: the audit record holds the two statuses and the amount and nothing the guest wrote');
+select is(
+  (select string_agg(distinct key, ',' order by key)
+     from outbox.events, lateral jsonb_object_keys(payload) as key
+    where event_type = 'upsell.order_decided'
+      and payload ->> 'orderId' = (select id::text from ly_orders where name = 'late_s1')),
+  'currency,offerId,orderId,propertyId,status,stayId,totalMinor',
+  'LY-S2-10: the event holds ids, the status and the amount: no name and no note');
+set local role ranza_app;
+
 -- Fulfilled straight from requested also charges, once
 insert into ly_orders
 select 'breakfast_s1', app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-         (select id from public.upsell_offers where code = 'breakfast'), 3, null);
+         (select id from ly_offers where code = 'breakfast'), 3, null);
 select is(
   (select order_status from app.decide_upsell_order((select id from ly_orders where name = 'breakfast_s1'), 'fulfilled')),
   'fulfilled',
@@ -576,7 +617,7 @@ select is(
 -- Declined and cancelled orders charge nothing
 insert into ly_orders
 select 'declined_s1', app.create_upsell_order('1f700000-0000-4000-8000-000000000001',
-         (select id from public.upsell_offers where code = 'breakfast'), 1, null);
+         (select id from ly_offers where code = 'breakfast'), 1, null);
 select is(
   (select folio_line_id::text from app.decide_upsell_order((select id from ly_orders where name = 'declined_s1'), 'declined')),
   null,
@@ -597,7 +638,7 @@ select throws_ok(
 -- No open Folio: not yet arrived, and closed
 insert into ly_orders
 select 'reserved_s3', app.create_upsell_order('1f700000-0000-4000-8000-000000000003',
-         (select id from public.upsell_offers where code = 'breakfast'), 1, null);
+         (select id from ly_offers where code = 'breakfast'), 1, null);
 select throws_ok(
   $$select app.decide_upsell_order((select id from ly_orders where name = 'reserved_s3'), 'approved')$$,
   'RZY06', null,
@@ -608,7 +649,7 @@ select is(
   'LY-S2-15: and the order stays asked for');
 insert into ly_orders
 select 'closed_s5', app.create_upsell_order('1f700000-0000-4000-8000-000000000005',
-         (select id from public.upsell_offers where code = 'breakfast'), 1, null);
+         (select id from ly_offers where code = 'breakfast'), 1, null);
 select throws_ok(
   $$select app.decide_upsell_order((select id from ly_orders where name = 'closed_s5'), 'approved')$$,
   'RZY06', null,
@@ -639,9 +680,9 @@ select is(
   'breakfast,late_out',
   'LY-S2-20: a Resident sees the active add-ons of their own Property, and not a switched-off one');
 select is(
-  (select count(*)::int from app.resident_upsell_offers('1f700000-0000-4000-8000-000000000002')),
+  (select count(*)::int from app.resident_upsell_offers('1f700000-0000-4000-8000-000000000005')),
   0,
-  'LY-S2-21: and a Stay that is not theirs shows them nothing');
+  'LY-S2-21: a Stay that is not theirs, at the same Property and with the same offers on, shows them nothing: only ownership explains it');
 select is((select count(*)::int from public.upsell_offers), 0,
   'LY-S2-22: a Resident reads no offer straight from the table');
 select is((select count(*)::int from public.upsell_orders), 0,
@@ -678,9 +719,24 @@ select throws_ok(
       5, null, 'ly-resident-req-0001')$$,
   'RZY04', null,
   'LY-S2-24: and a different request under it is refused');
+reset role;
+select is(
+  (select count(*)::int from audit.records
+    where action = 'upsell.order_requested'
+      and subject_id = (select id from ly_resident where name = 'first')
+      and context ->> 'viaPortal' = 'true'),
+  1,
+  'LY-S2-24: a Portal request is in the audit record once, as the Resident''s own, and its replay left none');
+select is(
+  (select count(*)::int from outbox.events
+    where event_type = 'upsell.order_requested'
+      and payload ->> 'orderId' = (select id::text from ly_resident where name = 'first')),
+  1,
+  'LY-S2-24: and is published once');
+set local role ranza_app;
 select throws_ok(
   $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000001',
-      (select id from public.upsell_offers where code = 'old_deal'), 1, null, 'ly-resident-req-0002')$$,
+      (select id from ly_offers where code = 'old_deal'), 1, null, 'ly-resident-req-0002')$$,
   'RZY07', null,
   'LY-S2-25: a Resident cannot order what is switched off');
 select throws_ok(
@@ -690,18 +746,21 @@ select throws_ok(
   'RZY01', null,
   'LY-S2-25: nor without a proper request key');
 select throws_ok(
-  $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000002',
-      (select offer_id from app.resident_upsell_offers('1f700000-0000-4000-8000-000000000001') where code = 'breakfast'),
-      1, null, 'ly-resident-req-0003')$$,
+  $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000005',
+      (select id from ly_offers where code = 'breakfast'), 1, null, 'ly-resident-req-0003')$$,
   'RZR01', null,
-  'LY-S2-26: a Resident cannot order for somebody else''s Stay');
+  'LY-S2-26: a Resident cannot order for somebody else''s Stay, though its Property sells the offer');
 
 select app.set_request_context('1f100000-0000-4000-8000-000000000006');
-select throws_ok(
+select lives_ok(
   $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000003',
-      (select id from public.upsell_offers where code = 'breakfast'), 1, null, 'ly-resident-req-0004')$$,
-  'RZY07', 'that offer cannot be sold to that Stay',
-  'LY-S2-27: a Resident who has not yet arrived is offered the Property and may order ahead, but the offers are read from their own Stay');
+      (select id from ly_offers where code = 'breakfast'), 1, null, 'ly-resident-req-0004')$$,
+  'LY-S2-27: a Resident who has not yet arrived may ask for an add-on ahead of arrival');
+select is(
+  (select status from app.resident_upsell_orders('1f700000-0000-4000-8000-000000000003')
+    order by created_at desc limit 1),
+  'requested',
+  'LY-S2-27: and it is only asked for: nothing is charged to a Folio before they are in house');
 
 select app.set_request_context('1f100000-0000-4000-8000-000000000005');
 select is(
@@ -710,7 +769,7 @@ select is(
   'LY-S2-28: where Loyalty is switched off at the Property a Resident is shown no add-on');
 select throws_ok(
   $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000002',
-      (select id from public.upsell_offers where code = 'spa_two'), 1, null, 'ly-resident-req-0005')$$,
+      (select id from ly_offers where code = 'spa_two'), 1, null, 'ly-resident-req-0005')$$,
   'RZR01', null,
   'LY-S2-28: and cannot ask for one');
 
@@ -721,7 +780,7 @@ select is(
   'LY-S2-29: a Resident who has left is shown no add-on');
 select throws_ok(
   $$select * from app.resident_request_upsell('1f700000-0000-4000-8000-000000000004',
-      (select id from public.upsell_offers where code = 'breakfast'), 1, null, 'ly-resident-req-0006')$$,
+      (select id from ly_offers where code = 'breakfast'), 1, null, 'ly-resident-req-0006')$$,
   'RZR01', null,
   'LY-S2-29: and cannot ask for one');
 
@@ -745,6 +804,14 @@ select throws_ok(
   $$select app.resident_cancel_upsell((select id from ly_orders where name = 'late_s1'))$$,
   'RZY05', null,
   'LY-S2-32: an order that has been accepted and charged cannot be withdrawn from the Portal');
+reset role;
+select is(
+  (select context ->> 'to' from audit.records
+    where action = 'upsell.order_decided'
+      and subject_id = (select id from ly_resident where name = 'first')),
+  'cancelled',
+  'LY-S2-31: the withdrawal is in the audit record too');
+set local role ranza_app;
 
 -- ---------------------------------------------------------------------------
 -- Bookable resources (LY-S3)
@@ -955,11 +1022,17 @@ select lives_ok(
   $$select app.set_resource_booking_status((select id from ly_stay_booking), 'cancelled')$$,
   'LY-S3-18: cancelling a booking that was charged');
 select is(
+  (select count(*)::int from public.folio_lines
+    where reverses_line_id = (select line from ly_stay_booking)
+      and folio_id = '1f800000-0000-4000-8000-000000000001'),
+  1,
+  'LY-S3-18: reverses the charge once, on the same Folio');
+select is(
   (select sum(amount_minor)::int from public.folio_lines
-    where folio_id = '1f800000-0000-4000-8000-000000000001'
-      and description like '%Boardroom%' or description like 'Cancelled: Booking%'),
+    where id = (select line from ly_stay_booking)
+       or reverses_line_id = (select line from ly_stay_booking)),
   0,
-  'LY-S3-18: reverses the charge in full on the same Folio');
+  'LY-S3-18: and in full: the charge and its reversal net to nothing');
 
 -- Reach
 select app.set_request_context('1f100000-0000-4000-8000-000000000003');
@@ -1001,6 +1074,70 @@ select lives_ok(
       from public.bookable_resources as resource, ly_day as day
      where resource.code = 'boardroom'$$,
   'LY-S3-21: a cancelled booking holds nothing, so its slot can hold another row');
+
+-- The gates and the reach, for resources (LY-S3-30..)
+create temp table ly_boardroom as
+  select id from public.bookable_resources where code = 'boardroom';
+grant select on ly_boardroom to ranza_app;
+set local role ranza_app;
+
+select app.set_request_context('1f100000-0000-4000-8000-000000000009');
+select throws_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000c1', 'plain_room', 'Plain room', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  '42501', null,
+  'LY-S3-30: an Organization that did not buy Resources cannot define one (gate 2)');
+select app.set_request_context('1f100000-0000-4000-8000-00000000000a');
+select throws_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000d1', 'susp_room', 'Susp room', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  '42501', null,
+  'LY-S3-30: nor one whose Subscription is suspended (gate 1)');
+select app.set_request_context('1f100000-0000-4000-8000-00000000000b');
+select throws_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000e1', 'closed_room', 'Closed room', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  '42501', null,
+  'LY-S3-30: nor one that is itself suspended');
+
+-- Capability off at the Property (gate 3), then on again.
+reset role;
+update public.property_capabilities set enabled = false
+ where property_id = '1f300000-0000-4000-8000-0000000000a1' and capability_key = 'resources';
+set local role ranza_app;
+select app.set_request_context('1f100000-0000-4000-8000-000000000001');
+select throws_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000a1', 'late_room', 'Late room', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  '42501', null,
+  'LY-S3-31: where Resources is switched off at the Property nobody can define a resource');
+select throws_ok(
+  $$select app.book_resource((select id from ly_boardroom), 'Kaya',
+      (select noon + interval '5 hours' from ly_day), (select noon + interval '6 hours' from ly_day), null, null, null)$$,
+  '42501', null,
+  'LY-S3-31: nor book one');
+select is((select count(*)::int from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1'), 0,
+  'LY-S3-31: and the resources already there are not read either');
+reset role;
+update public.property_capabilities set enabled = true
+ where property_id = '1f300000-0000-4000-8000-0000000000a1' and capability_key = 'resources';
+set local role ranza_app;
+
+-- A manager assigned to Property Two alone.
+select app.set_request_context('1f100000-0000-4000-8000-00000000000d');
+select lives_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000a2', 'two_room', 'Room at Two', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  'LY-S3-32: a manager assigned to Property Two defines a resource there');
+select throws_ok(
+  $$select app.save_bookable_resource('1f300000-0000-4000-8000-0000000000a1', 'one_room', 'Room at One', 'meeting_room', 4, 100, 'TRY', 'active')$$,
+  '42501', null,
+  'LY-S3-32: and not at Property One, which is not theirs');
+select is(
+  (select string_agg(code, ',' order by code) from public.bookable_resources),
+  'two_room',
+  'LY-S3-32: and reads the resources of Property Two and no other');
+select throws_ok(
+  $$select app.book_resource((select id from ly_boardroom), 'Kaya',
+      (select noon + interval '7 hours' from ly_day), (select noon + interval '8 hours' from ly_day), null, null, null)$$,
+  '42501', null,
+  'LY-S3-32: nor can they book a resource of Property One');
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- Public API keys (LY-S4)
@@ -1074,6 +1211,33 @@ select throws_ok(
   'LY-S4-08: the front desk cannot issue a key');
 select is((select count(*)::int from public.public_api_keys), 0,
   'LY-S4-08: nor see that any exist');
+reset role;
+update public.property_capabilities set enabled = false
+ where organization_id = '1f200000-0000-4000-8000-00000000000a' and capability_key = 'integrations';
+set local role ranza_app;
+select app.set_request_context('1f100000-0000-4000-8000-000000000001');
+select throws_ok(
+  $$select app.create_public_api_key('1f200000-0000-4000-8000-00000000000a', 'Off key', 'rk_live_KlMn',
+      pg_temp.ly_hash('rk_live_off'), array['properties:read'], null)$$,
+  '42501', null,
+  'LY-S4-09: where Integrations is switched off at every Property no key can be issued (gate 3)');
+reset role;
+update public.property_capabilities set enabled = true
+ where organization_id = '1f200000-0000-4000-8000-00000000000a' and capability_key = 'integrations';
+set local role ranza_app;
+select app.set_request_context('1f100000-0000-4000-8000-00000000000a');
+select throws_ok(
+  $$select app.create_public_api_key('1f200000-0000-4000-8000-00000000000d', 'Susp key', 'rk_live_OpQr',
+      pg_temp.ly_hash('rk_live_susp'), array['properties:read'], null)$$,
+  '42501', null,
+  'LY-S4-09: nor one whose Subscription is suspended (gate 1)');
+select app.set_request_context('1f100000-0000-4000-8000-00000000000d');
+select throws_ok(
+  $$select app.create_public_api_key('1f200000-0000-4000-8000-00000000000a', 'Scoped key', 'rk_live_StUv',
+      pg_temp.ly_hash('rk_live_scoped'), array['properties:read'], null)$$,
+  '42501', null,
+  'LY-S4-09: nor a manager assigned to one Property: a key speaks for the whole Organization');
+
 select app.set_request_context('1f100000-0000-4000-8000-000000000003');
 select throws_ok(
   $$select app.create_public_api_key('1f200000-0000-4000-8000-00000000000a', 'Rival key', 'rk_live_GhIj',
@@ -1280,6 +1444,18 @@ select is(
      (select id from public.guests where email = 'eda-ly@example.test')),
   1,
   'LY-S4-36: and there is one reservation');
+select is(
+  (select string_agg(event_type, ',' order by event_type) from outbox.events
+    where payload ->> 'reservationId' = (select reservation::text from ly_reservation)),
+  'reservation.api_booked,reservation.created',
+  'LY-S4-36: a booking leaves the reservation.created a desk''s booking would leave and one reservation.api_booked, and the replay left no more');
+select is(
+  (select string_agg(distinct key, ',' order by key)
+     from outbox.events, lateral jsonb_object_keys(payload) as key
+    where event_type = 'reservation.api_booked'
+      and payload ->> 'reservationId' = (select reservation::text from ly_reservation)),
+  'keyId,propertyId,reservationId',
+  'LY-S4-36: the event holds ids only: no name, no address, no key');
 set local role ranza_app;
 select is(
   (select outcome from app.public_api_create_reservation(
@@ -1351,8 +1527,8 @@ select is(
 
 select is(
   (select count(*)::int from app.public_api_resources(pg_temp.ly_hash('rk_live_all'), null, null, null)),
-  3,
-  'LY-S4-45: a key lists the resources of its Organization');
+  4,
+  'LY-S4-45: a key lists the resources of its Organization, across its Properties');
 select is(
   (select jsonb_array_length(booked_slots) from app.public_api_resources(
       pg_temp.ly_hash('rk_live_all'), null,

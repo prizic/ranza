@@ -791,11 +791,13 @@ begin
         using errcode = 'RZY01';
   end;
 
-  insert into outbox.events (organization_id, event_type, payload)
-  values (own.organization_id, 'upsell.order_requested',
-          pg_catalog.jsonb_build_object(
-            'orderId', made_id, 'stayId', own.stay_id, 'offerId', p_offer_id,
-            'propertyId', own.property_id, 'quantity', p_quantity));
+  perform app.audit_and_publish(
+    own.organization_id, 'upsell.order_requested', 'upsell_order', made_id,
+    pg_catalog.jsonb_build_object('quantity', p_quantity, 'viaPortal', true),
+    'upsell.order_requested',
+    pg_catalog.jsonb_build_object(
+      'orderId', made_id, 'stayId', own.stay_id, 'offerId', p_offer_id,
+      'propertyId', own.property_id, 'quantity', p_quantity));
 
   return query select made_id, false;
 end;
@@ -888,12 +890,15 @@ begin
          decided_at = pg_catalog.now()
    where placed.id = target.id;
 
-  insert into outbox.events (organization_id, event_type, payload)
-  values (target.organization_id, 'upsell.order_decided',
-          pg_catalog.jsonb_build_object(
-            'orderId', target.id, 'stayId', target.stay_id, 'offerId', target.offer_id,
-            'propertyId', target.property_id, 'status', 'cancelled',
-            'totalMinor', target.total_minor, 'currency', target.currency));
+  perform app.audit_and_publish(
+    target.organization_id, 'upsell.order_decided', 'upsell_order', target.id,
+    pg_catalog.jsonb_build_object(
+      'from', target.status, 'to', 'cancelled', 'totalMinor', target.total_minor),
+    'upsell.order_decided',
+    pg_catalog.jsonb_build_object(
+      'orderId', target.id, 'stayId', target.stay_id, 'offerId', target.offer_id,
+      'propertyId', target.property_id, 'status', 'cancelled',
+      'totalMinor', target.total_minor, 'currency', target.currency));
 end;
 $$;
 

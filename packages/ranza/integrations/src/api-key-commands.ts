@@ -1,15 +1,8 @@
 import { withOrganizationContext, type PrismaClient } from "@ranza/db";
-import {
-  generateApiKey,
-  isApiKeyScope,
-  type ApiKeyScope,
-} from "./api-keys";
+import { generateApiKey, isApiKeyScope, type ApiKeyScope } from "./api-keys";
 
 export type ApiKeyRefusal =
-  | "not_permitted"
-  | "invalid"
-  | "duplicate"
-  | "too_many_keys";
+  "not_permitted" | "invalid" | "duplicate" | "too_many_keys";
 
 const API_KEY_REFUSALS: readonly [sqlState: string, reason: ApiKeyRefusal][] = [
   ["42501", "not_permitted"],
@@ -130,7 +123,10 @@ export function createApiKeyCommands({ db }: { readonly db: PrismaClient }) {
         }));
       }),
 
-    create: (userId: string, input: CreateApiKeyInput): Promise<CreatedApiKey> => {
+    create: (
+      userId: string,
+      input: CreateApiKeyInput,
+    ): Promise<CreatedApiKey> => {
       const name = input.name.trim();
       if (name === "" || name.length > NAME_MAX) {
         throw new ApiKeyInputError("name");
@@ -148,7 +144,8 @@ export function createApiKeyCommands({ db }: { readonly db: PrismaClient }) {
           select app.create_public_api_key(
                    ${input.organizationId}::uuid, ${name}, ${key.keyPrefix},
                    ${key.keyHash}, ${scopes}::text[], ${input.expiresAt}::timestamptz) as id`;
-        return { id: row!.id, rawKey: key.rawKey, keyPrefix: key.keyPrefix };
+        if (row === undefined) throw new Error("the statement returned no row");
+        return { id: row.id, rawKey: key.rawKey, keyPrefix: key.keyPrefix };
       });
     },
 

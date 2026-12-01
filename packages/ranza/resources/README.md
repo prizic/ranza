@@ -29,7 +29,14 @@ import { createResourcesModule } from "@ranza/resources";
 
 const resources = createResourcesModule({ db }); // ranza_app, never a privileged role
 
-await resources.book(userId, { resourceId, bookedForName, startsAt, endsAt, stayId, note });
+await resources.book(userId, {
+  resourceId,
+  bookedForName,
+  startsAt,
+  endsAt,
+  stayId,
+  note,
+});
 await resources.setBookingStatus(userId, bookingId, "cancelled"); // reverses the Folio charge
 ```
 

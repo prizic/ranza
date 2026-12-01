@@ -24,7 +24,10 @@ function ref(name: string): Json {
 function errorResponse(description: string, extraHeaders: Json = {}): Json {
   return {
     description,
-    headers: { "x-request-id": { $ref: "#/components/headers/RequestId" }, ...extraHeaders },
+    headers: {
+      "x-request-id": { $ref: "#/components/headers/RequestId" },
+      ...extraHeaders,
+    },
     content: { "application/json": { schema: ref("Error") } },
   };
 }
@@ -58,7 +61,9 @@ function list(
       responses: {
         "200": {
           description: "The result.",
-          headers: { "x-request-id": { $ref: "#/components/headers/RequestId" } },
+          headers: {
+            "x-request-id": { $ref: "#/components/headers/RequestId" },
+          },
           content: {
             "application/json": {
               schema: {
@@ -81,7 +86,8 @@ const propertyParameter: Json = {
   in: "query",
   required: false,
   schema: uuid,
-  description: "Limit the result to one Property. A Property of another Organization is never returned.",
+  description:
+    "Limit the result to one Property. A Property of another Organization is never returned.",
 };
 const limitParameter: Json = {
   name: "limit",
@@ -174,12 +180,16 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
           ],
           requestBody: {
             required: true,
-            content: { "application/json": { schema: ref("CreateReservation") } },
+            content: {
+              "application/json": { schema: ref("CreateReservation") },
+            },
           },
           responses: {
             "201": {
               description: "The reservation was made.",
-              headers: { "x-request-id": { $ref: "#/components/headers/RequestId" } },
+              headers: {
+                "x-request-id": { $ref: "#/components/headers/RequestId" },
+              },
               content: {
                 "application/json": {
                   schema: {
@@ -191,7 +201,8 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
               },
             },
             "200": {
-              description: "The same request was made before; this is that reservation.",
+              description:
+                "The same request was made before; this is that reservation.",
               content: {
                 "application/json": {
                   schema: {
@@ -225,8 +236,18 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         "Resource",
         [
           propertyParameter,
-          { name: "from", in: "query", required: false, schema: { type: "string", format: "date-time" } },
-          { name: "to", in: "query", required: false, schema: { type: "string", format: "date-time" } },
+          {
+            name: "from",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date-time" },
+          },
+          {
+            name: "to",
+            in: "query",
+            required: false,
+            schema: { type: "string", format: "date-time" },
+          },
         ],
       ),
     },
@@ -252,7 +273,10 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
             error: {
               type: "object",
               required: ["code", "message"],
-              properties: { code: { type: "string" }, message: { type: "string" } },
+              properties: {
+                code: { type: "string" },
+                message: { type: "string" },
+              },
             },
             requestId: { type: "string" },
           },
@@ -270,7 +294,16 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         AvailableUnit: {
           type: "object",
-          required: ["unitId", "unitName", "unitType", "capacity", "nights", "nightlyMinor", "totalMinor", "currency"],
+          required: [
+            "unitId",
+            "unitName",
+            "unitType",
+            "capacity",
+            "nights",
+            "nightlyMinor",
+            "totalMinor",
+            "currency",
+          ],
           properties: {
             unitId: uuid,
             unitName: { type: "string" },
@@ -284,7 +317,17 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         Reservation: {
           type: "object",
-          required: ["reservationId", "propertyId", "guestId", "status", "startsOn", "endsOn", "adults", "children", "createdAt"],
+          required: [
+            "reservationId",
+            "propertyId",
+            "guestId",
+            "status",
+            "startsOn",
+            "endsOn",
+            "adults",
+            "children",
+            "createdAt",
+          ],
           properties: {
             reservationId: uuid,
             reference: { type: ["string", "null"] },
@@ -303,7 +346,14 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         CreateReservation: {
           type: "object",
-          required: ["propertyId", "unitId", "startsOn", "endsOn", "adults", "guest"],
+          required: [
+            "propertyId",
+            "unitId",
+            "startsOn",
+            "endsOn",
+            "adults",
+            "guest",
+          ],
           properties: {
             propertyId: uuid,
             unitId: uuid,
@@ -326,7 +376,17 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         CreatedReservation: {
           type: "object",
-          required: ["reservationId", "status", "startsOn", "endsOn", "nights", "nightlyMinor", "totalMinor", "currency", "replayed"],
+          required: [
+            "reservationId",
+            "status",
+            "startsOn",
+            "endsOn",
+            "nights",
+            "nightlyMinor",
+            "totalMinor",
+            "currency",
+            "replayed",
+          ],
           properties: {
             reservationId: uuid,
             reference: { type: ["string", "null"] },
@@ -342,7 +402,17 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         Folio: {
           type: "object",
-          required: ["folioId", "propertyId", "stayId", "currency", "status", "lineCount", "chargedMinor", "settledMinor", "balanceMinor"],
+          required: [
+            "folioId",
+            "propertyId",
+            "stayId",
+            "currency",
+            "status",
+            "lineCount",
+            "chargedMinor",
+            "settledMinor",
+            "balanceMinor",
+          ],
           properties: {
             folioId: uuid,
             propertyId: uuid,
@@ -357,7 +427,18 @@ export function buildOpenApiDocument({ serverUrl }: OpenApiOptions): Json {
         },
         Resource: {
           type: "object",
-          required: ["resourceId", "propertyId", "code", "name", "resourceKind", "capacity", "hourlyRateMinor", "currency", "status", "bookedSlots"],
+          required: [
+            "resourceId",
+            "propertyId",
+            "code",
+            "name",
+            "resourceKind",
+            "capacity",
+            "hourlyRateMinor",
+            "currency",
+            "status",
+            "bookedSlots",
+          ],
           properties: {
             resourceId: uuid,
             propertyId: uuid,

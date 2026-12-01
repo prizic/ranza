@@ -39,14 +39,17 @@ function sqlStatesOf(error: unknown): readonly string[] {
 
 function refusal(error: unknown): Error {
   const states = sqlStatesOf(error);
-  const known = RESOURCE_REFUSALS.find(([sqlState]) => states.includes(sqlState));
+  const known = RESOURCE_REFUSALS.find(([sqlState]) =>
+    states.includes(sqlState),
+  );
   if (known) return new ResourceRefusedError(known[1], { cause: error });
   return error instanceof Error ? error : new Error(String(error));
 }
 
 function text(field: string, value: string, max: number): string {
   const trimmed = value.trim();
-  if (trimmed === "" || trimmed.length > max) throw new ResourceInputError(field);
+  if (trimmed === "" || trimmed.length > max)
+    throw new ResourceInputError(field);
   return trimmed;
 }
 
@@ -60,6 +63,12 @@ function whole(field: string, value: number, min: number, max: number): number {
 function instant(field: string, value: Date): Date {
   if (Number.isNaN(value.getTime())) throw new ResourceInputError(field);
   return value;
+}
+
+/** The row a statement is known to return; its absence is a fault, not a refusal. */
+function present<T>(row: T | undefined): T {
+  if (row === undefined) throw new Error("the statement returned no row");
+  return row;
 }
 
 const asNumber = (value: bigint | number): number => Number(value);
@@ -118,17 +127,25 @@ export function createResourcesModule({ db }: ResourcesDeps) {
         }));
       }),
 
-    saveResource: async (userId: string, input: ResourceInput): Promise<string> => {
+    saveResource: async (
+      userId: string,
+      input: ResourceInput,
+    ): Promise<string> => {
       const code = text("code", input.code, 40);
       const name = text("name", input.name, 80);
       const capacity = whole("capacity", input.capacity, 1, 10_000);
-      const rate = whole("hourlyRateMinor", input.hourlyRateMinor, 0, 1_000_000_000);
+      const rate = whole(
+        "hourlyRateMinor",
+        input.hourlyRateMinor,
+        0,
+        1_000_000_000,
+      );
       return inContext(userId, async (tx) => {
         const [row] = await tx.$queryRaw<{ id: string }[]>`
           select app.save_bookable_resource(
                    ${input.propertyId}::uuid, ${code}, ${name}, ${input.resourceKind},
                    ${capacity}::int, ${rate}::bigint, ${input.currency}, ${input.status}) as id`;
-        return row!.id;
+        return present(row).id;
       });
     },
 
@@ -175,8 +192,10 @@ export function createResourcesModule({ db }: ResourcesDeps) {
       userId: string,
       organizationId: string,
     ): Promise<ChargeableStay[]> =>
-      inContext(userId, (tx) =>
-        tx.$queryRaw<ChargeableStay[]>`
+      inContext(
+        userId,
+        (tx) =>
+          tx.$queryRaw<ChargeableStay[]>`
           select stay.id as "stayId", stay.property_id as "propertyId",
                  guest.full_name as "guestName", unit.name as "unitName"
             from public.stays as stay
@@ -214,7 +233,7 @@ export function createResourcesModule({ db }: ResourcesDeps) {
             from app.book_resource(
                    ${input.resourceId}::uuid, ${bookedForName}, ${startsAt}, ${endsAt},
                    ${input.stayId}::uuid, null::uuid, ${note})`;
-        return { ...row!, totalMinor: asNumber(row!.totalMinor) };
+        return { ...present(row), totalMinor: asNumber(present(row).totalMinor) };
       });
     },
 

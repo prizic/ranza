@@ -1,6 +1,7 @@
 import {
   PublicApiRefusedError,
   bearerKeyOf,
+  buildOpenApiDocument,
   hashApiKey,
   type RateBucket,
 } from "@ranza/integrations";
@@ -63,6 +64,19 @@ export function apiError(
     status,
     { error: { code, message }, requestId },
     headers,
+  );
+}
+
+/**
+ * The OpenAPI document. It names the address it was fetched from as its
+ * server, so it is never cached: a shared cache would otherwise keep one
+ * caller's host and hand it to the next.
+ */
+export function openApiResponse(request: Request): Response {
+  return jsonResponse(
+    requestIdOf(request),
+    200,
+    buildOpenApiDocument({ serverUrl: new URL(request.url).origin }),
   );
 }
 
@@ -131,19 +145,28 @@ export async function handleApiCall(
         ? apiError(requestId, 401, "unauthorized", "The key is not valid.", {
             "WWW-Authenticate": "Bearer",
           })
-        : apiError(requestId, 400, "bad_request", "The request is not one this API takes.");
+        : apiError(
+            requestId,
+            400,
+            "bad_request",
+            "The request is not one this API takes.",
+          );
     }
     telemetry().logger.error("public_api.call_failed", {
       requestId,
       operation: call.scope,
       error,
     });
-    return apiError(requestId, 500, "internal_error", "Something went wrong on our side.");
+    return apiError(
+      requestId,
+      500,
+      "internal_error",
+      "Something went wrong on our side.",
+    );
   }
 }
 
-const UUID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A query value that is a UUID, null when it was not sent, and `undefined` when it is not one. */
