@@ -8,6 +8,7 @@ import {
   Megaphone,
   MoonStar,
   Receipt,
+  ShoppingBag,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import {
   readAnnouncementsQuietly,
   readPortalInfo,
 } from "../../../../server/self-service";
+import { readAddonOffers } from "../../../../server/addons";
 import {
   nowFirst,
   ownStays,
@@ -233,6 +235,7 @@ function QuickAction({
  * so each has its own row and lands on its own heading.
  */
 function QuickActions({
+  addons,
   labels,
   locale,
   offers,
@@ -242,12 +245,15 @@ function QuickActions({
     heading: string;
     askService: string;
     reportFault: string;
+    addons: string;
     announcements: string;
     leave: string;
     folio: string;
   };
   locale: SupportedLocale;
   offers: OwnStay["offers"];
+  /** The Property has an add-on on sale to this Stay. */
+  addons: boolean;
   toConfirm: string | undefined;
 }): ReactNode {
   return (
@@ -268,6 +274,13 @@ function QuickActions({
             href={`${localizeHref(locale, "requests")}#faults`}
             icon={Wrench}
             label={labels.reportFault}
+          />
+        ) : null}
+        {addons ? (
+          <QuickAction
+            href={localizeHref(locale, "addons")}
+            icon={ShoppingBag}
+            label={labels.addons}
           />
         ) : null}
         <QuickAction
@@ -321,6 +334,15 @@ export default async function StayPage({
           ] as const,
       ),
     ),
+  );
+
+  // The Add-ons page serves the Stay the Resident leads with, as every page here
+  // does, so the link is offered on that one.
+  const lead = stays[0];
+  const addonStays = new Set(
+    lead && (await readAddonOffers(viewer.userId, lead.stayId)).length > 0
+      ? [lead.stayId]
+      : [],
   );
 
   if (stays.length === 0) {
@@ -488,6 +510,7 @@ export default async function StayPage({
                   heading: t("quick.heading"),
                   askService: t("quick.askService"),
                   reportFault: t("quick.reportFault"),
+                  addons: t("quick.addons"),
                   announcements: t("quick.announcements"),
                   leave: t("quick.leave"),
                   folio: t("quick.folio"),
@@ -501,6 +524,7 @@ export default async function StayPage({
                     : undefined
                 }
                 offers={stay.offers}
+                addons={addonStays.has(stay.stayId)}
               />
 
               {info ? (

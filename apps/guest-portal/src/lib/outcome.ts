@@ -12,6 +12,9 @@ export type RefusedStatus =
   | "nights"
   | "notice"
   | "not_waiting"
+  | "offer_unavailable"
+  | "order_state"
+  | "duplicate"
   | "signed_out"
   | "failed";
 

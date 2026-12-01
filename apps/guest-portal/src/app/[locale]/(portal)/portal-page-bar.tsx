@@ -14,6 +14,7 @@ import { localizeHref, type SupportedLocale } from "@ranza/i18n";
 const TITLE_KEYS = {
   stay: "stay",
   requests: "pages.requests",
+  addons: "pages.addons",
   announcements: "pages.announcements",
   leave: "pages.leave",
   folio: "pages.folio",

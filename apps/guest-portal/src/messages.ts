@@ -164,6 +164,7 @@ export interface Messages {
   /** The names of the pages the Stay offers, in the bar, the rail and the dock. */
   pages: {
     requests: string;
+    addons: string;
     announcements: string;
     leave: string;
     folio: string;
@@ -175,6 +176,7 @@ export interface Messages {
     heading: string;
     askService: string;
     reportFault: string;
+    addons: string;
     announcements: string;
     announcementsToConfirm: string;
     leave: string;
@@ -204,6 +206,32 @@ export interface Messages {
     confirm: string;
     confirming: string;
     confirmedAt: string;
+  };
+  /** Add-ons the Property sells to the Stay, and the Resident's requests for them (ADR 0085). */
+  addons: {
+    heading: string;
+    intro: string;
+    quantity: string;
+    note: string;
+    total: string;
+    request: string;
+    sending: string;
+    sent: string;
+    withdraw: string;
+    withdrawQuestion: string;
+    withdrawing: string;
+    withdrawYes: string;
+    withdrawNo: string;
+    ordersHeading: string;
+    empty: { title: string; description: string };
+    line: string;
+    status: {
+      requested: string;
+      approved: string;
+      fulfilled: string;
+      declined: string;
+      cancelled: string;
+    };
   };
   requests: {
     optional: string;
@@ -464,6 +492,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     back: "Konaklamama dön",
     pages: {
       requests: "Talepler",
+      addons: "Ek hizmetler",
       announcements: "Duyurular",
       leave: "Gece izni",
       folio: "Hesap özeti",
@@ -479,6 +508,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Bu geceler için izin istenemez. Geçmiş bir gece, konaklamanızdan önceki ya da sonraki bir gece ya da zaten verilmiş bir izin istenemez; tek seferde en fazla 31 gece istenebilir.",
       notice: "Bu duyuruyu onaylayamazsınız.",
       not_waiting: "Bu talep zaten yanıtlandığı için değiştirilemez.",
+      offer_unavailable:
+        "Bu ek hizmet artık satışta değil. Sayfayı yenileyip güncel listeye bakın.",
+      order_state:
+        "Bu istek resepsiyon tarafından zaten yanıtlandığı için geri çekilemez.",
+      duplicate:
+        "Bu istek zaten gönderildi. Sayfayı yenileyip isteklerinize bakın.",
       signed_out: "Oturumunuz kapandı. Devam etmek için yeniden giriş yapın.",
       failed:
         "Bir sorun oluştu ve hiçbir şey değiştirilmedi. Yeniden deneyin; sürerse resepsiyona danışın.",
@@ -487,6 +522,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       heading: "Ne yapmak istersiniz?",
       askService: "Hizmet iste",
       reportFault: "Sorun bildir",
+      addons: "Ek hizmet iste",
       announcements: "Duyurular",
       announcementsToConfirm:
         "{count, plural, other {# duyuru onayınızı bekliyor}}",
@@ -523,6 +559,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirm: "Okudum",
       confirming: "Kaydediliyor",
       confirmedAt: "{moment} tarihinde onayladınız",
+    },
+    addons: {
+      heading: "Ek hizmetler",
+      intro: "Konaklamanıza ekleyebileceğiniz hizmetler. İsteğiniz resepsiyon tarafından kabul edilince hesabınıza eklenir; o zamana kadar ücretsiz olarak geri çekebilirsiniz.",
+      quantity: "Adet",
+      note: "Not",
+      total: "Toplam",
+      request: "İste",
+      sending: "Gönderiliyor…",
+      sent: "İsteğiniz resepsiyona iletildi.",
+      withdraw: "İsteği geri çek",
+      withdrawQuestion: "Bu istek geri çekilsin mi?",
+      withdrawing: "Geri çekiliyor…",
+      withdrawYes: "Evet, geri çek",
+      withdrawNo: "Vazgeç",
+      ordersHeading: "İstekleriniz",
+      empty: { title: "Henüz bir isteğiniz yok", description: "Bir ek hizmet istediğinizde burada görünür ve durumunu takip edebilirsiniz." },
+      line: "{quantity} × {title}",
+      status: {
+        requested: "Resepsiyonun yanıtı bekleniyor",
+        approved: "Kabul edildi, hesabınıza eklendi",
+        fulfilled: "Tamamlandı",
+        declined: "Resepsiyon kabul edemedi",
+        cancelled: "Geri çekildi",
+      },
     },
     requests: {
       optional: "isteğe bağlı",
@@ -839,6 +900,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     back: "Back to my stay",
     pages: {
       requests: "Requests",
+      addons: "Add-ons",
       announcements: "Notices",
       leave: "Nights away",
       folio: "Statement",
@@ -855,6 +917,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       notice: "That notice is not one you can confirm.",
       not_waiting:
         "That request has already been answered, so it cannot be changed.",
+      offer_unavailable:
+        "That add-on is no longer on sale. Reload the page to see the current list.",
+      order_state:
+        "The front desk has already answered that request, so it cannot be withdrawn.",
+      duplicate:
+        "That request was already sent. Reload the page to see your requests.",
       signed_out: "You have been signed out. Sign in again to continue.",
       failed:
         "Something went wrong and nothing was changed. Try again; if it keeps happening, ask the front desk.",
@@ -863,6 +931,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       heading: "What would you like to do?",
       askService: "Ask for a service",
       reportFault: "Report a problem",
+      addons: "Ask for an add-on",
       announcements: "Notices",
       announcementsToConfirm:
         "{count, plural, one {# needs your confirmation} other {# need your confirmation}}",
@@ -899,6 +968,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirm: "I have read this",
       confirming: "Saving",
       confirmedAt: "You confirmed on {moment}",
+    },
+    addons: {
+      heading: "Add-ons",
+      intro: "Extras you can add to your stay. A request is charged to your account when the front desk accepts it; until then you can withdraw it at no cost.",
+      quantity: "Quantity",
+      note: "Note",
+      total: "Total",
+      request: "Request",
+      sending: "Sending…",
+      sent: "Your request has gone to the front desk.",
+      withdraw: "Withdraw request",
+      withdrawQuestion: "Withdraw this request?",
+      withdrawing: "Withdrawing…",
+      withdrawYes: "Yes, withdraw",
+      withdrawNo: "Keep it",
+      ordersHeading: "Your requests",
+      empty: { title: "No requests yet", description: "When you ask for an add-on it appears here, and you can follow where it stands." },
+      line: "{quantity} × {title}",
+      status: {
+        requested: "Waiting for the front desk",
+        approved: "Accepted and added to your account",
+        fulfilled: "Done",
+        declined: "The front desk could not accept it",
+        cancelled: "Withdrawn",
+      },
     },
     requests: {
       optional: "optional",
@@ -1215,6 +1309,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     back: "العودة إلى إقامتي",
     pages: {
       requests: "الطلبات",
+      addons: "خدمات إضافية",
       announcements: "الإشعارات",
       leave: "ليالي الغياب",
       folio: "كشف الحساب",
@@ -1229,6 +1324,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         "لا يمكن طلب هذه الليالي. لا يجوز أن تكون ليلة ماضية أو قبل إقامتك أو بعدها أو سبق منحها، وأقصى ما يُطلب في المرة الواحدة 31 ليلة.",
       notice: "لا يمكنك تأكيد هذا الإشعار.",
       not_waiting: "تمّت الإجابة عن هذا الطلب بالفعل، لذا لا يمكن تغييره.",
+      offer_unavailable:
+        "لم تعد هذه الخدمة الإضافية متاحة للبيع. أعد تحميل الصفحة لرؤية القائمة الحالية.",
+      order_state:
+        "أجاب مكتب الاستقبال عن هذا الطلب بالفعل، لذا لا يمكن سحبه.",
+      duplicate:
+        "تم إرسال هذا الطلب بالفعل. أعد تحميل الصفحة لرؤية طلباتك.",
       signed_out: "تم تسجيل خروجك. سجّل الدخول مرة أخرى للمتابعة.",
       failed:
         "حدث خطأ ولم يتغير أي شيء. حاول مرة أخرى، وإن تكرر ذلك فاسأل مكتب الاستقبال.",
@@ -1237,6 +1338,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       heading: "ماذا تريد أن تفعل؟",
       askService: "اطلب خدمة",
       reportFault: "أبلغ عن مشكلة",
+      addons: "اطلب خدمة إضافية",
       announcements: "الإشعارات",
       announcementsToConfirm:
         "{count, plural, one {إشعار واحد ينتظر تأكيدك} two {إشعاران ينتظران تأكيدك} few {# إشعارات تنتظر تأكيدك} many {# إشعارًا ينتظر تأكيدك} other {# إشعار ينتظر تأكيدك}}",
@@ -1272,6 +1374,31 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirm: "قرأت هذا",
       confirming: "جارٍ الحفظ",
       confirmedAt: "أكّدتَ في {moment}",
+    },
+    addons: {
+      heading: "خدمات إضافية",
+      intro: "خدمات يمكنك إضافتها إلى إقامتك. تُضاف إلى حسابك عندما يقبل مكتب الاستقبال طلبك، وحتى ذلك الحين يمكنك سحبه دون أي تكلفة.",
+      quantity: "الكمية",
+      note: "ملاحظة",
+      total: "الإجمالي",
+      request: "اطلب",
+      sending: "جارٍ الإرسال…",
+      sent: "تم إرسال طلبك إلى مكتب الاستقبال.",
+      withdraw: "سحب الطلب",
+      withdrawQuestion: "هل تريد سحب هذا الطلب؟",
+      withdrawing: "جارٍ السحب…",
+      withdrawYes: "نعم، اسحبه",
+      withdrawNo: "إبقاؤه",
+      ordersHeading: "طلباتك",
+      empty: { title: "لا توجد طلبات بعد", description: "عندما تطلب خدمة إضافية ستظهر هنا ويمكنك متابعة حالتها." },
+      line: "{quantity} × {title}",
+      status: {
+        requested: "بانتظار مكتب الاستقبال",
+        approved: "تم القبول وأُضيفت إلى حسابك",
+        fulfilled: "تم التنفيذ",
+        declined: "تعذّر على مكتب الاستقبال قبولها",
+        cancelled: "تم سحبها",
+      },
     },
     requests: {
       optional: "اختياري",

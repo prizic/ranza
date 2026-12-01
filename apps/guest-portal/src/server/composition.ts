@@ -14,6 +14,7 @@ import {
 import { createBrandingModule } from "@ranza/branding";
 import { assertUnprivileged, createPrismaClient } from "@ranza/db";
 import { resolveEmailTransport } from "@ranza/platform-notifications";
+import { createLoyaltyModule } from "@ranza/loyalty";
 import { createStaysModule } from "@ranza/stays";
 
 /**
@@ -176,6 +177,7 @@ function compose() {
       Promise.all([tenantDb.$disconnect(), authDb.$disconnect()]),
     branding: createBrandingModule({ db: tenantDb, ...withFiles }),
     stays: createStaysModule({ db: tenantDb }),
+    loyalty: createLoyaltyModule({ db: tenantDb }),
   };
 }
 
