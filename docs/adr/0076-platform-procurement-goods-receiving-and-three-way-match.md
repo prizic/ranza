@@ -150,7 +150,7 @@ commands. Another lane that also adds definers will conflict on those numbers,
 and the resolution is to add both lanes' functions, not to pick a side.
 
 The capability's row in `public.capability_catalogue` is its own migration,
-`20260916024500_register_procurement_in_capability_catalogue`, and not part of
+`20260916022900_register_procurement_in_capability_catalogue`, and not part of
 `20260916020000_platform_procurement`: the catalogue is made by
 `20260916022600`, which sorts after the procurement migrations, so writing the
 row with the rest of the module failed on a database built from scratch while
