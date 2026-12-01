@@ -3800,6 +3800,28 @@ export interface Messages {
     gib_document: Record<"issued" | "moved" | "cancelled", string>;
     kvkk_retention: Record<"set", string>;
     kvkk_request: Record<"opened" | "resolved", string>;
+    fnb: Record<
+      | "outlet_created"
+      | "outlet_changed"
+      | "menu_item_created"
+      | "menu_item_changed"
+      | "modifier_created"
+      | "modifier_changed"
+      | "recipe_line_set"
+      | "recipe_line_removed"
+      | "meal_plan_created"
+      | "meal_plan_changed"
+      | "stay_meal_plan_assigned"
+      | "stay_meal_plan_ended"
+      | "order_opened"
+      | "line_added"
+      | "line_voided"
+      | "order_fired"
+      | "discount_applied"
+      | "order_settled"
+      | "order_voided",
+      string
+    >;
     time_entry: Record<"approved", string>;
     branding: Record<
       | "changed"
@@ -4003,7 +4025,15 @@ export interface Messages {
     | "rate_rule"
     | "rate_restriction"
     | "channel_connection"
-    | "channel_booking_import",
+    | "channel_booking_import"
+    | "fnb_outlet"
+    | "fnb_menu_item"
+    | "fnb_menu_modifier"
+    | "fnb_recipe"
+    | "fnb_meal_plan"
+    | "fnb_stay_meal_plan"
+    | "fnb_order"
+    | "fnb_order_line",
     string
   >;
 
@@ -8904,6 +8934,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         opened: "KVKK başvurusu kaydedildi",
         resolved: "KVKK başvurusu yanıtlandı",
       },
+      fnb: {
+        outlet_created: "Satış noktası eklendi",
+        outlet_changed: "Satış noktası değişti",
+        menu_item_created: "Menü ürünü eklendi",
+        menu_item_changed: "Menü ürünü değişti",
+        modifier_created: "Menü seçeneği eklendi",
+        modifier_changed: "Menü seçeneği değişti",
+        recipe_line_set: "Reçeteye malzeme tanımlandı",
+        recipe_line_removed: "Reçeteden malzeme çıkarıldı",
+        meal_plan_created: "Öğün planı eklendi",
+        meal_plan_changed: "Öğün planı değişti",
+        stay_meal_plan_assigned: "Misafire öğün planı verildi",
+        stay_meal_plan_ended: "Misafirin öğün planı bitti",
+        order_opened: "Sipariş açıldı",
+        line_added: "Siparişe ürün eklendi",
+        line_voided: "Siparişte ürün iptal edildi",
+        order_fired: "Sipariş mutfağa gönderildi",
+        discount_applied: "Siparişe indirim uygulandı",
+        order_settled: "Sipariş kapatıldı",
+        order_voided: "Sipariş iptal edildi",
+      },
       time_entry: {
         approved: "Mesai kaydı onaylandı",
       },
@@ -9154,6 +9205,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       rate_restriction: "Kısıt",
       channel_connection: "Kanal bağlantısı",
       channel_booking_import: "Kanal rezervasyonu",
+      fnb_outlet: "Satış noktası",
+      fnb_menu_item: "Menü ürünü",
+      fnb_menu_modifier: "Menü seçeneği",
+      fnb_recipe: "Reçete",
+      fnb_meal_plan: "Öğün planı",
+      fnb_stay_meal_plan: "Misafirin öğün planı",
+      fnb_order: "Yiyecek siparişi",
+      fnb_order_line: "Sipariş ürünü",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -14174,6 +14233,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         opened: "KVKK request registered",
         resolved: "KVKK request answered",
       },
+      fnb: {
+        outlet_created: "Outlet added",
+        outlet_changed: "Outlet changed",
+        menu_item_created: "Menu item added",
+        menu_item_changed: "Menu item changed",
+        modifier_created: "Menu option added",
+        modifier_changed: "Menu option changed",
+        recipe_line_set: "Ingredient set on a recipe",
+        recipe_line_removed: "Ingredient removed from a recipe",
+        meal_plan_created: "Meal plan added",
+        meal_plan_changed: "Meal plan changed",
+        stay_meal_plan_assigned: "Meal plan given to a Guest",
+        stay_meal_plan_ended: "Guest's meal plan ended",
+        order_opened: "Order opened",
+        line_added: "Item added to an order",
+        line_voided: "Item voided on an order",
+        order_fired: "Order sent to the kitchen",
+        discount_applied: "Discount applied to an order",
+        order_settled: "Order settled",
+        order_voided: "Order voided",
+      },
       time_entry: {
         approved: "Time entry approved",
       },
@@ -14423,6 +14503,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       rate_restriction: "Restriction",
       channel_connection: "Channel connection",
       channel_booking_import: "Channel booking",
+      fnb_outlet: "Outlet",
+      fnb_menu_item: "Menu item",
+      fnb_menu_modifier: "Menu option",
+      fnb_recipe: "Recipe",
+      fnb_meal_plan: "Meal plan",
+      fnb_stay_meal_plan: "Guest's meal plan",
+      fnb_order: "Food order",
+      fnb_order_line: "Order item",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -19332,6 +19420,27 @@ export const messages: Record<SupportedLocale, Messages> = {
         opened: "تم تسجيل طلب KVKK",
         resolved: "تم الرد على طلب KVKK",
       },
+      fnb: {
+        outlet_created: "أُضيفت نقطة بيع",
+        outlet_changed: "تغيّرت نقطة بيع",
+        menu_item_created: "أُضيف صنف إلى القائمة",
+        menu_item_changed: "تغيّر صنف في القائمة",
+        modifier_created: "أُضيف خيار إلى القائمة",
+        modifier_changed: "تغيّر خيار في القائمة",
+        recipe_line_set: "عُيّن مكوّن في وصفة",
+        recipe_line_removed: "أُزيل مكوّن من وصفة",
+        meal_plan_created: "أُضيفت خطة وجبات",
+        meal_plan_changed: "تغيّرت خطة وجبات",
+        stay_meal_plan_assigned: "مُنح نزيل خطة وجبات",
+        stay_meal_plan_ended: "انتهت خطة وجبات نزيل",
+        order_opened: "فُتح طلب",
+        line_added: "أُضيف صنف إلى طلب",
+        line_voided: "أُلغي صنف في طلب",
+        order_fired: "أُرسل الطلب إلى المطبخ",
+        discount_applied: "طُبّق خصم على طلب",
+        order_settled: "سُدِّد الطلب",
+        order_voided: "أُلغي الطلب",
+      },
       time_entry: {
         approved: "اعتُمد سجل حضور",
       },
@@ -19581,6 +19690,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       rate_restriction: "قيد",
       channel_connection: "اتصال قناة",
       channel_booking_import: "حجز قناة",
+      fnb_outlet: "نقطة بيع",
+      fnb_menu_item: "صنف في القائمة",
+      fnb_menu_modifier: "خيار في القائمة",
+      fnb_recipe: "وصفة",
+      fnb_meal_plan: "خطة وجبات",
+      fnb_stay_meal_plan: "خطة وجبات نزيل",
+      fnb_order: "طلب طعام",
+      fnb_order_line: "صنف في طلب",
     },
     attendance: {
       tonight: "الليلة، {date}",

@@ -30,6 +30,7 @@ export interface SubjectReach {
   compliance: boolean;
   crm: boolean;
   procurement: boolean;
+  foodAndBeverage: boolean;
 }
 
 export function subjectHref(
@@ -126,6 +127,23 @@ export function subjectHref(
     case "procurement_supplier_return":
     case "procurement_supplier_invoice":
       return reach.procurement ? here("procurement") : null;
+    case "fnb_order":
+    case "fnb_order_line":
+      return reach.foodAndBeverage
+        ? here("food-and-beverage", "&tab=pos")
+        : null;
+    case "fnb_outlet":
+    case "fnb_menu_item":
+    case "fnb_menu_modifier":
+    case "fnb_recipe":
+      return reach.foodAndBeverage
+        ? here("food-and-beverage", "&tab=menu")
+        : null;
+    case "fnb_meal_plan":
+    case "fnb_stay_meal_plan":
+      return reach.foodAndBeverage
+        ? here("food-and-beverage", "&tab=plans")
+        : null;
     default:
       return null;
   }

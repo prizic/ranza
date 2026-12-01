@@ -264,6 +264,20 @@ export const HIDDEN_CONTEXT_KEYS: ReadonlySet<string> = new Set([
   "toLocationId",
   "pairedMovementId",
   "reversalId",
+  "orderId",
+  "outletId",
+  "menuItemId",
+  "mealPlanId",
+  "inventoryItemId",
+  "outletType",
+  "planType",
+  "all",
+  "available",
+  "priceChanged",
+  "tracksStock",
+  "stockTracked",
+  "stockWasIssued",
+  "stockIssues",
 ]);
 
 /**

@@ -139,6 +139,14 @@ const SQL_PAYMENTS_DISTRIBUTION_CASE =
 const SQL_DISTRIBUTION_CASE_NULL_THEN =
   /then null else\s*'((?:payments|distribution)\.[a-z][a-z0-9_]*)'\s*end/g;
 
+/**
+ * Food and beverage's commands are security-definer functions that record
+ * through `fnb.record_audit(`, with the action as its third argument (ADR
+ * 0077).
+ */
+const SQL_FNB_AUDIT_CALL =
+  /fnb\.record_audit\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+
 function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
@@ -171,6 +179,7 @@ function actionsWrittenBySql(): string[] {
     ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) =>
       [...call[1]!.matchAll(SQL_QUOTED_ACTION)].map((match) => match[1]!),
     ),
+    ...[...sql.matchAll(SQL_FNB_AUDIT_CALL)].map((match) => match[1]!),
   ]);
 }
 
