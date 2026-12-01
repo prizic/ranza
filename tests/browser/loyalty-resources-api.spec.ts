@@ -240,9 +240,9 @@ test("LY-S7-03: an owner issues an API key, sees it once, it works, and revoking
   });
   expect(live.status()).toBe(200);
   const body = await live.json();
-  expect(body.data.map((property: { id: string }) => property.id)).toEqual([
-    PROPERTY,
-  ]);
+  expect(
+    body.data.map((property: { propertyId: string }) => property.propertyId),
+  ).toEqual([PROPERTY]);
   expect(live.headers()["x-request-id"]).toBeTruthy();
 
   // Revoking it stops it on the very next call.
