@@ -60,6 +60,8 @@ export const ENTITLEMENT_MODULES = [
   "crm",
   "payments",
   "distribution",
+  "loyalty",
+  "resources",
 ] as const;
 
 export const PROPERTY_CAPABILITIES = [
@@ -84,6 +86,8 @@ export const PROPERTY_CAPABILITIES = [
   "crm",
   "payments",
   "distribution",
+  "loyalty",
+  "resources",
 ] as const;
 
 /** What a new Organization gets unless the operator chooses otherwise: enough to sign in and set itself up. */

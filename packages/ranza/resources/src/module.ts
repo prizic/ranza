@@ -243,7 +243,7 @@ export function createResourcesModule({ db }: ResourcesDeps) {
       status: "cancelled" | "completed",
     ): Promise<void> =>
       inContext(userId, async (tx) => {
-        await tx.$queryRaw`
+        await tx.$executeRaw`
           select app.set_resource_booking_status(${bookingId}::uuid, ${status})`;
       }),
   };

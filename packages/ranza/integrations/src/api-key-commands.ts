@@ -151,7 +151,7 @@ export function createApiKeyCommands({ db }: { readonly db: PrismaClient }) {
 
     revoke: (userId: string, keyId: string): Promise<void> =>
       inContext(userId, async (client) => {
-        await client.$queryRaw`select app.revoke_public_api_key(${keyId}::uuid)`;
+        await client.$executeRaw`select app.revoke_public_api_key(${keyId}::uuid)`;
       }),
   };
 }

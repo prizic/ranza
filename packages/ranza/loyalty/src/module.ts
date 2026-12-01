@@ -173,7 +173,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
 
     deleteTier: (userId: string, tierId: string): Promise<void> =>
       inContext(userId, async (tx) => {
-        await tx.$queryRaw`select app.delete_loyalty_tier(${tierId}::uuid)`;
+        await tx.$executeRaw`select app.delete_loyalty_tier(${tierId}::uuid)`;
       }),
 
     /**
@@ -459,7 +459,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
 
     residentCancel: (userId: string, orderId: string): Promise<void> =>
       inContext(userId, async (tx) => {
-        await tx.$queryRaw`select app.resident_cancel_upsell(${orderId}::uuid)`;
+        await tx.$executeRaw`select app.resident_cancel_upsell(${orderId}::uuid)`;
       }),
   };
 }
