@@ -6,6 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   AUTH_DATABASE_URL,
   DATABASE_URL,
+  WORKER_DATABASE_URL,
 } from "./tests/browser/local-database";
 import { portalUrl } from "./tests/browser/portal-url";
 import { storefrontUrl } from "./tests/browser/storefront-url";
@@ -116,6 +117,13 @@ export default defineConfig({
           process.env.BETTER_AUTH_SECRET ??
           "browser-tests-only-and-never-a-real-secret",
         BETTER_AUTH_URL: WORKSPACE,
+        // Online payments (ADR 0084): a key that only encrypts the throwaway
+        // secrets these specs type in, the in-memory provider transport so no
+        // request leaves the machine, and the worker role the provider's
+        // delivery runs as, since it has no signed-in user.
+        PAYMENTS_ENCRYPTION_KEY_V1: "0".repeat(32) + "1".repeat(32),
+        PAYMENTS_TRANSPORT: "sandbox",
+        WORKER_DATABASE_URL,
         // Files on this machine's disk, so a work order takes a photograph and
         // the attachment specs have something to attach it to (ADR 0074). Not
         // set for the Portal: it reads a logo that is in the row, and one that
