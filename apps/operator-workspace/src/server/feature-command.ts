@@ -49,11 +49,7 @@ export async function commandActor(
   propertyId: string,
   ...ids: readonly unknown[]
 ): Promise<CommandActor | null> {
-  if (
-    !isSupportedLocale(locale) ||
-    !isUuid(propertyId) ||
-    !ids.every(isUuid)
-  ) {
+  if (!isSupportedLocale(locale) || !isUuid(propertyId) || !ids.every(isUuid)) {
     return null;
   }
   const viewer = await currentViewer();

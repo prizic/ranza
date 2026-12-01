@@ -1,8 +1,9 @@
 export const RESOURCE_KINDS = [
   "meeting_room",
   "parking",
+  "spa",
   "cabana",
-  "court",
+  "workspace",
   "equipment",
   "other",
 ] as const;

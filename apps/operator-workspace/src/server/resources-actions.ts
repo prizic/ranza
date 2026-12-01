@@ -33,7 +33,9 @@ function revalidateResources(locale: string): void {
 }
 
 function wholeNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? value
+    : null;
 }
 
 export async function saveResourceAction(
@@ -55,7 +57,8 @@ export async function saveResourceAction(
   const hourlyRateMinor = wholeNumber(input.hourlyRateMinor);
   if (capacity === null) return INVALID("capacity");
   if (hourlyRateMinor === null) return INVALID("hourlyRateMinor");
-  if (!RESOURCE_KINDS.includes(input.resourceKind)) return INVALID("resourceKind");
+  if (!RESOURCE_KINDS.includes(input.resourceKind))
+    return INVALID("resourceKind");
   if (input.status !== "active" && input.status !== "maintenance") {
     return INVALID("status");
   }
@@ -155,7 +158,12 @@ export async function closeBookingAction(
   bookingId: string,
   to: "cancelled" | "completed",
 ): Promise<CommandOutcome> {
-  const actor = await commandActor(locale, "resources.book", propertyId, bookingId);
+  const actor = await commandActor(
+    locale,
+    "resources.book",
+    propertyId,
+    bookingId,
+  );
   if (!actor) return REFUSED;
   if (to !== "cancelled" && to !== "completed") return INVALID("status");
   try {

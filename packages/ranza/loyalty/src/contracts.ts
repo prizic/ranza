@@ -5,9 +5,10 @@ export type EntryKind = (typeof ENTRY_KINDS)[number];
 export const OFFER_CATEGORIES = [
   "late_checkout",
   "early_checkin",
-  "dining",
+  "transfer",
   "amenity",
-  "transport",
+  "dining",
+  "upgrade",
   "other",
 ] as const;
 export type OfferCategory = (typeof OFFER_CATEGORIES)[number];

@@ -17,8 +17,7 @@ import { getComposition } from "./composition";
  */
 
 export type ApiKeyOutcome =
-  | CommandOutcome
-  | { status: "created"; rawKey: string; keyPrefix: string };
+  CommandOutcome | { status: "created"; rawKey: string; keyPrefix: string };
 
 const EXPIRY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -59,7 +58,12 @@ export async function revokeApiKeyAction(
   propertyId: string,
   keyId: string,
 ): Promise<CommandOutcome> {
-  const actor = await commandActor(locale, "api_keys.manage", propertyId, keyId);
+  const actor = await commandActor(
+    locale,
+    "api_keys.manage",
+    propertyId,
+    keyId,
+  );
   if (!actor || !isUuid(keyId)) return REFUSED;
   try {
     await getComposition().apiKeys.revoke(actor.userId, keyId);

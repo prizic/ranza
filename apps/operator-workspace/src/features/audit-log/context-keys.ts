@@ -217,6 +217,16 @@ export const CONTEXT_KEYS = [
   "requestType",
   "dueOn",
   "anonymized",
+  "minPoints",
+  "entryKind",
+  "pointsDelta",
+  "priceMinor",
+  "viaPortal",
+  "resourceKind",
+  "resourceId",
+  "charged",
+  "reversed",
+  "scopeCount",
 ] as const;
 
 export type ContextKey = (typeof CONTEXT_KEYS)[number];

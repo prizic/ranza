@@ -105,6 +105,12 @@ export const PERMISSION_CATALOGUE = [
   "fnb.kitchen",
   "fnb.manage",
   "fnb.void_or_discount",
+  "loyalty.view",
+  "loyalty.manage",
+  "resources.view",
+  "resources.manage",
+  "resources.book",
+  "api_keys.manage",
 ] as const;
 
 export type ShippedRole = (typeof SHIPPED_ROLES)[number];
@@ -216,6 +222,12 @@ const MESSAGE_KEYS = {
   "tasks.view": "viewTasks",
   "tasks.manage": "manageTasks",
   "tasks.handover": "handoverTasks",
+  "loyalty.view": "viewLoyalty",
+  "loyalty.manage": "manageLoyalty",
+  "resources.view": "viewResources",
+  "resources.manage": "manageResources",
+  "resources.book": "bookResources",
+  "api_keys.manage": "manageApiKeys",
 } as const satisfies Record<PermissionKey, string>;
 
 export type PermissionMessageKey =
@@ -308,6 +320,11 @@ export const PERMISSION_SECTIONS = [
       "crm.view",
       "crm.manage",
       "crm.send_campaigns",
+      "loyalty.view",
+      "loyalty.manage",
+      "resources.view",
+      "resources.manage",
+      "resources.book",
     ],
   },
   {
@@ -335,6 +352,7 @@ export const PERMISSION_SECTIONS = [
       "branding.manage",
       "integrations.view",
       "integrations.manage",
+      "api_keys.manage",
       "audit.read",
       "data_export.read",
       "data_export.create",

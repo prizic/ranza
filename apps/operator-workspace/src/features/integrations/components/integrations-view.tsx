@@ -3,17 +3,25 @@
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, Network, XCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
+import type { SupportedLocale } from "@ranza/i18n";
 import { Stat } from "@ranza/ui";
 import type {
   EndpointsView,
   FailedOperationPage,
   FailureView,
 } from "../../../server/viewer";
+import type { ApiKeyRecord } from "../../../server/api-keys";
 import { AddEndpointDialog } from "./add-endpoint-dialog";
+import { ApiKeysSection } from "./api-keys-section";
 import { EndpointCards } from "./endpoint-cards";
 import { FailedOperationsTable } from "./failed-operations-table";
 
 interface IntegrationsViewProps {
+  /**
+   * The Organization's API keys and the clock they are told in, or null for a
+   * viewer who may not issue them, who is shown no section at all.
+   */
+  apiKeys: { keys: readonly ApiKeyRecord[]; timeZone: string } | null;
   endpoints: EndpointsView;
   /** The one endpoint the failures are narrowed to, from the address; null for all of them. */
   endpointId: string | null;
@@ -24,7 +32,7 @@ interface IntegrationsViewProps {
   hrefsToAll: { open: string; closed: string };
   /** Whether the viewer holds integrations.manage at this Property. */
   mayActOnFailures: boolean;
-  locale: string;
+  locale: SupportedLocale;
   /** How many failures at the Property are open, whichever list is shown. */
   openTotal: number;
   page: number;
@@ -35,6 +43,7 @@ interface IntegrationsViewProps {
 }
 
 export function IntegrationsView({
+  apiKeys,
   endpoints,
   endpointId,
   failures,
@@ -202,6 +211,15 @@ export function IntegrationsView({
           view={endpoints}
         />
       </section>
+
+      {apiKeys ? (
+        <ApiKeysSection
+          keys={apiKeys.keys}
+          locale={locale}
+          propertyId={propertyId}
+          timeZone={apiKeys.timeZone}
+        />
+      ) : null}
     </div>
   );
 }

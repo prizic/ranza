@@ -40,6 +40,11 @@ vi.mock("../../apps/operator-workspace/src/server/integrations", () => ({
   resolveOperationAction: vi.fn(),
 }));
 
+vi.mock("../../apps/operator-workspace/src/server/api-key-actions", () => ({
+  createApiKeyAction: vi.fn(),
+  revokeApiKeyAction: vi.fn(),
+}));
+
 const ORGANIZATION = "aa111111-1111-4111-8111-111111111111";
 const PROPERTY = "bb111111-1111-4111-8111-111111111111";
 
@@ -191,6 +196,7 @@ function renderView(
   return render(
     <NextIntlClientProvider locale={locale} messages={messages[locale]}>
       <IntegrationsView
+        apiKeys={null}
         endpointId={endpointId}
         endpoints={options.view ?? endpoints(true)}
         failures={{ records, total: options.total ?? records.length }}

@@ -31,7 +31,9 @@ const INVALID = (field: string): CommandOutcome => ({
 });
 
 function wholeNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? value
+    : null;
 }
 
 function textOrNull(value: unknown): string | null {
@@ -76,7 +78,12 @@ export async function deleteTierAction(
   propertyId: string,
   tierId: string,
 ): Promise<CommandOutcome> {
-  const actor = await commandActor(locale, "loyalty.manage", propertyId, tierId);
+  const actor = await commandActor(
+    locale,
+    "loyalty.manage",
+    propertyId,
+    tierId,
+  );
   if (!actor) return REFUSED;
   try {
     await getComposition().loyalty.deleteTier(actor.userId, tierId);
@@ -192,7 +199,12 @@ export async function decideOrderAction(
   orderId: string,
   decision: OrderDecision,
 ): Promise<CommandOutcome> {
-  const actor = await commandActor(locale, "loyalty.manage", propertyId, orderId);
+  const actor = await commandActor(
+    locale,
+    "loyalty.manage",
+    propertyId,
+    orderId,
+  );
   if (!actor) return REFUSED;
   if (!DECISIONS.includes(decision) || !isUuid(orderId)) {
     return INVALID("decision");

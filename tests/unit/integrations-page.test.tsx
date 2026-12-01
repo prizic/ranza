@@ -45,6 +45,9 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   screenProperties: async () => [PROPERTY],
   whyDenied: async () => ({ reason: "not_enabled" }),
 }));
+vi.mock("../../apps/operator-workspace/src/server/api-keys", () => ({
+  apiKeys: async () => [],
+}));
 vi.mock("../../apps/operator-workspace/src/server/front-desk", () => ({
   frontDeskProperty: async () => PROPERTY,
 }));

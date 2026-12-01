@@ -55,3 +55,57 @@ export type EventKey =
   | "stay_checked_in"
   | "stay_checked_out"
   | "folio_line_posted";
+
+/**
+ * What an API key may be allowed to do, as the database accepts it. Restated
+ * for the same reason as the event types above;
+ * `tests/unit/loyalty-resources-view.test.tsx` fails if this list and the
+ * module's drift apart.
+ */
+export const API_SCOPES = [
+  "properties:read",
+  "availability:read",
+  "reservations:read",
+  "reservations:write",
+  "folios:read",
+  "resources:read",
+] as const;
+
+export type ApiScope = (typeof API_SCOPES)[number];
+
+export function isApiScope(scope: string): scope is ApiScope {
+  return (API_SCOPES as readonly string[]).includes(scope);
+}
+
+/** The key a scope is said with: next-intl reads a dot as nesting, and `:` is not welcome either. */
+export function scopeKey(scope: ApiScope) {
+  return scope.replace(":", "_") as ScopeKey;
+}
+
+export type ScopeKey =
+  | "properties_read"
+  | "availability_read"
+  | "reservations_read"
+  | "reservations_write"
+  | "folios_read"
+  | "resources_read";
+
+/** Refusals the API key commands answer with; any other is said as "refused". */
+export const API_KEY_REFUSALS = [
+  "not_permitted",
+  "invalid",
+  "duplicate",
+  "too_many_keys",
+] as const;
+export type ApiKeyRefusal = (typeof API_KEY_REFUSALS)[number];
+
+export function isApiKeyRefusal(reason: string): reason is ApiKeyRefusal {
+  return (API_KEY_REFUSALS as readonly string[]).includes(reason);
+}
+
+export const API_KEY_FIELDS = ["name", "scopes", "expiresAt"] as const;
+export type ApiKeyField = (typeof API_KEY_FIELDS)[number];
+
+export function isApiKeyField(field: string): field is ApiKeyField {
+  return (API_KEY_FIELDS as readonly string[]).includes(field);
+}

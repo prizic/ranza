@@ -51,7 +51,10 @@ async function perform(
   const meta = { actorId: viewer.userId, stayId: scope.stayId };
   try {
     await work(viewer.userId);
-    logger.info(event, { operation: event, meta: { ...meta, outcome: "done" } });
+    logger.info(event, {
+      operation: event,
+      meta: { ...meta, outcome: "done" },
+    });
     revalidatePath(`/${scope.locale}/addons`);
     return { status: "done" };
   } catch (error: unknown) {

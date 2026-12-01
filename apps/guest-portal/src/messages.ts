@@ -561,8 +561,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirmedAt: "{moment} tarihinde onayladınız",
     },
     addons: {
-      heading: "Ek hizmetler",
-      intro: "Konaklamanıza ekleyebileceğiniz hizmetler. İsteğiniz resepsiyon tarafından kabul edilince hesabınıza eklenir; o zamana kadar ücretsiz olarak geri çekebilirsiniz.",
+      heading: "Sunulan ek hizmetler",
+      intro:
+        "Konaklamanıza ekleyebileceğiniz hizmetler. İsteğiniz resepsiyon tarafından kabul edilince hesabınıza eklenir; o zamana kadar ücretsiz olarak geri çekebilirsiniz.",
       quantity: "Adet",
       note: "Not",
       total: "Toplam",
@@ -575,7 +576,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       withdrawYes: "Evet, geri çek",
       withdrawNo: "Vazgeç",
       ordersHeading: "İstekleriniz",
-      empty: { title: "Henüz bir isteğiniz yok", description: "Bir ek hizmet istediğinizde burada görünür ve durumunu takip edebilirsiniz." },
+      empty: {
+        title: "Henüz bir isteğiniz yok",
+        description:
+          "Bir ek hizmet istediğinizde burada görünür ve durumunu takip edebilirsiniz.",
+      },
       line: "{quantity} × {title}",
       status: {
         requested: "Resepsiyonun yanıtı bekleniyor",
@@ -970,8 +975,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirmedAt: "You confirmed on {moment}",
     },
     addons: {
-      heading: "Add-ons",
-      intro: "Extras you can add to your stay. A request is charged to your account when the front desk accepts it; until then you can withdraw it at no cost.",
+      heading: "Available add-ons",
+      intro:
+        "Extras you can add to your stay. A request is charged to your account when the front desk accepts it; until then you can withdraw it at no cost.",
       quantity: "Quantity",
       note: "Note",
       total: "Total",
@@ -984,7 +990,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       withdrawYes: "Yes, withdraw",
       withdrawNo: "Keep it",
       ordersHeading: "Your requests",
-      empty: { title: "No requests yet", description: "When you ask for an add-on it appears here, and you can follow where it stands." },
+      empty: {
+        title: "No requests yet",
+        description:
+          "When you ask for an add-on it appears here, and you can follow where it stands.",
+      },
       line: "{quantity} × {title}",
       status: {
         requested: "Waiting for the front desk",
@@ -1326,10 +1336,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       not_waiting: "تمّت الإجابة عن هذا الطلب بالفعل، لذا لا يمكن تغييره.",
       offer_unavailable:
         "لم تعد هذه الخدمة الإضافية متاحة للبيع. أعد تحميل الصفحة لرؤية القائمة الحالية.",
-      order_state:
-        "أجاب مكتب الاستقبال عن هذا الطلب بالفعل، لذا لا يمكن سحبه.",
-      duplicate:
-        "تم إرسال هذا الطلب بالفعل. أعد تحميل الصفحة لرؤية طلباتك.",
+      order_state: "أجاب مكتب الاستقبال عن هذا الطلب بالفعل، لذا لا يمكن سحبه.",
+      duplicate: "تم إرسال هذا الطلب بالفعل. أعد تحميل الصفحة لرؤية طلباتك.",
       signed_out: "تم تسجيل خروجك. سجّل الدخول مرة أخرى للمتابعة.",
       failed:
         "حدث خطأ ولم يتغير أي شيء. حاول مرة أخرى، وإن تكرر ذلك فاسأل مكتب الاستقبال.",
@@ -1376,8 +1384,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       confirmedAt: "أكّدتَ في {moment}",
     },
     addons: {
-      heading: "خدمات إضافية",
-      intro: "خدمات يمكنك إضافتها إلى إقامتك. تُضاف إلى حسابك عندما يقبل مكتب الاستقبال طلبك، وحتى ذلك الحين يمكنك سحبه دون أي تكلفة.",
+      heading: "الخدمات المتاحة",
+      intro:
+        "خدمات يمكنك إضافتها إلى إقامتك. تُضاف إلى حسابك عندما يقبل مكتب الاستقبال طلبك، وحتى ذلك الحين يمكنك سحبه دون أي تكلفة.",
       quantity: "الكمية",
       note: "ملاحظة",
       total: "الإجمالي",
@@ -1390,7 +1399,10 @@ export const messages: Record<SupportedLocale, Messages> = {
       withdrawYes: "نعم، اسحبه",
       withdrawNo: "إبقاؤه",
       ordersHeading: "طلباتك",
-      empty: { title: "لا توجد طلبات بعد", description: "عندما تطلب خدمة إضافية ستظهر هنا ويمكنك متابعة حالتها." },
+      empty: {
+        title: "لا توجد طلبات بعد",
+        description: "عندما تطلب خدمة إضافية ستظهر هنا ويمكنك متابعة حالتها.",
+      },
       line: "{quantity} × {title}",
       status: {
         requested: "بانتظار مكتب الاستقبال",

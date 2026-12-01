@@ -30,9 +30,11 @@ import {
 } from "../../packages/ranza/integrations/src";
 import {
   LoyaltyRefusedError,
+  OFFER_CATEGORIES,
   createLoyaltyModule,
 } from "../../packages/ranza/loyalty/src";
 import {
+  RESOURCE_KINDS,
   ResourceRefusedError,
   createResourcesModule,
 } from "../../packages/ranza/resources/src";
@@ -233,6 +235,34 @@ const redeem = (key: string, points: number) => ({
   idempotencyKey: key,
 });
 
+describe("the module's words are the database's (LY-S2, LY-S3)", () => {
+  it("LY-S2-33: every offer category the module and the screens offer is one the database accepts, and no other", async () => {
+    const [{ definition }] = await query<{ definition: string }>(
+      `select pg_get_constraintdef(oid) as definition
+         from pg_constraint
+        where conrelid = 'public.upsell_offers'::regclass
+          and conname = 'upsell_offers_category_known'`,
+    );
+    const accepted = [...definition.matchAll(/'([a-z_]+)'::text/g)].map(
+      (match) => match[1],
+    );
+    expect([...OFFER_CATEGORIES].sort()).toEqual([...accepted].sort());
+  });
+
+  it("LY-S3-33: every resource kind the module and the screens offer is one the database accepts, and no other", async () => {
+    const [{ definition }] = await query<{ definition: string }>(
+      `select pg_get_constraintdef(oid) as definition
+         from pg_constraint
+        where conrelid = 'public.bookable_resources'::regclass
+          and conname = 'bookable_resources_kind_known'`,
+    );
+    const accepted = [...definition.matchAll(/'([a-z_]+)'::text/g)].map(
+      (match) => match[1],
+    );
+    expect([...RESOURCE_KINDS].sort()).toEqual([...accepted].sort());
+  });
+});
+
 describe("a refusal raised by the database arrives as its typed reason (LY-S1, LY-S3, LY-S4)", () => {
   it("LY-S1-14: redeeming more than the balance is insufficient_points", async () => {
     await loyalty.recordPoints(OWNER, earn(`int-earn-${randomUUID()}`, 100));
@@ -337,11 +367,15 @@ describe("two connections racing (LY-S1, LY-S3)", () => {
       }),
     );
     const settled = await Promise.allSettled(attempts);
-    expect(settled.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(
+      settled.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
     for (const result of settled) {
       if (result.status === "rejected") {
         expect(result.reason).toBeInstanceOf(ResourceRefusedError);
-        expect((result.reason as ResourceRefusedError).reason).toBe("slot_taken");
+        expect((result.reason as ResourceRefusedError).reason).toBe(
+          "slot_taken",
+        );
       }
     }
     const [count] = await query<{ n: number }>(
@@ -377,16 +411,22 @@ describe("two connections racing (LY-S1, LY-S3)", () => {
         input(`race-b-${racer}`, 80, "redeem"),
       ),
     ]);
-    expect(settled.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    expect(
+      settled.filter((result) => result.status === "fulfilled"),
+    ).toHaveLength(1);
     const refused = settled.find((result) => result.status === "rejected");
     expect((refused as PromiseRejectedResult).reason).toBeInstanceOf(
       LoyaltyRefusedError,
     );
-    expect(((refused as PromiseRejectedResult).reason as LoyaltyRefusedError).reason).toBe(
-      "insufficient_points",
-    );
+    expect(
+      ((refused as PromiseRejectedResult).reason as LoyaltyRefusedError).reason,
+    ).toBe("insufficient_points");
 
-    const [row] = await query<{ balance: bigint; entries: number; lowest: bigint }>(
+    const [row] = await query<{
+      balance: bigint;
+      entries: number;
+      lowest: bigint;
+    }>(
       `select sum(delta) as balance, count(*)::int as entries, min(running) as lowest
          from (select points_delta as delta,
                       sum(points_delta) over (order by created_at, id) as running
@@ -436,7 +476,9 @@ describe("the public API's rate limit and reach (LY-S4)", () => {
       expiresAt: null,
     });
     const hash = hashApiKey(created.rawKey);
-    expect((await publicApi.authenticate(hash, "properties:read", "read")).outcome).toBe("ok");
+    expect(
+      (await publicApi.authenticate(hash, "properties:read", "read")).outcome,
+    ).toBe("ok");
     const seen = await publicApi.properties(hash);
     expect(seen.map((property) => property.propertyId)).toEqual([PROPERTY]);
     expect(JSON.stringify(seen)).not.toContain(OTHER_PROPERTY);
@@ -450,9 +492,13 @@ describe("the public API's rate limit and reach (LY-S4)", () => {
       expiresAt: null,
     });
     const hash = hashApiKey(created.rawKey);
-    expect((await publicApi.authenticate(hash, "properties:read", "read")).outcome).toBe("ok");
+    expect(
+      (await publicApi.authenticate(hash, "properties:read", "read")).outcome,
+    ).toBe("ok");
     await apiKeys.revoke(OWNER, created.id);
-    expect((await publicApi.authenticate(hash, "properties:read", "read")).outcome).toBe("invalid");
+    expect(
+      (await publicApi.authenticate(hash, "properties:read", "read")).outcome,
+    ).toBe("invalid");
 
     const [stored] = await query<{ holds: number }>(
       `select count(*)::int as holds from public.public_api_keys
@@ -509,16 +555,19 @@ describe("a webhook secret encrypted at rest (ADR 0085)", () => {
       GUEST,
     );
     return withOrganizationContext(prisma, { userId: OWNER }, async (tx) => {
-      const { eventId } = await publishWithin(tx as unknown as OutboxWriteClient, {
-        organizationId: ORG,
-        eventType: "reservation.created",
-        payload: {
-          reservationId,
-          guestId: GUEST,
-          propertyId: PROPERTY,
-          accommodationUnitId: unitId,
+      const { eventId } = await publishWithin(
+        tx as unknown as OutboxWriteClient,
+        {
+          organizationId: ORG,
+          eventType: "reservation.created",
+          payload: {
+            reservationId,
+            guestId: GUEST,
+            propertyId: PROPERTY,
+            accommodationUnitId: unitId,
+          },
         },
-      });
+      );
       return eventId;
     });
   }
@@ -594,7 +643,9 @@ describe("a webhook secret encrypted at rest (ADR 0085)", () => {
     await makeDue(endpointId);
     await deliveryWithoutKey.processDueDeliveries();
 
-    expect(received.filter((entry) => entry.path === "/no-key")).toHaveLength(0);
+    expect(received.filter((entry) => entry.path === "/no-key")).toHaveLength(
+      0,
+    );
     const row = await deliveryRow(endpointId, eventId);
     expect(row?.lastFailure).toBe("secret_unreadable");
     expect(row?.status).not.toBe("delivered");
@@ -608,7 +659,9 @@ describe("a webhook secret encrypted at rest (ADR 0085)", () => {
     await makeDue(endpointId);
     await deliveryWithWrongKey.processDueDeliveries();
 
-    expect(received.filter((entry) => entry.path === "/wrong-key")).toHaveLength(0);
+    expect(
+      received.filter((entry) => entry.path === "/wrong-key"),
+    ).toHaveLength(0);
     expect((await deliveryRow(endpointId, eventId))?.lastFailure).toBe(
       "secret_unreadable",
     );
@@ -632,7 +685,9 @@ describe("a webhook secret encrypted at rest (ADR 0085)", () => {
     await makeDue(endpointId);
     await deliveryWithKey.processDueDeliveries();
 
-    expect(received.filter((entry) => entry.path === "/tampered")).toHaveLength(0);
+    expect(received.filter((entry) => entry.path === "/tampered")).toHaveLength(
+      0,
+    );
     expect((await deliveryRow(endpointId, eventId))?.lastFailure).toBe(
       "secret_unreadable",
     );

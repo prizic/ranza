@@ -32,6 +32,8 @@ const ALL: SubjectReach = {
   crm: true,
   procurement: true,
   foodAndBeverage: true,
+  loyalty: true,
+  resources: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -99,6 +101,13 @@ const OPENS: Record<string, string> = {
   fnb_recipe: "/en/food-and-beverage?property=p1&tab=menu",
   fnb_meal_plan: "/en/food-and-beverage?property=p1&tab=plans",
   fnb_stay_meal_plan: "/en/food-and-beverage?property=p1&tab=plans",
+  loyalty_tier: "/en/loyalty?property=p1",
+  loyalty_point_entry: "/en/loyalty?property=p1",
+  upsell_offer: "/en/loyalty?property=p1",
+  upsell_order: "/en/loyalty?property=p1",
+  bookable_resource: "/en/resources?property=p1",
+  resource_booking: "/en/resources?property=p1",
+  public_api_key: "/en/integrations?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [

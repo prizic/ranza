@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 import { gateOf } from "../../../../lib/screens";
 import { ScreenDenied } from "../screen-denied";
 import { IntegrationsView } from "../../../../features/integrations/components/integrations-view";
+import { apiKeys as readApiKeys } from "../../../../server/api-keys";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import {
   INTEGRATIONS_PAGE_SIZE,
@@ -52,7 +53,10 @@ export default async function IntegrationsPage({
   // One gate for the rail and for this page: the Integrations capability at the
   // Property, and a permission to see or to manage them (lib/screens.ts).
   const properties = await screenProperties(gateOf("integrations"));
-  const managing = await permittedProperties("integrations.manage");
+  const [managing, issuingKeys] = await Promise.all([
+    permittedProperties("integrations.manage"),
+    permittedProperties("api_keys.manage"),
+  ]);
   const property = await frontDeskProperty(
     properties,
     search,
@@ -94,11 +98,19 @@ export default async function IntegrationsPage({
     );
   }
 
+  // Keys belong to the Organization; the section is for someone who may issue
+  // them at this Property, and is not drawn at all for anybody else.
+  const mayIssueKeys = issuingKeys.some(
+    (permittedProperty) => permittedProperty.propertyId === property.propertyId,
+  );
+  const keys = mayIssueKeys ? await readApiKeys(property.organizationId) : null;
+
   const base = `${localizeHref(locale, "integrations")}?property=${property.propertyId}`;
   const narrowing = endpointId ? `&endpoint=${endpointId}` : "";
 
   return (
     <IntegrationsView
+      apiKeys={keys ? { keys, timeZone: property.timezone } : null}
       endpoints={data.endpoints}
       failures={data.failures}
       endpointId={endpointId}

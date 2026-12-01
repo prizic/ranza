@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { formatMoney, type SupportedLocale } from "@ranza/i18n";
 import { useTranslations } from "next-intl";
 import { Button, FormError, Input, Label } from "@ranza/ui";
 import { usePortalAction } from "../../../../lib/use-portal-action";
@@ -15,24 +16,24 @@ import { FIELD, LABEL, SUBMIT } from "../../form-classes";
  * is a new one.
  */
 export function RequestForm({
+  currency,
   idPrefix,
   locale,
   maxQuantity,
   minQuantity,
   noteMax,
   offerId,
-  priceLabel,
   stayId,
   totalLabel,
   unitMinor,
 }: {
+  currency: string;
   idPrefix: string;
-  locale: string;
+  locale: SupportedLocale;
   maxQuantity: number;
   minQuantity: number;
   noteMax: number;
   offerId: string;
-  priceLabel: (quantity: number) => string;
   stayId: string;
   totalLabel: string;
   unitMinor: number;
@@ -106,7 +107,11 @@ export function RequestForm({
       <p className="text-step-0 tabular-nums">
         <span className="text-muted-foreground">{totalLabel} </span>
         <span className="font-medium">
-          {priceLabel(valid ? quantity * unitMinor : unitMinor)}
+          {formatMoney(
+            valid ? quantity * unitMinor : unitMinor,
+            currency,
+            locale,
+          )}
         </span>
       </p>
       <Button className={SUBMIT} disabled={pending || !valid} type="submit">

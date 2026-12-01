@@ -31,6 +31,8 @@ export interface SubjectReach {
   crm: boolean;
   procurement: boolean;
   foodAndBeverage: boolean;
+  loyalty: boolean;
+  resources: boolean;
 }
 
 export function subjectHref(
@@ -103,8 +105,17 @@ export function subjectHref(
     case "brand_custom_domain":
     case "organization_brand":
       return reach.branding ? here("branding") : null;
+    case "loyalty_tier":
+    case "loyalty_point_entry":
+    case "upsell_offer":
+    case "upsell_order":
+      return reach.loyalty ? here("loyalty") : null;
+    case "bookable_resource":
+    case "resource_booking":
+      return reach.resources ? here("resources") : null;
     case "webhook_endpoint":
     case "failed_operation":
+    case "public_api_key":
       return reach.integrations ? here("integrations") : null;
     case "inventory_location":
     case "inventory_item":

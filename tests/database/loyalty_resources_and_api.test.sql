@@ -875,7 +875,7 @@ grant select, insert on ly_bookings to ranza_app;
 
 insert into ly_bookings
 select 'ten', booking_id from app.book_resource(
-  (select id from public.bookable_resources where code = 'boardroom'),
+  (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
   'Kaya Consulting', (select noon from ly_day), (select noon + interval '1 hour' from ly_day), null, null, null);
 
 select is(
@@ -886,7 +886,7 @@ select is(
 
 insert into ly_bookings
 select 'eleven', booking_id from app.book_resource(
-  (select id from public.bookable_resources where code = 'boardroom'),
+  (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
   'Back to back', (select noon + interval '1 hour' from ly_day), (select noon + interval '2 hours' from ly_day), null, null, null);
 select is(
   (select count(*)::int from public.resource_bookings where status = 'confirmed'),
@@ -895,21 +895,21 @@ select is(
 
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Overlap', (select noon + interval '30 minutes' from ly_day),
       (select noon + interval '90 minutes' from ly_day), null, null, null)$$,
   'RZQ02', null,
   'LY-S3-07: a booking that overlaps a confirmed one is refused as taken');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Inside', (select noon + interval '15 minutes' from ly_day),
       (select noon + interval '45 minutes' from ly_day), null, null, null)$$,
   'RZQ02', null,
   'LY-S3-07: so is one wholly inside it');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Around', (select noon - interval '1 hour' from ly_day),
       (select noon + interval '3 hours' from ly_day), null, null, null)$$,
   'RZQ02', null,
@@ -937,7 +937,7 @@ select lives_ok(
   'LY-S3-09: cancelling a booking');
 select lives_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Taking it over', (select noon from ly_day), (select noon + interval '1 hour' from ly_day), null, null, null)$$,
   'LY-S3-09: frees its slot for somebody else');
 select lives_ok(
@@ -960,27 +960,27 @@ select throws_ok(
   'LY-S3-12: a resource under maintenance is not open for booking');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Too short', (select noon + interval '5 hours' from ly_day),
       (select noon + interval '5 hours 10 minutes' from ly_day), null, null, null)$$,
   'RZQ01', null,
   'LY-S3-13: a slot is a quarter of an hour at least');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Too long', (select noon + interval '5 hours' from ly_day),
       (select noon + interval '31 hours' from ly_day), null, null, null)$$,
   'RZQ01', null,
   'LY-S3-13: and a day at most');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Yesterday', now() - interval '3 hours', now() - interval '2 hours', null, null, null)$$,
   'RZQ01', null,
   'LY-S3-13: and cannot be wholly in the past');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       '   ', (select noon + interval '6 hours' from ly_day),
       (select noon + interval '7 hours' from ly_day), null, null, null)$$,
   'RZQ01', null,
@@ -991,7 +991,7 @@ create temp table ly_stay_booking (id uuid, line uuid);
 grant select, insert on ly_stay_booking to ranza_app;
 insert into ly_stay_booking
 select booking_id, folio_line_id from app.book_resource(
-  (select id from public.bookable_resources where code = 'boardroom'),
+  (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
   'Ada Loyal', (select noon + interval '3 hours' from ly_day),
   (select noon + interval '4 hours 30 minutes' from ly_day),
   '1f700000-0000-4000-8000-000000000001', null, null);
@@ -1005,7 +1005,7 @@ select is(
   'LY-S3-14: and the booking names the Stay''s Guest');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Not here', (select noon + interval '8 hours' from ly_day),
       (select noon + interval '9 hours' from ly_day),
       '1f700000-0000-4000-8000-000000000003', null, null)$$,
@@ -1013,7 +1013,7 @@ select throws_ok(
   'LY-S3-15: a Stay that has not arrived cannot be charged');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Closed', (select noon + interval '8 hours' from ly_day),
       (select noon + interval '9 hours' from ly_day),
       '1f700000-0000-4000-8000-000000000005', null, null)$$,
@@ -1025,7 +1025,7 @@ select is(
   'LY-S3-16: and the booking is not left behind');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Elsewhere', (select noon + interval '8 hours' from ly_day),
       (select noon + interval '9 hours' from ly_day),
       '1f700000-0000-4000-8000-000000000002', null, null)$$,
@@ -1052,7 +1052,7 @@ select is(
 select app.set_request_context('1f100000-0000-4000-8000-000000000003');
 select throws_ok(
   $$select * from app.book_resource(
-      (select id from public.bookable_resources where code = 'boardroom'),
+      (select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom'),
       'Rival', (select noon + interval '20 hours' from ly_day),
       (select noon + interval '21 hours' from ly_day), null, null, null)$$,
   '42501', null,
@@ -1091,7 +1091,7 @@ select lives_ok(
 
 -- The gates and the reach, for resources (LY-S3-30..)
 create temp table ly_boardroom as
-  select id from public.bookable_resources where code = 'boardroom';
+  select id from public.bookable_resources where property_id = '1f300000-0000-4000-8000-0000000000a1' and code = 'boardroom';
 grant select on ly_boardroom to ranza_app;
 set local role ranza_app;
 

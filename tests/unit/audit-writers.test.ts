@@ -117,6 +117,7 @@ const SQL_CRM_RECORD =
   /app\.crm_record\(\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
 
 /**
+<<<<<<< HEAD
  * The procurement module's commands are the same shape in their own schema:
  * each is one `procurement.record_audit(` call, whose action is the third
  * argument (or the two a `case when` chooses between) and whose facts are an
@@ -146,6 +147,18 @@ const SQL_DISTRIBUTION_CASE_NULL_THEN =
  */
 const SQL_FNB_AUDIT_CALL =
   /fnb\.record_audit\(\s*[^,]+,\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+=======
+ * Loyalty, resources and the API keys record through `app.audit_and_publish(
+ * organization, action, subject_type, subject_id, context, ...)` (ADR 0085):
+ * the action is its second argument. The facts are the `jsonb_build_object(`
+ * that follows the subject id; a second one, further on, is the outbox payload
+ * and is not what the log shows.
+ */
+const SQL_AUDIT_AND_PUBLISH =
+  /app\.audit_and_publish\(\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+const SQL_AUDIT_AND_PUBLISH_FACTS =
+  /app\.audit_and_publish\(\s*[^,]+,\s*'[a-z0-9_.]+'\s*,\s*'[a-z_]+'\s*,\s*[^,]+,\s*pg_catalog\.jsonb_build_object\(([^;]*?)\)\s*(?:,|\))/g;
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
 
 function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
@@ -161,6 +174,7 @@ function actionsWrittenBySql(): string[] {
     ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_CRM_RECORD)].map((match) => match[1]!),
+<<<<<<< HEAD
     ...[...sql.matchAll(SQL_PAYMENTS_DISTRIBUTION_RECORD)].map(
       (match) => match[1]!,
     ),
@@ -171,6 +185,9 @@ function actionsWrittenBySql(): string[] {
     ...[...sql.matchAll(SQL_DISTRIBUTION_CASE_NULL_THEN)].map(
       (match) => match[1]!,
     ),
+=======
+    ...[...sql.matchAll(SQL_AUDIT_AND_PUBLISH)].map((match) => match[1]!),
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
       match[1]!,
       match[2]!,
@@ -189,17 +206,26 @@ const SQL_FNB_AUDIT_FACTS =
 
 /** The keys of each `jsonb_build_object('key', value, ...)` an inventory, procurement or F&B command records. */
 function sqlContextKeys(): string[] {
+<<<<<<< HEAD
   const keysOf = (facts: string) =>
     [...facts.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!);
+=======
+  const keysOf = (body: string) =>
+    [...body.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!);
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
   return migrationSources().flatMap((sql) => [
     ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].flatMap((match) =>
       keysOf(match[2]!),
     ),
+<<<<<<< HEAD
     ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) => {
       const facts = SQL_FACTS.exec(call[1]!.trimEnd());
       return facts ? keysOf(facts[1]!) : [];
     }),
     ...[...sql.matchAll(SQL_FNB_AUDIT_FACTS)].flatMap((match) =>
+=======
+    ...[...sql.matchAll(SQL_AUDIT_AND_PUBLISH_FACTS)].flatMap((match) =>
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       keysOf(match[1]!),
     ),
   ]);

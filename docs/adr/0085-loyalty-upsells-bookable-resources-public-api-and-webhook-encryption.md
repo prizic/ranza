@@ -82,8 +82,9 @@ is stored (a check refuses a value that is not 64 hex characters, so a raw key
 cannot be stored by mistake: LY-S4-03) and a 12-character prefix is kept to tell
 keys apart. `ranza_app` holds a column grant that names every column except
 `key_hash`. The raw key is shown once, in the response that creates it, in a
-panel that cannot be dismissed until it has been copied or the person leaves, and
-is not recoverable. Revocation is a command and takes effect on the next call.
+dialog that Escape, an outside click and a close button cannot dismiss: only
+"Done" does, so a stray click cannot lose the only copy, and nothing can show
+it again. Revocation is a command and takes effect on the next call.
 A key reads only the Organization it was issued in; the Organization is never
 read from the request.
 

@@ -115,13 +115,13 @@ export default async function AddonsPage({
                   </p>
                 ) : null}
                 <RequestForm
+                  currency={offer.currency}
                   idPrefix={`addon-${offer.offerId}`}
                   locale={locale}
                   maxQuantity={ADDON_QUANTITY.max}
                   minQuantity={ADDON_QUANTITY.min}
                   noteMax={ADDON_NOTE_MAX}
                   offerId={offer.offerId}
-                  priceLabel={(minor) => money(minor, offer.currency)}
                   stayId={stay.stayId}
                   totalLabel={t("addons.total")}
                   unitMinor={offer.priceMinor}

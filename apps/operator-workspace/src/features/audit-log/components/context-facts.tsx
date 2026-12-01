@@ -25,6 +25,16 @@ import {
   useRoomAdmitsWord,
   useStayoverWord,
 } from "../summary";
+import {
+  isEntryKind,
+  isOfferCategory,
+  isOrderStatus,
+} from "../../loyalty/types";
+import {
+  isBookingStatus,
+  isResourceKind,
+  isResourceStatus,
+} from "../../resources/types";
 import { subjectHref, type SubjectReach } from "../links";
 import type { AuditWords } from "../words";
 
@@ -379,6 +389,42 @@ export function ContextFacts({
     ) {
       if (isRoomStatus(value)) return t(`housekeeping.${value}`);
       if (value === null) return t("housekeeping.notRecorded");
+    }
+    // The loyalty and resource writers record their enums as the module spells
+    // them; each is said in the words of the screen it belongs to.
+    if (key === "entryKind" && isEntryKind(value)) {
+      return t(`loyalty.guests.kinds.${value}`);
+    }
+    if (
+      key === "category" &&
+      action === "loyalty.offer_saved" &&
+      isOfferCategory(value)
+    ) {
+      return t(`loyalty.offers.categories.${value}`);
+    }
+    if (
+      CHANGE.has(key) &&
+      action === "upsell.order_decided" &&
+      isOrderStatus(value)
+    ) {
+      return t(`loyalty.orders.status.${value}`);
+    }
+    if (key === "resourceKind" && isResourceKind(value)) {
+      return t(`resources.list.kinds.${value}`);
+    }
+    if (
+      key === "status" &&
+      action === "resources.resource_saved" &&
+      isResourceStatus(value)
+    ) {
+      return t(`resources.list.statuses.${value}`);
+    }
+    if (
+      key === "to" &&
+      action === "resources.booking_closed" &&
+      isBookingStatus(value)
+    ) {
+      return t(`resources.bookings.status.${value}`);
     }
     if (PERMISSIONS.has(key) && Array.isArray(value)) {
       return list(value, (item) => permission(String(item)));

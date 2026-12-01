@@ -284,6 +284,17 @@ export const KNOWN_ACTIONS = [
   "distribution.channel_sync_failed",
   "distribution.booking_imported",
   "distribution.booking_conflicted",
+  "loyalty.tier_saved",
+  "loyalty.tier_removed",
+  "loyalty.points_recorded",
+  "loyalty.offer_saved",
+  "upsell.order_requested",
+  "upsell.order_decided",
+  "resources.resource_saved",
+  "resources.booking_made",
+  "resources.booking_closed",
+  "api_key.created",
+  "api_key.revoked",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -369,6 +380,10 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   crm: "customers",
   payments: "money",
   distribution: "settings",
+  loyalty: "customers",
+  upsell: "customers",
+  resources: "bookings",
+  api_key: "settings",
 };
 
 /** Which heading an action is listed under; the system's own when it has no other. */
@@ -455,6 +470,13 @@ export const KNOWN_SUBJECTS = [
   "fnb_stay_meal_plan",
   "fnb_order",
   "fnb_order_line",
+  "loyalty_tier",
+  "loyalty_point_entry",
+  "upsell_offer",
+  "upsell_order",
+  "bookable_resource",
+  "resource_booking",
+  "public_api_key",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

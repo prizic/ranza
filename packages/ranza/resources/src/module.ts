@@ -233,7 +233,10 @@ export function createResourcesModule({ db }: ResourcesDeps) {
             from app.book_resource(
                    ${input.resourceId}::uuid, ${bookedForName}, ${startsAt}, ${endsAt},
                    ${input.stayId}::uuid, null::uuid, ${note})`;
-        return { ...present(row), totalMinor: asNumber(present(row).totalMinor) };
+        return {
+          ...present(row),
+          totalMinor: asNumber(present(row).totalMinor),
+        };
       });
     },
 

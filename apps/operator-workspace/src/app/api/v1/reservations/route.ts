@@ -154,8 +154,20 @@ export function POST(request: Request): Promise<Response> {
 
       switch (result.outcome) {
         case "booked": {
-          const { outcome: _outcome, ...data } = result;
-          return jsonResponse(requestId, result.replayed ? 200 : 201, { data });
+          return jsonResponse(requestId, result.replayed ? 200 : 201, {
+            data: {
+              replayed: result.replayed,
+              reservationId: result.reservationId,
+              reference: result.reference,
+              status: result.status,
+              startsOn: result.startsOn,
+              endsOn: result.endsOn,
+              nights: result.nights,
+              nightlyMinor: result.nightlyMinor,
+              totalMinor: result.totalMinor,
+              currency: result.currency,
+            },
+          });
         }
         case "not_found":
           return apiError(

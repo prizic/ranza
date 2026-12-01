@@ -10,6 +10,7 @@ import {
 } from "./features/analytics/cross-module-messages";
 import { crmMessages, type CrmMessages } from "./features/crm/messages";
 import {
+<<<<<<< HEAD
   distributionMessages,
   type DistributionMessages,
 } from "./features/distribution/messages";
@@ -21,6 +22,19 @@ import {
   foodAndBeverageMessages,
   type FoodAndBeverageMessages,
 } from "./features/food-and-beverage/messages";
+=======
+  apiKeysMessages,
+  type ApiKeysMessages,
+} from "./features/integrations/api-keys-messages";
+import {
+  loyaltyMessages,
+  type LoyaltyMessages,
+} from "./features/loyalty/messages";
+import {
+  resourcesMessages,
+  type ResourcesMessages,
+} from "./features/resources/messages";
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
 import {
   complianceMessages,
   type ComplianceMessages,
@@ -730,6 +744,12 @@ export interface Messages {
       | "voidOrDiscountFood"
       | "viewIntegrations"
       | "manageIntegrations"
+      | "viewLoyalty"
+      | "manageLoyalty"
+      | "viewResources"
+      | "manageResources"
+      | "bookResources"
+      | "manageApiKeys"
       | "manageBranding"
       | "readGuestParticulars"
       | "takeAttendance"
@@ -1814,6 +1834,8 @@ export interface Messages {
     retryAllConfirm: string;
     /** ICU plural on `count`. */
     retriedAll: string;
+    /** The API keys section (ADR 0085). */
+    apiKeys: ApiKeysMessages;
   };
 
   /**
@@ -2635,8 +2657,15 @@ export interface Messages {
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
   crm: CrmMessages;
+<<<<<<< HEAD
   distributionScreen: DistributionMessages;
   payments: PaymentsMessages;
+=======
+  /** Loyalty and add-ons (blueprint 5.12, ADR 0085). */
+  loyalty: LoyaltyMessages;
+  /** Bookable resources (blueprint 5.19, ADR 0085). */
+  resources: ResourcesMessages;
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
   analyticsCrossModule: CrossModuleMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
@@ -3901,6 +3930,7 @@ export interface Messages {
       | "feedback_answered",
       string
     >;
+<<<<<<< HEAD
     procurement: Record<
       | "supplier_created"
       | "supplier_changed"
@@ -3956,6 +3986,18 @@ export interface Messages {
       | "booking_conflicted",
       string
     >;
+=======
+    loyalty: Record<
+      "tier_saved" | "tier_removed" | "points_recorded" | "offer_saved",
+      string
+    >;
+    upsell: Record<"order_requested" | "order_decided", string>;
+    resources: Record<
+      "resource_saved" | "booking_made" | "booking_closed",
+      string
+    >;
+    api_key: Record<"created" | "revoked", string>;
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
   };
   auditSubject: Record<
     | "reservation"
@@ -4013,6 +4055,7 @@ export interface Messages {
     | "crm_campaign"
     | "crm_interaction"
     | "crm_feedback"
+<<<<<<< HEAD
     | "procurement_supplier"
     | "procurement_approval_rule"
     | "procurement_requisition"
@@ -4036,6 +4079,15 @@ export interface Messages {
     | "fnb_stay_meal_plan"
     | "fnb_order"
     | "fnb_order_line",
+=======
+    | "loyalty_tier"
+    | "loyalty_point_entry"
+    | "upsell_offer"
+    | "upsell_order"
+    | "bookable_resource"
+    | "resource_booking"
+    | "public_api_key",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     string
   >;
 
@@ -5384,6 +5436,14 @@ export const messages: Record<SupportedLocale, Messages> = {
         voidOrDiscountFood: "Sipariş ya da ürün iptal etme ve indirim uygulama",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
+        viewLoyalty: "Sadakat ve ek hizmetleri görme",
+        manageLoyalty:
+          "Kademeleri, puanları, teklifleri ve ek hizmet siparişlerini yönetme",
+        viewResources:
+          "Rezerve edilebilir kaynakları ve rezervasyonlarını görme",
+        manageResources: "Rezerve edilebilir kaynakları tanımlama",
+        bookResources: "Kaynak rezervasyonu yapma ve kapatma",
+        manageApiKeys: "API anahtarı oluşturma ve iptal etme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
         readGuestParticulars:
           "Misafirlerin kişisel bilgilerini görme (doğum tarihi, öğrenim, veli, acil durum kişisi)",
@@ -6514,8 +6574,13 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     crm: crmMessages.tr,
+<<<<<<< HEAD
     distributionScreen: distributionMessages.tr,
     payments: paymentsMessages.tr,
+=======
+    loyalty: loyaltyMessages.tr,
+    resources: resourcesMessages.tr,
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
@@ -7060,6 +7125,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retryAllConfirm: "Hepsini yeniden dene",
       retriedAll:
         "{count, plural, one {# durmuş gönderim yeniden gönderildi.} other {# durmuş gönderim yeniden gönderildi.}}",
+      apiKeys: apiKeysMessages.tr,
     },
     branding: {
       subtitle: "{organization} misafirlerine nasıl görünüyor",
@@ -8733,6 +8799,16 @@ export const messages: Record<SupportedLocale, Messages> = {
       requestType: "Başvuru türü",
       dueOn: "Yanıt tarihi",
       anonymized: "Anonimleştirildi",
+      minPoints: "Gereken puan",
+      entryKind: "Kayıt türü",
+      pointsDelta: "Puan",
+      priceMinor: "Fiyat (en küçük birim)",
+      viaPortal: "Misafir Portal'dan talep etti",
+      resourceKind: "Kaynak türü",
+      resourceId: "Kaynak",
+      charged: "Folyoya yansıtıldı",
+      reversed: "Ücret iptal edildi",
+      scopeCount: "Yetki sayısı",
       instalments: "Taksitler",
       instalmentsAdded: "Yazılan taksitler",
       instalmentsWithdrawn: "Geri çekilen taksitler",
@@ -9071,6 +9147,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Geri bildirim kaydedildi",
         feedback_answered: "Geri bildirime yanıt verildi",
       },
+<<<<<<< HEAD
       payments: {
         gateway_configured: "Ödeme ağ geçidi ayarlandı",
         intent_created: "Çevrimiçi ödeme istendi",
@@ -9100,6 +9177,26 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "Kanal eşitlemesi başarısız oldu",
         booking_imported: "Kanal rezervasyonu içe aktarıldı",
         booking_conflicted: "Kanal rezervasyonu alınamadı",
+=======
+      loyalty: {
+        tier_saved: "Sadakat kademesi kaydedildi",
+        tier_removed: "Sadakat kademesi kaldırıldı",
+        points_recorded: "Sadakat puanı kaydedildi",
+        offer_saved: "Ek hizmet teklifi kaydedildi",
+      },
+      upsell: {
+        order_requested: "Ek hizmet talep edildi",
+        order_decided: "Ek hizmet siparişi karara bağlandı",
+      },
+      resources: {
+        resource_saved: "Rezerve edilebilir kaynak kaydedildi",
+        booking_made: "Kaynak rezerve edildi",
+        booking_closed: "Kaynak rezervasyonu kapatıldı",
+      },
+      api_key: {
+        created: "API anahtarı oluşturuldu",
+        revoked: "API anahtarı iptal edildi",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
@@ -9209,6 +9306,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Kampanya",
       crm_interaction: "Etkileşim",
       crm_feedback: "Geri bildirim",
+<<<<<<< HEAD
       procurement_supplier: "Tedarikçi",
       procurement_approval_rule: "Onay eşiği",
       procurement_requisition: "Satın alma talebi",
@@ -9232,6 +9330,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "Misafirin öğün planı",
       fnb_order: "Yiyecek siparişi",
       fnb_order_line: "Sipariş ürünü",
+=======
+      loyalty_tier: "Sadakat kademesi",
+      loyalty_point_entry: "Sadakat puan kaydı",
+      upsell_offer: "Ek hizmet teklifi",
+      upsell_order: "Ek hizmet siparişi",
+      bookable_resource: "Rezerve edilebilir kaynak",
+      resource_booking: "Kaynak rezervasyonu",
+      public_api_key: "API anahtarı",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9516,7 +9623,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "İnsan kaynakları",
       analytics: "Analitik",
       crm: "Müşteriler",
+<<<<<<< HEAD
       distribution: "Dağıtım",
+=======
+      loyalty: "Sadakat",
+      resources: "Kaynaklar",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "Tüm Tesisler",
       configuration: "Ayarlar",
       integrations: "Entegrasyonlar",
@@ -10690,6 +10802,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         voidOrDiscountFood: "Void an order or an item and apply a discount",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
+        viewLoyalty: "See loyalty and add-ons",
+        manageLoyalty: "Manage tiers, points, offers and add-on orders",
+        viewResources: "See bookable resources and their bookings",
+        manageResources: "Set up bookable resources",
+        bookResources: "Book resources and close bookings",
+        manageApiKeys: "Issue and revoke API keys",
         manageBranding: "Manage the Organization's brand (colour and logo)",
         readGuestParticulars:
           "Read Guests' personal details (date of birth, studies, guardian, emergency contact)",
@@ -11822,8 +11940,13 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.en,
     guests: guestsMessages.en,
     crm: crmMessages.en,
+<<<<<<< HEAD
     distributionScreen: distributionMessages.en,
     payments: paymentsMessages.en,
+=======
+    loyalty: loyaltyMessages.en,
+    resources: resourcesMessages.en,
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
@@ -12385,6 +12508,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retryAllConfirm: "Retry all",
       retriedAll:
         "{count, plural, one {# stopped delivery was sent again.} other {# stopped deliveries were sent again.}}",
+      apiKeys: apiKeysMessages.en,
     },
     branding: {
       subtitle: "How {organization} looks to its guests",
@@ -14049,6 +14173,16 @@ export const messages: Record<SupportedLocale, Messages> = {
       requestType: "Request type",
       dueOn: "Due on",
       anonymized: "Anonymized",
+      minPoints: "Points needed",
+      entryKind: "Kind of entry",
+      pointsDelta: "Points",
+      priceMinor: "Price (minor units)",
+      viaPortal: "Asked for by the guest in the Portal",
+      resourceKind: "Kind of resource",
+      resourceId: "Resource",
+      charged: "Charged to a folio",
+      reversed: "Charge reversed",
+      scopeCount: "Number of scopes",
       instalments: "Instalments",
       instalmentsAdded: "Instalments written",
       instalmentsWithdrawn: "Instalments withdrawn",
@@ -14386,6 +14520,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Feedback recorded",
         feedback_answered: "Feedback answered",
       },
+<<<<<<< HEAD
       payments: {
         gateway_configured: "Payment gateway configured",
         intent_created: "Online payment requested",
@@ -14415,6 +14550,26 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "Channel sync failed",
         booking_imported: "Channel booking imported",
         booking_conflicted: "Channel booking could not be taken",
+=======
+      loyalty: {
+        tier_saved: "Loyalty tier saved",
+        tier_removed: "Loyalty tier removed",
+        points_recorded: "Loyalty points recorded",
+        offer_saved: "Add-on offer saved",
+      },
+      upsell: {
+        order_requested: "Add-on requested",
+        order_decided: "Add-on order decided",
+      },
+      resources: {
+        resource_saved: "Bookable resource saved",
+        booking_made: "Resource booked",
+        booking_closed: "Resource booking closed",
+      },
+      api_key: {
+        created: "API key issued",
+        revoked: "API key revoked",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "Payment plan made",
@@ -14524,6 +14679,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Campaign",
       crm_interaction: "Interaction",
       crm_feedback: "Feedback",
+<<<<<<< HEAD
       procurement_supplier: "Supplier",
       procurement_approval_rule: "Approval threshold",
       procurement_requisition: "Requisition",
@@ -14547,6 +14703,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "Guest's meal plan",
       fnb_order: "Food order",
       fnb_order_line: "Order item",
+=======
+      loyalty_tier: "Loyalty tier",
+      loyalty_point_entry: "Loyalty points entry",
+      upsell_offer: "Add-on offer",
+      upsell_order: "Add-on order",
+      bookable_resource: "Bookable resource",
+      resource_booking: "Resource booking",
+      public_api_key: "API key",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14830,7 +14995,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "HR & Payroll",
       analytics: "Analytics",
       crm: "Customers",
+<<<<<<< HEAD
       distribution: "Distribution",
+=======
+      loyalty: "Loyalty",
+      resources: "Resources",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "All Properties",
       configuration: "Configuration",
       integrations: "Integrations",
@@ -15976,6 +16146,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         voidOrDiscountFood: "إلغاء طلب أو صنف وتطبيق خصم",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
+        viewLoyalty: "عرض الولاء والخدمات الإضافية",
+        manageLoyalty:
+          "إدارة المستويات والنقاط والعروض وطلبات الخدمات الإضافية",
+        viewResources: "عرض الموارد القابلة للحجز وحجوزاتها",
+        manageResources: "إعداد الموارد القابلة للحجز",
+        bookResources: "حجز الموارد وإغلاق الحجوزات",
+        manageApiKeys: "إصدار مفاتيح API وإلغاؤها",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
         readGuestParticulars:
           "قراءة البيانات الشخصية للضيوف (تاريخ الميلاد، الدراسة، وليّ الأمر، جهة الطوارئ)",
@@ -17073,8 +17250,13 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     crm: crmMessages.ar,
+<<<<<<< HEAD
     distributionScreen: distributionMessages.ar,
     payments: paymentsMessages.ar,
+=======
+    loyalty: loyaltyMessages.ar,
+    resources: resourcesMessages.ar,
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
@@ -17617,6 +17799,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retryAllConfirm: "إعادة محاولة الكل",
       retriedAll:
         "{count, plural, zero {لم تُرسل أي عملية متوقفة.} one {أُعيد إرسال عملية متوقفة واحدة.} two {أُعيد إرسال عمليتين متوقفتين.} few {أُعيد إرسال # عمليات متوقفة.} many {أُعيد إرسال # عملية متوقفة.} other {أُعيد إرسال # عملية متوقفة.}}",
+      apiKeys: apiKeysMessages.ar,
     },
     branding: {
       subtitle: "كيف تظهر {organization} لضيوفها",
@@ -19252,6 +19435,16 @@ export const messages: Record<SupportedLocale, Messages> = {
       requestType: "نوع الطلب",
       dueOn: "موعد الرد",
       anonymized: "تمت إزالة الهوية",
+      minPoints: "النقاط المطلوبة",
+      entryKind: "نوع القيد",
+      pointsDelta: "النقاط",
+      priceMinor: "السعر (بأصغر وحدة)",
+      viaPortal: "طلبه الضيف عبر البوابة",
+      resourceKind: "نوع المورد",
+      resourceId: "المورد",
+      charged: "حُمّل على الفوليو",
+      reversed: "عُكس الرسم",
+      scopeCount: "عدد النطاقات",
       instalments: "الأقساط",
       instalmentsAdded: "الأقساط المضافة",
       instalmentsWithdrawn: "الأقساط المسحوبة",
@@ -19589,6 +19782,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "سُجّلت ملاحظة",
         feedback_answered: "أُجيب على ملاحظة",
       },
+<<<<<<< HEAD
       payments: {
         gateway_configured: "ضُبطت بوابة الدفع",
         intent_created: "طُلبت دفعة عبر الإنترنت",
@@ -19618,6 +19812,26 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "فشلت مزامنة قناة",
         booking_imported: "استُورد حجز من قناة",
         booking_conflicted: "تعذّر قبول حجز من قناة",
+=======
+      loyalty: {
+        tier_saved: "حُفظ مستوى ولاء",
+        tier_removed: "أُزيل مستوى ولاء",
+        points_recorded: "سُجّلت نقاط ولاء",
+        offer_saved: "حُفظ عرض خدمة إضافية",
+      },
+      upsell: {
+        order_requested: "طُلبت خدمة إضافية",
+        order_decided: "تم البتّ في طلب خدمة إضافية",
+      },
+      resources: {
+        resource_saved: "حُفظ مورد قابل للحجز",
+        booking_made: "حُجز مورد",
+        booking_closed: "أُغلق حجز مورد",
+      },
+      api_key: {
+        created: "أُصدر مفتاح API",
+        revoked: "أُلغي مفتاح API",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "أُنشئت خطة دفع",
@@ -19727,6 +19941,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "حملة",
       crm_interaction: "تفاعل",
       crm_feedback: "ملاحظة",
+<<<<<<< HEAD
       procurement_supplier: "مورد",
       procurement_approval_rule: "حد الموافقة",
       procurement_requisition: "طلب شراء",
@@ -19750,6 +19965,15 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "خطة وجبات نزيل",
       fnb_order: "طلب طعام",
       fnb_order_line: "صنف في طلب",
+=======
+      loyalty_tier: "مستوى ولاء",
+      loyalty_point_entry: "قيد نقاط ولاء",
+      upsell_offer: "عرض خدمة إضافية",
+      upsell_order: "طلب خدمة إضافية",
+      bookable_resource: "مورد قابل للحجز",
+      resource_booking: "حجز مورد",
+      public_api_key: "مفتاح API",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -20035,7 +20259,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "الموارد البشرية",
       analytics: "التحليلات",
       crm: "العملاء",
+<<<<<<< HEAD
       distribution: "التوزيع",
+=======
+      loyalty: "الولاء",
+      resources: "الموارد",
+>>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "كل المنشآت",
       configuration: "الإعدادات",
       integrations: "التكاملات",
