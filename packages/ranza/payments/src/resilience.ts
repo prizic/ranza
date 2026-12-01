@@ -48,7 +48,8 @@ export function createResilientFetch(options: ResilienceOptions): FetchLike {
   const cooldownMs = options.cooldownMs ?? 30_000;
   const now = options.now ?? Date.now;
   const sleep =
-    options.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)));
+    options.sleep ??
+    ((ms: number) => new Promise((done) => setTimeout(done, ms)));
   let consecutiveFailures = 0;
   let openedAt: number | null = null;
 
@@ -75,7 +76,9 @@ export function createResilientFetch(options: ResilienceOptions): FetchLike {
         }
       } catch (error) {
         options.onFailure?.({ url, attempt, status: null, error });
-        last = new PaymentRefusedError("provider_unavailable", { cause: error });
+        last = new PaymentRefusedError("provider_unavailable", {
+          cause: error,
+        });
       } finally {
         clearTimeout(timer);
       }

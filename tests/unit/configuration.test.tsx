@@ -70,6 +70,7 @@ vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
 // Property from the URL and its own list, as it did before there was a cookie.
 vi.mock("../../apps/operator-workspace/node_modules/next/headers", () => ({
   cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers({ host: "localhost:3066" }),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -159,6 +160,12 @@ vi.mock("../../apps/operator-workspace/src/server/stayover", () => ({
 }));
 vi.mock("../../apps/operator-workspace/src/server/maintenance", () => ({
   saveMaintenanceSettings: vi.fn(),
+}));
+vi.mock("../../apps/operator-workspace/src/server/payments", () => ({
+  paymentAbilities: async () => ({ manage: false, charge: false }),
+  paymentGateways: async () => [],
+  paymentWebhookEvents: async () => [],
+  paymentsEncryptionConfigured: () => false,
 }));
 vi.mock("../../apps/operator-workspace/src/server/rates", () => ({
   savePrices,

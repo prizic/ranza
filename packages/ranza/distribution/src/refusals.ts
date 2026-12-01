@@ -1,4 +1,7 @@
-import { DistributionRefusedError, type DistributionRefusal } from "./contracts";
+import {
+  DistributionRefusedError,
+  type DistributionRefusal,
+} from "./contracts";
 
 const CODES: ReadonlyArray<readonly [string, DistributionRefusal]> = [
   ["42501", "not_permitted"],
@@ -10,7 +13,11 @@ const CODES: ReadonlyArray<readonly [string, DistributionRefusal]> = [
 
 function raised(error: unknown, code: string): boolean {
   if (typeof error !== "object" || error === null) return false;
-  const { meta, message, code: ownCode } = error as {
+  const {
+    meta,
+    message,
+    code: ownCode,
+  } = error as {
     meta?: { driverAdapterError?: { cause?: { code?: unknown } } };
     message?: unknown;
     code?: unknown;
@@ -26,7 +33,8 @@ function raised(error: unknown, code: string): boolean {
 export function refusal(error: unknown): Error {
   if (error instanceof DistributionRefusedError) return error;
   for (const [code, reason] of CODES) {
-    if (raised(error, code)) return new DistributionRefusedError(reason, { cause: error });
+    if (raised(error, code))
+      return new DistributionRefusedError(reason, { cause: error });
   }
   return error instanceof Error ? error : new Error(String(error));
 }

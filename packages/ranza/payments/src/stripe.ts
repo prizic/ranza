@@ -33,7 +33,9 @@ const ZERO_DECIMAL = new Set(["JPY", "KRW", "VND", "CLP", "ISK"]);
  * PaymentIntent the session creates, which is how a delivery finds its intent.
  * The Idempotency-Key is the intent's id, so a retried call creates one session.
  */
-export function createStripeGateway(deps: { fetch: FetchLike }): PaymentGateway {
+export function createStripeGateway(deps: {
+  fetch: FetchLike;
+}): PaymentGateway {
   return {
     provider: "stripe",
 
@@ -49,7 +51,8 @@ export function createStripeGateway(deps: { fetch: FetchLike }): PaymentGateway 
         client_reference_id: request.intentId,
         "line_items[0][quantity]": "1",
         "line_items[0][price_data][currency]": currency,
-        "line_items[0][price_data][unit_amount]": request.amountMinor.toString(),
+        "line_items[0][price_data][unit_amount]":
+          request.amountMinor.toString(),
         "line_items[0][price_data][product_data][name]": request.description,
         "metadata[ranza_intent_id]": request.intentId,
         "payment_intent_data[metadata][ranza_intent_id]": request.intentId,
@@ -96,8 +99,9 @@ export function createStripeGateway(deps: { fetch: FetchLike }): PaymentGateway 
         eventType: event.type,
         outcome,
         intentId: isUuid(intentId) ? intentId : null,
-        externalIntentId:
-          event.type.startsWith("checkout.session") ? (object.id ?? null) : (object.payment_intent ?? object.id ?? null),
+        externalIntentId: event.type.startsWith("checkout.session")
+          ? (object.id ?? null)
+          : (object.payment_intent ?? object.id ?? null),
         amountMinor: amount === null ? null : BigInt(amount),
         currency: object.currency ? object.currency.toUpperCase() : null,
         confirmWith: null,
@@ -118,7 +122,8 @@ export function createStripeGateway(deps: { fetch: FetchLike }): PaymentGateway 
   };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isUuid = (value: string | null): value is string =>
   value !== null && UUID.test(value);
 

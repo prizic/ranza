@@ -126,6 +126,19 @@ const SQL_PROCUREMENT_AUDIT_CALL = /procurement\.record_audit\(([^;]*?)\);/g;
 const SQL_QUOTED_ACTION = /'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
 const SQL_FACTS = /jsonb_build_object\(([^;]*)\)$/;
 
+/**
+ * Online payments and Distribution record through `app.payments_record(` and
+ * `app.distribution_record(`, with the action as the second argument (ADR 0084).
+ */
+const SQL_PAYMENTS_DISTRIBUTION_RECORD =
+  /app\.(?:payments|distribution)_record\(\s*[^,]+,\s*'([a-z][a-z0-9_]*\.[a-z][a-z0-9_]*)'/g;
+
+/** Their actions when computed: `case when ... then 'a' else 'b' end`, in any argument, or `then null else 'b'`. */
+const SQL_PAYMENTS_DISTRIBUTION_CASE =
+  /case when [^']+then\s*'((?:payments|distribution)\.[a-z][a-z0-9_]*)'\s*else\s*'((?:payments|distribution)\.[a-z][a-z0-9_]*)'\s*end/g;
+const SQL_DISTRIBUTION_CASE_NULL_THEN =
+  /then null else\s*'((?:payments|distribution)\.[a-z][a-z0-9_]*)'\s*end/g;
+
 function migrationSources(): string[] {
   const migrations = path.resolve(__dirname, "../../prisma/migrations");
   return readdirSync(migrations, { withFileTypes: true })
@@ -140,6 +153,16 @@ function actionsWrittenBySql(): string[] {
     ...[...sql.matchAll(SQL_AUDIT_CALL)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_AUDIT_INSERT)].map((match) => match[1]!),
     ...[...sql.matchAll(SQL_CRM_RECORD)].map((match) => match[1]!),
+    ...[...sql.matchAll(SQL_PAYMENTS_DISTRIBUTION_RECORD)].map(
+      (match) => match[1]!,
+    ),
+    ...[...sql.matchAll(SQL_PAYMENTS_DISTRIBUTION_CASE)].flatMap((match) => [
+      match[1]!,
+      match[2]!,
+    ]),
+    ...[...sql.matchAll(SQL_DISTRIBUTION_CASE_NULL_THEN)].map(
+      (match) => match[1]!,
+    ),
     ...[...sql.matchAll(SQL_AUDIT_CASE)].flatMap((match) => [
       match[1]!,
       match[2]!,

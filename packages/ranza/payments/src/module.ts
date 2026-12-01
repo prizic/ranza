@@ -74,7 +74,9 @@ export function createPaymentsModule(deps: PaymentsDeps) {
   }
 
   const gatewayFor = (provider: GatewayProvider): PaymentGateway => {
-    const found = deps.gateways.find((gateway) => gateway.provider === provider);
+    const found = deps.gateways.find(
+      (gateway) => gateway.provider === provider,
+    );
     if (!found) throw new PaymentRefusedError("provider_unavailable");
     return found;
   };
@@ -111,8 +113,12 @@ export function createPaymentsModule(deps: PaymentsDeps) {
     if ((input.secretKey === null) !== (input.webhookSecret === null)) {
       throw new PaymentRefusedError("out_of_bounds");
     }
-    const secret = input.secretKey === null ? null : deps.cipher.encrypt(input.secretKey);
-    const webhook = input.webhookSecret === null ? null : deps.cipher.encrypt(input.webhookSecret);
+    const secret =
+      input.secretKey === null ? null : deps.cipher.encrypt(input.secretKey);
+    const webhook =
+      input.webhookSecret === null
+        ? null
+        : deps.cipher.encrypt(input.webhookSecret);
     const version = secret === null ? null : deps.cipher.currentVersion;
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -181,10 +187,19 @@ export function createPaymentsModule(deps: PaymentsDeps) {
    * failed with a code and no message of the provider's, and says so to the
    * caller; a retry of the same request finds the same intent.
    */
-  async function collect(userId: string, input: CollectInput): Promise<CollectResult> {
+  async function collect(
+    userId: string,
+    input: CollectInput,
+  ): Promise<CollectResult> {
     const made = await command(userId, async (tx) => {
       const rows = await tx.$queryRaw<
-        { id: string; status: string; created: boolean; url: string | null; currency: string }[]
+        {
+          id: string;
+          status: string;
+          created: boolean;
+          url: string | null;
+          currency: string;
+        }[]
       >`
         select made.out_intent_id as id, made.out_status as status,
                made.out_created as created,
@@ -211,7 +226,11 @@ export function createPaymentsModule(deps: PaymentsDeps) {
     });
 
     if (!made.intent.created && made.intent.url) {
-      return { intentId: made.intent.id, checkoutUrl: made.intent.url, created: false };
+      return {
+        intentId: made.intent.id,
+        checkoutUrl: made.intent.url,
+        created: false,
+      };
     }
     if (!made.credentials) throw new PaymentRefusedError("gateway_off");
 
@@ -223,32 +242,42 @@ export function createPaymentsModule(deps: PaymentsDeps) {
     };
 
     try {
-      const checkout = await gatewayFor(made.credentials.provider).createCheckout(
-        credentials,
-        {
-          intentId: made.intent.id,
-          amountMinor: BigInt(input.amountMinor),
-          currency: made.intent.currency,
-          description: input.description,
-          successUrl: input.successUrl,
-          cancelUrl: input.cancelUrl,
-          locale: input.locale,
-        },
-      );
-      await command(userId, (tx) => tx.$executeRaw`
+      const checkout = await gatewayFor(
+        made.credentials.provider,
+      ).createCheckout(credentials, {
+        intentId: made.intent.id,
+        amountMinor: BigInt(input.amountMinor),
+        currency: made.intent.currency,
+        description: input.description,
+        successUrl: input.successUrl,
+        cancelUrl: input.cancelUrl,
+        locale: input.locale,
+      });
+      await command(
+        userId,
+        (tx) => tx.$executeRaw`
         select app.record_payment_intent_checkout(
-          ${made.intent.id}::uuid, ${checkout.externalId}, ${checkout.url})`);
-      return { intentId: made.intent.id, checkoutUrl: checkout.url, created: made.intent.created };
+          ${made.intent.id}::uuid, ${checkout.externalId}, ${checkout.url})`,
+      );
+      return {
+        intentId: made.intent.id,
+        checkoutUrl: checkout.url,
+        created: made.intent.created,
+      };
     } catch (error) {
-      const code = error instanceof PaymentRefusedError ? error.reason : "provider_error";
+      const code =
+        error instanceof PaymentRefusedError ? error.reason : "provider_error";
       deps.report?.("payments.checkout_failed", {
         intentId: made.intent.id,
         provider: made.credentials.provider,
         code,
         cause: error instanceof Error ? error.message : String(error),
       });
-      await command(userId, (tx) => tx.$executeRaw`
-        select app.fail_payment_intent(${made.intent.id}::uuid, ${code}, null)`);
+      await command(
+        userId,
+        (tx) => tx.$executeRaw`
+        select app.fail_payment_intent(${made.intent.id}::uuid, ${code}, null)`,
+      );
       throw error instanceof PaymentRefusedError
         ? error
         : new PaymentRefusedError("provider_unavailable", { cause: error });
@@ -256,8 +285,11 @@ export function createPaymentsModule(deps: PaymentsDeps) {
   }
 
   async function cancelIntent(userId: string, intentId: string): Promise<void> {
-    await command(userId, (tx) => tx.$executeRaw`
-      select app.cancel_payment_intent(${intentId}::uuid)`);
+    await command(
+      userId,
+      (tx) => tx.$executeRaw`
+      select app.cancel_payment_intent(${intentId}::uuid)`,
+    );
   }
 
   return {

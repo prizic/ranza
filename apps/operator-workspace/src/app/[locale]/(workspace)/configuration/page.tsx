@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { isolate, isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { Sparkles, SprayCan, Wrench } from "lucide-react";
@@ -22,6 +23,7 @@ import {
   SectionNav,
   type Section,
 } from "../../../../features/configuration/components/section-nav";
+import { GatewayCard } from "../../../../features/payments/components/gateway-card";
 import { OnboardingCard } from "../../../../features/configuration/components/onboarding-card";
 import { FeatureConfigurationCard } from "../../../../features/configuration/components/feature-configuration-card";
 import { TaxCatalogueCard } from "../../../../features/configuration/components/tax-catalogue-card";
@@ -34,6 +36,12 @@ import {
 import { featureConfigurationAt } from "../../../../server/feature-configuration-read";
 import { storefrontSettingsAt } from "../../../../server/storefront-read";
 import { StorefrontCard } from "../../../../features/storefront/components/storefront-card";
+import {
+  paymentAbilities,
+  paymentGateways,
+  paymentWebhookEvents,
+  paymentsEncryptionConfigured,
+} from "../../../../server/payments";
 import { screenLinks } from "../../../../server/screen-links";
 import { frontDeskProperty } from "../../../../server/front-desk";
 import { stayoverViewOf } from "../../../../server/stayover";
@@ -151,6 +159,24 @@ export default async function ConfigurationPage({
     storefrontSettingsAt(property.propertyId),
   ]);
 
+  // Online payments are asked of the database like everything else here: the
+  // ability is false unless the Property has the capability and the viewer the
+  // permission, so the card is absent rather than disabled.
+  const payments = await paymentAbilities(
+    property.organizationId,
+    property.propertyId,
+  );
+  const [gateways, deliveries] = payments.manage
+    ? await Promise.all([
+        paymentGateways(property.propertyId),
+        paymentWebhookEvents(property.propertyId),
+      ])
+    : [[], []];
+  const requestHeaders = await headers();
+  const host =
+    requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "";
+  const origin = `${requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
+
   const switched = GATED_SCREENS.filter((_, index) =>
     capabilities[index]?.properties.some(
       (candidate) => candidate.propertyId === property.propertyId,
@@ -218,6 +244,9 @@ export default async function ConfigurationPage({
       : []),
     ...(maintenance
       ? [{ id: "maintenance" as const, label: t("navigation.maintenance") }]
+      : []),
+    ...(payments.manage
+      ? [{ id: "payments" as const, label: t("payments.gateway.title") }]
       : []),
     ...(features
       ? [{ id: "features" as const, label: t("featureConfig.title") }]
@@ -333,6 +362,17 @@ export default async function ConfigurationPage({
                 settings={maintenance}
               />
             </SettingsCard>
+          ) : null}
+          {payments.manage ? (
+            <GatewayCard
+              canStoreKeys={paymentsEncryptionConfigured()}
+              events={deliveries}
+              gateways={gateways}
+              key={`payments-${property.propertyId}`}
+              locale={locale}
+              origin={origin}
+              propertyId={property.propertyId}
+            />
           ) : null}
           {features ? (
             <FeatureConfigurationCard

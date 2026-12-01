@@ -73,6 +73,11 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
     userId: "d9100001-0000-4000-8000-000000000001",
   }),
 }));
+vi.mock("../../apps/operator-workspace/src/server/payments", () => ({
+  folioPaymentIntents: async () => [],
+  paymentAbilities: async () => ({ manage: false, charge: false }),
+  paymentGateways: async () => [],
+}));
 vi.mock("../../apps/operator-workspace/src/server/billing-reads", () => ({
   stayFolios: async () => [],
   taxRulesAt: async () => [],

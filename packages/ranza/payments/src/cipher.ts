@@ -18,7 +18,8 @@ export interface SecretCipher {
 
 const IV_BYTES = 12;
 const KEY_BYTES = 32;
-const SHAPE = /^v(\d{1,4})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{22})$/;
+const SHAPE =
+  /^v(\d{1,4})\.([A-Za-z0-9_-]{16})\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]{22})$/;
 
 export function createSecretCipher(
   keys: ReadonlyMap<number, Buffer>,

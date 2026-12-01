@@ -15,11 +15,17 @@ export interface ExternalBooking {
 }
 
 function unfold(text: string): string[] {
-  return text.replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
+  return text
+    .replace(/\r\n[ \t]/g, "")
+    .replace(/\n[ \t]/g, "")
+    .split(/\r?\n/);
 }
 
 function unescapeText(value: string): string {
-  return value.replace(/\\n/gi, " ").replace(/\\([,;\\])/g, "$1").trim();
+  return value
+    .replace(/\\n/gi, " ")
+    .replace(/\\([,;\\])/g, "$1")
+    .trim();
 }
 
 function toDate(value: string): string | null {
@@ -47,9 +53,11 @@ export function parseIcalBookings(text: string): ExternalBooking[] {
             externalBookingId: uid.slice(0, 200),
             startsOn: start,
             endsOn: end,
-            guestName: summary === "" || /^(not available|blocked|reserved|closed)/i.test(summary)
-              ? "Channel guest"
-              : summary.slice(0, 120),
+            guestName:
+              summary === "" ||
+              /^(not available|blocked|reserved|closed)/i.test(summary)
+                ? "Channel guest"
+                : summary.slice(0, 120),
             guestEmail: null,
             guestPhone: null,
           });

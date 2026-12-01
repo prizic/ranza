@@ -10,10 +10,18 @@ export const MEAL_BASES = [
 ] as const;
 export type MealBasis = (typeof MEAL_BASES)[number];
 
-export const CANCELLATION_POLICIES = ["flexible", "moderate", "non_refundable"] as const;
+export const CANCELLATION_POLICIES = [
+  "flexible",
+  "moderate",
+  "non_refundable",
+] as const;
 export type CancellationPolicy = (typeof CANCELLATION_POLICIES)[number];
 
-export const RULE_KINDS = ["override_minor", "delta_minor", "percent_bps"] as const;
+export const RULE_KINDS = [
+  "override_minor",
+  "delta_minor",
+  "percent_bps",
+] as const;
 export type RuleKind = (typeof RULE_KINDS)[number];
 
 export const CHANNEL_CODES = [

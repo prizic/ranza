@@ -57,6 +57,8 @@ const en = {
       turkey_pack: "Turkey regional pack",
       crm: "Customers (CRM)",
       procurement: "Procurement",
+      payments: "Online payments",
+      distribution: "Distribution and revenue",
     },
     names: {
       today: "Today",
@@ -77,6 +79,8 @@ const en = {
       crm: "Customers and campaigns",
       direct_booking: "Direct booking",
       procurement: "Procurement",
+      payments: "Online payment gateways",
+      distribution: "Rate plans, restrictions, channels and forecast",
     },
   },
   settings: {
@@ -169,6 +173,8 @@ const tr: FeatureConfigMessages = {
       turkey_pack: "Türkiye mevzuat paketi",
       crm: "Müşteriler (CRM)",
       procurement: "Satın alma",
+      payments: "Çevrimiçi ödemeler",
+      distribution: "Dağıtım ve gelir yönetimi",
     },
     names: {
       today: "Bugün",
@@ -189,6 +195,8 @@ const tr: FeatureConfigMessages = {
       crm: "Müşteriler ve kampanyalar",
       direct_booking: "Doğrudan rezervasyon",
       procurement: "Satın alma",
+      payments: "Çevrimiçi ödeme geçitleri",
+      distribution: "Fiyat planları, kısıtlar, kanallar ve tahmin",
     },
   },
   settings: {
@@ -278,6 +286,8 @@ const ar: FeatureConfigMessages = {
       turkey_pack: "حزمة الامتثال التركية",
       crm: "العملاء (CRM)",
       procurement: "المشتريات",
+      payments: "المدفوعات عبر الإنترنت",
+      distribution: "التوزيع وإدارة الإيرادات",
     },
     names: {
       today: "اليوم",
@@ -298,6 +308,8 @@ const ar: FeatureConfigMessages = {
       crm: "العملاء والحملات",
       direct_booking: "الحجز المباشر",
       procurement: "المشتريات",
+      payments: "بوابات الدفع عبر الإنترنت",
+      distribution: "خطط الأسعار والقيود والقنوات والتوقعات",
     },
   },
   settings: {

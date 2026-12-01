@@ -1,4 +1,8 @@
-import type { DeliveryOutcome, GatewayMode, GatewayProvider } from "./contracts";
+import type {
+  DeliveryOutcome,
+  GatewayMode,
+  GatewayProvider,
+} from "./contracts";
 
 /** Decrypted, held for the length of one call and never stored or logged. */
 export interface GatewayCredentials {

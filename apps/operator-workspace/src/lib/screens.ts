@@ -18,6 +18,7 @@ import {
   History,
   Hotel,
   House,
+  Network,
   LogIn,
   ListChecks,
   LogOut,
@@ -472,6 +473,19 @@ export const SCREENS: Screen[] = [
     module: "crm",
     icon: Contact,
     blueprint: "5.12",
+    built: true,
+    section: "management",
+  },
+  {
+    segment: "distribution",
+    // Rate plans, restrictions, channels and the forecast of one Property.
+    // Gateways are set up in Configuration; collecting a payment is on the Folio.
+    capability: "distribution",
+    permission: "distribution.view",
+    requires: "distribution",
+    module: "distribution",
+    icon: Network,
+    blueprint: "5.16",
     built: true,
     section: "management",
   },

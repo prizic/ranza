@@ -1,6 +1,9 @@
 import "server-only";
 import { resolveTxt } from "node:dns/promises";
-import { resolveFilesStorage } from "@ranza/config";
+import {
+  resolveFilesStorage,
+  resolvePaymentsConfiguration,
+} from "@ranza/config";
 import {
   createFileService,
   createObjectStore,
@@ -9,6 +12,20 @@ import {
 import { createAccommodationModule } from "@ranza/accommodation";
 import { createAttendanceModule } from "@ranza/attendance";
 import { createPaymentPlansModule } from "@ranza/payment-plans";
+import {
+  PaymentRefusedError,
+  createIyzicoGateway,
+  createPaymentWebhookHandler,
+  createPaymentsModule,
+  createResilientFetch,
+  createSandboxFetch,
+  createSecretCipher,
+  createStripeGateway,
+  parseEncryptionKey,
+  type FetchLike,
+  type PaymentWebhookHandler,
+  type SecretCipher,
+} from "@ranza/payments";
 import { createTasksModule } from "@ranza/adapter-tasks";
 import { createPropertyInventory } from "@ranza/adapter-inventory";
 import { createPropertyProcurement } from "@ranza/adapter-procurement";
@@ -27,6 +44,10 @@ import { createBusinessDayModule } from "@ranza/business-day";
 import { createCoreModule } from "@ranza/core";
 import { createCrmModule } from "@ranza/crm";
 import { createDataExportModule } from "@ranza/data-export";
+import {
+  createDistributionModule,
+  createIcalFeedAdapter,
+} from "@ranza/distribution";
 import {
   assertUnprivileged,
   createPrismaClient,
@@ -47,6 +68,7 @@ import { createReservationsModule } from "@ranza/reservations";
 import { createStaffModule } from "@ranza/staff";
 import { resolveEmailTransport } from "@ranza/platform-notifications";
 import { createStaysModule } from "@ranza/stays";
+import { telemetry } from "./telemetry";
 
 /**
  * The composition root.
@@ -279,6 +301,17 @@ function compose() {
     // Accounts, consent, segments, campaigns and feedback (ADR 0080). The
     // same RLS-subject client: every write is a definer that asks the gates.
     crm: createCrmModule({ db: tenantDb }),
+    // Gateways, intents and the provider's deliveries (ADR 0084). The same
+    // RLS-subject client; the keys, the transport and the reporter are injected.
+    payments: createPaymentsModule({
+      db: tenantDb,
+      ...paymentsDependencies(),
+    }),
+    distribution: createDistributionModule({
+      db: tenantDb,
+      adapters: [createIcalFeedAdapter({ fetch: (url) => fetch(url) })],
+      report: reportFailure,
+    }),
     branding: createBrandingModule({ db: tenantDb, ...withFiles, lookupTxt }),
     dataExport: createDataExportModule({ db: tenantDb, ...withFiles }),
     tasks: createTasksModule({ db: tenantDb }),
@@ -292,6 +325,106 @@ function compose() {
     storefront: createStorefrontModule({ db: tenantDb }),
     db: tenantDb,
   };
+}
+
+function reportFailure(event: string, detail: Record<string, unknown>): void {
+  telemetry().logger.error(event, { meta: detail });
+}
+
+/**
+ * What taking a payment needs that is not a database: the key secrets are
+ * encrypted under, and the provider transport (ADR 0084).
+ *
+ * A host with no key still composes: the cipher then refuses on use, with the
+ * reason the gateway card says, so everything else keeps serving.
+ */
+function paymentsDependencies(): {
+  cipher: SecretCipher;
+  gateways: ReturnType<typeof paymentGateways>;
+  report: typeof reportFailure;
+} {
+  const configuration = resolvePaymentsConfiguration(process.env);
+  const cipher: SecretCipher =
+    configuration.currentVersion === null
+      ? {
+          currentVersion: 0,
+          encrypt: () => {
+            throw new PaymentRefusedError("encryption_unavailable");
+          },
+          decrypt: () => {
+            throw new PaymentRefusedError("encryption_unavailable");
+          },
+        }
+      : createSecretCipher(
+          new Map(
+            Object.entries(configuration.keys).map(([version, hex]) => [
+              Number(version),
+              parseEncryptionKey(hex),
+            ]),
+          ),
+          configuration.currentVersion,
+        );
+  return {
+    cipher,
+    gateways: paymentGateways(configuration.transport),
+    report: reportFailure,
+  };
+}
+
+function paymentGateways(transport: "live" | "sandbox") {
+  const underlying: FetchLike =
+    transport === "sandbox"
+      ? createSandboxFetch()
+      : (url, init) =>
+          fetch(url, init).then((response) => ({
+            status: response.status,
+            text: () => response.text(),
+          }));
+  const resilient = createResilientFetch({
+    fetch: underlying,
+    onFailure: (failure) =>
+      reportFailure("payments.provider_call_failed", {
+        host: new URL(failure.url).host,
+        attempt: failure.attempt,
+        status: failure.status,
+      }),
+  });
+  return [
+    createStripeGateway({ fetch: resilient }),
+    createIyzicoGateway({ fetch: resilient }),
+  ];
+}
+
+const globalForWebhook = globalThis as typeof globalThis & {
+  ranzaPaymentWebhook?: PaymentWebhookHandler;
+};
+
+/**
+ * The handler for a provider's delivery, built the first time one arrives.
+ *
+ * A delivery has no signed-in user, so it runs as the worker role scoped to the
+ * gateway's Organization. That client is opened here and not at start-up: a
+ * workspace that takes no online payments never holds a second pool, and one
+ * without `WORKER_DATABASE_URL` still starts, and answers a delivery 500 so the
+ * provider retries once the host is fixed. Refused when it is the migration or
+ * the runtime URL, for the reasons the worker refuses them.
+ */
+export function getPaymentWebhookHandler(): PaymentWebhookHandler {
+  if (globalForWebhook.ranzaPaymentWebhook) {
+    return globalForWebhook.ranzaPaymentWebhook;
+  }
+  const url = required("WORKER_DATABASE_URL");
+  if (url === process.env.DIRECT_URL || url === process.env.DATABASE_URL) {
+    throw new Error(
+      "WORKER_DATABASE_URL must be the worker role's own connection, not the migration or runtime one",
+    );
+  }
+  const db = createPrismaClient(url);
+  const dependencies = paymentsDependencies();
+  return (globalForWebhook.ranzaPaymentWebhook = createPaymentWebhookHandler({
+    db,
+    ...dependencies,
+  }));
 }
 
 /**

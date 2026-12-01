@@ -78,7 +78,12 @@ export function iyzicoSignatureMessage(
 ): string {
   const parts =
     body.token === undefined
-      ? [body.iyziEventType, body.paymentId, body.paymentConversationId, body.status]
+      ? [
+          body.iyziEventType,
+          body.paymentId,
+          body.paymentConversationId,
+          body.status,
+        ]
       : [
           body.iyziEventType,
           body.iyziPaymentId,

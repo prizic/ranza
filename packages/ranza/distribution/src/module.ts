@@ -99,19 +99,30 @@ export function createDistributionModule(deps: DistributionDeps) {
     }
   }
 
-  async function listPlans(userId: string, propertyId: string): Promise<RatePlanRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<RatePlanRow[]>`
+  async function listPlans(
+    userId: string,
+    propertyId: string,
+  ): Promise<RatePlanRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<RatePlanRow[]>`
       select plan.id, plan.property_id as "propertyId", plan.code, plan.name,
              plan.meal_basis as "mealBasis", plan.cancellation_policy as "cancellationPolicy",
              plan.adjustment_bps as "adjustmentBps", btrim(plan.currency) as currency,
              plan.is_active as "isActive"
         from public.rate_plans as plan
        where plan.property_id = ${propertyId}::uuid
-       order by plan.is_active desc, plan.code`);
+       order by plan.is_active desc, plan.code`,
+    );
   }
 
-  async function listRules(userId: string, propertyId: string): Promise<RateRuleRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<RateRuleRow[]>`
+  async function listRules(
+    userId: string,
+    propertyId: string,
+  ): Promise<RateRuleRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<RateRuleRow[]>`
       select r.id, r.rate_plan_id as "ratePlanId", r.unit_type as "unitType", r.name,
              to_char(r.starts_on, 'YYYY-MM-DD') as "startsOn",
              to_char(r.ends_on, 'YYYY-MM-DD') as "endsOn",
@@ -119,11 +130,17 @@ export function createDistributionModule(deps: DistributionDeps) {
              r.value_amount::text as "valueAmount", r.priority, r.is_active as "isActive"
         from public.rate_rules as r
        where r.property_id = ${propertyId}::uuid
-       order by r.is_active desc, r.priority desc, r.starts_on`);
+       order by r.is_active desc, r.priority desc, r.starts_on`,
+    );
   }
 
-  async function listRestrictions(userId: string, propertyId: string): Promise<RestrictionRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<RestrictionRow[]>`
+  async function listRestrictions(
+    userId: string,
+    propertyId: string,
+  ): Promise<RestrictionRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<RestrictionRow[]>`
       select r.id, r.rate_plan_id as "ratePlanId", r.unit_type as "unitType",
              to_char(r.starts_on, 'YYYY-MM-DD') as "startsOn",
              to_char(r.ends_on, 'YYYY-MM-DD') as "endsOn",
@@ -132,10 +149,15 @@ export function createDistributionModule(deps: DistributionDeps) {
              r.closed_to_departure as "closedToDeparture"
         from public.rate_restrictions as r
        where r.property_id = ${propertyId}::uuid
-       order by r.starts_on, r.ends_on`);
+       order by r.starts_on, r.ends_on`,
+    );
   }
 
-  async function savePlan(userId: string, propertyId: string, input: RatePlanInput): Promise<string> {
+  async function savePlan(
+    userId: string,
+    propertyId: string,
+    input: RatePlanInput,
+  ): Promise<string> {
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         select app.save_rate_plan(${propertyId}::uuid, ${input.id}::uuid, ${input.code},
@@ -145,7 +167,11 @@ export function createDistributionModule(deps: DistributionDeps) {
     });
   }
 
-  async function saveRule(userId: string, ratePlanId: string, input: RateRuleInput): Promise<string> {
+  async function saveRule(
+    userId: string,
+    ratePlanId: string,
+    input: RateRuleInput,
+  ): Promise<string> {
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         select app.save_rate_rule(${ratePlanId}::uuid, ${input.id}::uuid, ${input.unitType},
@@ -156,7 +182,11 @@ export function createDistributionModule(deps: DistributionDeps) {
     });
   }
 
-  async function saveRestriction(userId: string, propertyId: string, input: RestrictionInput): Promise<string> {
+  async function saveRestriction(
+    userId: string,
+    propertyId: string,
+    input: RestrictionInput,
+  ): Promise<string> {
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         select app.save_rate_restriction(${propertyId}::uuid, ${input.id}::uuid,
@@ -167,9 +197,15 @@ export function createDistributionModule(deps: DistributionDeps) {
     });
   }
 
-  async function removeRestriction(userId: string, restrictionId: string): Promise<void> {
-    await command(userId, (tx) => tx.$executeRaw`
-      select app.remove_rate_restriction(${restrictionId}::uuid)`);
+  async function removeRestriction(
+    userId: string,
+    restrictionId: string,
+  ): Promise<void> {
+    await command(
+      userId,
+      (tx) => tx.$executeRaw`
+      select app.remove_rate_restriction(${restrictionId}::uuid)`,
+    );
   }
 
   async function quote(
@@ -191,26 +227,39 @@ export function createDistributionModule(deps: DistributionDeps) {
           ...night,
           baseMinor: night.baseMinor === null ? null : String(night.baseMinor),
           planMinor: night.planMinor === null ? null : String(night.planMinor),
-          amountMinor: night.amountMinor === null ? null : String(night.amountMinor),
+          amountMinor:
+            night.amountMinor === null ? null : String(night.amountMinor),
         })),
         totalMinor: raw.totalMinor === null ? null : String(raw.totalMinor),
       };
     });
   }
 
-  async function forecast(userId: string, propertyId: string, from: string): Promise<ForecastRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<ForecastRow[]>`
+  async function forecast(
+    userId: string,
+    propertyId: string,
+    from: string,
+  ): Promise<ForecastRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<ForecastRow[]>`
       select f.out_horizon_days as "horizonDays", f.out_available_nights::int as "availableNights",
              f.out_booked_nights::int as "bookedNights", f.out_priced_nights::int as "pricedNights",
              f.out_revenue_minor::text as "revenueMinor", f.out_occupancy_bps::int as "occupancyBps",
              f.out_adr_minor::text as "adrMinor", f.out_revpar_minor::text as "revparMinor",
              f.out_currency as currency
         from app.property_revenue_forecast(${propertyId}::uuid, ${from}::date) as f
-       order by f.out_horizon_days`);
+       order by f.out_horizon_days`,
+    );
   }
 
-  async function listConnections(userId: string, propertyId: string): Promise<ChannelConnectionRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<ChannelConnectionRow[]>`
+  async function listConnections(
+    userId: string,
+    propertyId: string,
+  ): Promise<ChannelConnectionRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<ChannelConnectionRow[]>`
       select c.id, c.property_id as "propertyId", c.channel_code as "channelCode",
              c.external_property_id as "externalPropertyId", c.feed_url as "feedUrl",
              c.default_rate_plan_id as "defaultRatePlanId", c.sync_mode as "syncMode",
@@ -219,11 +268,17 @@ export function createDistributionModule(deps: DistributionDeps) {
              c.last_error as "lastError"
         from public.channel_connections as c
        where c.property_id = ${propertyId}::uuid
-       order by c.channel_code`);
+       order by c.channel_code`,
+    );
   }
 
-  async function listImports(userId: string, propertyId: string): Promise<ChannelImportRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<ChannelImportRow[]>`
+  async function listImports(
+    userId: string,
+    propertyId: string,
+  ): Promise<ChannelImportRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<ChannelImportRow[]>`
       select i.id, i.connection_id as "connectionId", i.channel_code as "channelCode",
              i.external_booking_id as "externalBookingId", i.status,
              i.conflict_reason as "conflictReason", i.unit_type as "unitType",
@@ -233,11 +288,17 @@ export function createDistributionModule(deps: DistributionDeps) {
         from public.channel_booking_imports as i
        where i.property_id = ${propertyId}::uuid
        order by i.created_at desc
-       limit 100`);
+       limit 100`,
+    );
   }
 
-  async function listSyncLogs(userId: string, propertyId: string): Promise<ChannelSyncLogRow[]> {
-    return inContext(userId, (tx) => tx.$queryRaw<ChannelSyncLogRow[]>`
+  async function listSyncLogs(
+    userId: string,
+    propertyId: string,
+  ): Promise<ChannelSyncLogRow[]> {
+    return inContext(
+      userId,
+      (tx) => tx.$queryRaw<ChannelSyncLogRow[]>`
       select l.id, l.connection_id as "connectionId", l.direction, l.outcome,
              l.records_count as "recordsCount", l.imported_count as "importedCount",
              l.conflict_count as "conflictCount", l.error_code as "errorCode",
@@ -245,10 +306,15 @@ export function createDistributionModule(deps: DistributionDeps) {
         from public.channel_sync_logs as l
        where l.property_id = ${propertyId}::uuid
        order by l.created_at desc
-       limit 50`);
+       limit 50`,
+    );
   }
 
-  async function saveConnection(userId: string, propertyId: string, input: ConnectionInput): Promise<string> {
+  async function saveConnection(
+    userId: string,
+    propertyId: string,
+    input: ConnectionInput,
+  ): Promise<string> {
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         select app.save_channel_connection(${propertyId}::uuid, ${input.id}::uuid,
@@ -264,7 +330,10 @@ export function createDistributionModule(deps: DistributionDeps) {
    * code when it fails. A channel whose adapter is not installed fails the
    * pass with `adapter_unavailable` and is reported, not skipped.
    */
-  async function syncChannel(userId: string, connectionId: string): Promise<SyncResult> {
+  async function syncChannel(
+    userId: string,
+    connectionId: string,
+  ): Promise<SyncResult> {
     const connection = await inContext(userId, async (tx) => {
       const rows = await tx.$queryRaw<
         (ChannelConnectionTarget & { syncMode: SyncMode; unitType: UnitType })[]
@@ -279,9 +348,12 @@ export function createDistributionModule(deps: DistributionDeps) {
       return rows[0];
     });
     if (!connection) throw new DistributionRefusedError("not_permitted");
-    if (connection.syncMode === "paused") throw new DistributionRefusedError("channel_paused");
+    if (connection.syncMode === "paused")
+      throw new DistributionRefusedError("channel_paused");
 
-    const adapter = deps.adapters.find((candidate) => candidate.channelCode === connection.channelCode);
+    const adapter = deps.adapters.find(
+      (candidate) => candidate.channelCode === connection.channelCode,
+    );
     const record = (
       outcome: SyncResult["outcome"],
       records: number,
@@ -290,28 +362,56 @@ export function createDistributionModule(deps: DistributionDeps) {
       errorCode: string | null,
       errorMessage: string | null,
     ) =>
-      command(userId, (tx) => tx.$executeRaw`
+      command(
+        userId,
+        (tx) => tx.$executeRaw`
         select app.record_channel_sync(${connectionId}::uuid, 'pull', ${outcome},
-          ${records}::int, ${imported}::int, ${conflicts}::int, ${errorCode}, ${errorMessage})`);
+          ${records}::int, ${imported}::int, ${conflicts}::int, ${errorCode}, ${errorMessage})`,
+      );
 
     if (!adapter) {
-      deps.report?.("distribution.sync_failed", { connectionId, code: "adapter_unavailable" });
-      await record("failed", 0, 0, 0, "adapter_unavailable", "no adapter is installed for this channel");
-      return { outcome: "failed", records: 0, imported: 0, conflicts: 0, errorCode: "adapter_unavailable" };
+      deps.report?.("distribution.sync_failed", {
+        connectionId,
+        code: "adapter_unavailable",
+      });
+      await record(
+        "failed",
+        0,
+        0,
+        0,
+        "adapter_unavailable",
+        "no adapter is installed for this channel",
+      );
+      return {
+        outcome: "failed",
+        records: 0,
+        imported: 0,
+        conflicts: 0,
+        errorCode: "adapter_unavailable",
+      };
     }
 
     let bookings;
     try {
       bookings = await adapter.pull(connection);
     } catch (error) {
-      const code = error instanceof DistributionRefusedError ? error.reason : "pull_failed";
+      const code =
+        error instanceof DistributionRefusedError
+          ? error.reason
+          : "pull_failed";
       deps.report?.("distribution.sync_failed", {
         connectionId,
         code,
         cause: error instanceof Error ? error.message : String(error),
       });
       await record("failed", 0, 0, 0, code, "the channel could not be read");
-      return { outcome: "failed", records: 0, imported: 0, conflicts: 0, errorCode: code };
+      return {
+        outcome: "failed",
+        records: 0,
+        imported: 0,
+        conflicts: 0,
+        errorCode: code,
+      };
     }
 
     let imported = 0;
@@ -331,7 +431,13 @@ export function createDistributionModule(deps: DistributionDeps) {
 
     const outcome = conflicts > 0 ? "partial" : "succeeded";
     await record(outcome, bookings.length, imported, conflicts, null, null);
-    return { outcome, records: bookings.length, imported, conflicts, errorCode: null };
+    return {
+      outcome,
+      records: bookings.length,
+      imported,
+      conflicts,
+      errorCode: null,
+    };
   }
 
   return {

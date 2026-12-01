@@ -102,6 +102,14 @@ const OPENS_NOWHERE = [
   "task",
   "shift_handover",
   "crm_interaction",
+  "payment_gateway_config",
+  "payment_intent",
+  "payment_webhook_event",
+  "rate_plan",
+  "rate_rule",
+  "rate_restriction",
+  "channel_connection",
+  "channel_booking_import",
 ];
 
 describe("a record's subject opens where it lives", () => {

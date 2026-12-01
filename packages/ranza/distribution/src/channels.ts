@@ -1,4 +1,8 @@
-import { DistributionRefusedError, type ChannelCode, type UnitType } from "./contracts";
+import {
+  DistributionRefusedError,
+  type ChannelCode,
+  type UnitType,
+} from "./contracts";
 import { parseIcalBookings, type ExternalBooking } from "./ical";
 
 export interface ChannelConnectionTarget {
@@ -25,7 +29,9 @@ export interface ChannelInventoryPush {
  */
 export interface ChannelAdapter {
   readonly channelCode: ChannelCode;
-  pull(connection: ChannelConnectionTarget): Promise<readonly ExternalBooking[]>;
+  pull(
+    connection: ChannelConnectionTarget,
+  ): Promise<readonly ExternalBooking[]>;
   push?(
     connection: ChannelConnectionTarget,
     inventory: readonly ChannelInventoryPush[],

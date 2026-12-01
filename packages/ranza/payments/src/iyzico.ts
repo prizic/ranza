@@ -25,7 +25,10 @@ export function minorToDecimal(amountMinor: bigint): string {
 export function decimalToMinor(decimal: string): bigint | null {
   const match = /^(\d{1,12})(?:\.(\d{1,2}))?$/.exec(decimal.trim());
   if (!match) return null;
-  return BigInt(match[1] as string) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
+  return (
+    BigInt(match[1] as string) * 100n +
+    BigInt((match[2] ?? "").padEnd(2, "0") || "0")
+  );
 }
 
 /**
@@ -65,7 +68,9 @@ export function createIyzicoGateway(deps: {
     const parsed = JSON.parse(await response.text()) as Record<string, unknown>;
     if (response.status !== 200 || parsed.status !== "success") {
       throw new PaymentRefusedError("provider_refused", {
-        cause: new Error(`iyzico ${response.status} ${String(parsed.errorCode ?? "")}`),
+        cause: new Error(
+          `iyzico ${response.status} ${String(parsed.errorCode ?? "")}`,
+        ),
       });
     }
     return parsed;
@@ -75,7 +80,12 @@ export function createIyzicoGateway(deps: {
     provider: "iyzico",
 
     async createCheckout(credentials, request): Promise<Checkout> {
-      if (request.currency !== "TRY" && request.currency !== "USD" && request.currency !== "EUR" && request.currency !== "GBP") {
+      if (
+        request.currency !== "TRY" &&
+        request.currency !== "USD" &&
+        request.currency !== "EUR" &&
+        request.currency !== "GBP"
+      ) {
         throw new PaymentRefusedError("out_of_bounds");
       }
       const price = minorToDecimal(request.amountMinor);
@@ -109,7 +119,8 @@ export function createIyzicoGateway(deps: {
     parseDelivery(rawBody) {
       let body: IyzicoNotification & Record<string, unknown>;
       try {
-        body = JSON.parse(rawBody) as IyzicoNotification & Record<string, unknown>;
+        body = JSON.parse(rawBody) as IyzicoNotification &
+          Record<string, unknown>;
       } catch {
         return null;
       }
@@ -122,7 +133,12 @@ export function createIyzicoGateway(deps: {
       return {
         eventId: `${type}:${String(paymentId)}:${token}`,
         eventType: type,
-        outcome: status === "SUCCESS" ? "succeeded" : status === "FAILURE" ? "failed" : null,
+        outcome:
+          status === "SUCCESS"
+            ? "succeeded"
+            : status === "FAILURE"
+              ? "failed"
+              : null,
         intentId: typeof conversation === "string" ? conversation : null,
         externalIntentId: token,
         amountMinor: null,
@@ -153,9 +169,11 @@ export function createIyzicoGateway(deps: {
         token: delivery.confirmWith,
       });
       if (parsed.paymentStatus !== "SUCCESS") return null;
-      const paid = typeof parsed.paidPrice === "number" || typeof parsed.paidPrice === "string"
-        ? decimalToMinor(String(parsed.paidPrice))
-        : null;
+      const paid =
+        typeof parsed.paidPrice === "number" ||
+        typeof parsed.paidPrice === "string"
+          ? decimalToMinor(String(parsed.paidPrice))
+          : null;
       if (paid === null || typeof parsed.currency !== "string") return null;
       return { amountMinor: paid, currency: parsed.currency };
     },

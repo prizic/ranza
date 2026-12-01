@@ -31,11 +31,27 @@ export interface QuoteInput {
   checkOut: string;
   rules: readonly Pick<
     RateRuleRow,
-    "id" | "name" | "unitType" | "startsOn" | "endsOn" | "daysOfWeek" | "ruleKind" | "valueAmount" | "priority" | "isActive"
+    | "id"
+    | "name"
+    | "unitType"
+    | "startsOn"
+    | "endsOn"
+    | "daysOfWeek"
+    | "ruleKind"
+    | "valueAmount"
+    | "priority"
+    | "isActive"
   >[];
   restrictions: readonly Pick<
     RestrictionRow,
-    "unitType" | "startsOn" | "endsOn" | "stopSell" | "minStayNights" | "maxStayNights" | "closedToArrival" | "closedToDeparture"
+    | "unitType"
+    | "startsOn"
+    | "endsOn"
+    | "stopSell"
+    | "minStayNights"
+    | "maxStayNights"
+    | "closedToArrival"
+    | "closedToDeparture"
   >[];
 }
 
@@ -69,14 +85,23 @@ export function calculateStayQuote(input: QuoteInput): StayQuote {
   if (input.baseMinor === null) violations.push({ code: "no_base_rate" });
 
   const nights: QuoteNight[] = [];
-  const nightDates = Array.from({ length: stayNights }, (_, index) => toDate(start + index * DAY_MS));
+  const nightDates = Array.from({ length: stayNights }, (_, index) =>
+    toDate(start + index * DAY_MS),
+  );
   let total = 0n;
   let priced = true;
   let negative = false;
 
   for (const date of nightDates) {
     if (input.baseMinor === null) {
-      nights.push({ date, baseMinor: null, planMinor: null, ruleId: null, ruleName: null, amountMinor: null });
+      nights.push({
+        date,
+        baseMinor: null,
+        planMinor: null,
+        ruleId: null,
+        ruleName: null,
+        amountMinor: null,
+      });
       priced = false;
       continue;
     }
@@ -86,7 +111,8 @@ export function calculateStayQuote(input: QuoteInput): StayQuote {
         (rule) =>
           rule.isActive &&
           within(date, rule.startsOn, rule.endsOn) &&
-          (rule.daysOfWeek === null || rule.daysOfWeek.includes(isoWeekday(date))) &&
+          (rule.daysOfWeek === null ||
+            rule.daysOfWeek.includes(isoWeekday(date))) &&
           (rule.unitType === null || rule.unitType === input.unitType),
       )
       .sort(
@@ -122,20 +148,40 @@ export function calculateStayQuote(input: QuoteInput): StayQuote {
     r.unitType === null || r.unitType === input.unitType;
 
   for (const date of nightDates) {
-    if (input.restrictions.some((r) => r.stopSell && applies(r) && within(date, r.startsOn, r.endsOn))) {
+    if (
+      input.restrictions.some(
+        (r) => r.stopSell && applies(r) && within(date, r.startsOn, r.endsOn),
+      )
+    ) {
       violations.push({ code: "stop_sell", date });
     }
   }
 
-  const arrival = input.restrictions.filter((r) => applies(r) && within(input.checkIn, r.startsOn, r.endsOn));
-  const minimums = arrival.flatMap((r) => (r.minStayNights === null ? [] : [r.minStayNights]));
-  const maximums = arrival.flatMap((r) => (r.maxStayNights === null ? [] : [r.maxStayNights]));
+  const arrival = input.restrictions.filter(
+    (r) => applies(r) && within(input.checkIn, r.startsOn, r.endsOn),
+  );
+  const minimums = arrival.flatMap((r) =>
+    r.minStayNights === null ? [] : [r.minStayNights],
+  );
+  const maximums = arrival.flatMap((r) =>
+    r.maxStayNights === null ? [] : [r.maxStayNights],
+  );
   const required = minimums.length > 0 ? Math.max(...minimums) : null;
   const allowed = maximums.length > 0 ? Math.min(...maximums) : null;
-  if (required !== null && stayNights < required) violations.push({ code: "min_stay", required });
-  if (allowed !== null && stayNights > allowed) violations.push({ code: "max_stay", allowed });
-  if (arrival.some((r) => r.closedToArrival)) violations.push({ code: "closed_to_arrival", date: input.checkIn });
-  if (input.restrictions.some((r) => r.closedToDeparture && applies(r) && within(input.checkOut, r.startsOn, r.endsOn))) {
+  if (required !== null && stayNights < required)
+    violations.push({ code: "min_stay", required });
+  if (allowed !== null && stayNights > allowed)
+    violations.push({ code: "max_stay", allowed });
+  if (arrival.some((r) => r.closedToArrival))
+    violations.push({ code: "closed_to_arrival", date: input.checkIn });
+  if (
+    input.restrictions.some(
+      (r) =>
+        r.closedToDeparture &&
+        applies(r) &&
+        within(input.checkOut, r.startsOn, r.endsOn),
+    )
+  ) {
     violations.push({ code: "closed_to_departure", date: input.checkOut });
   }
   if (negative) violations.push({ code: "negative_rate" });

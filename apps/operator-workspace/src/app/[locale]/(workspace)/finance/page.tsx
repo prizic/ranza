@@ -10,6 +10,7 @@ import {
 import type { OverdueResident } from "@ranza/payment-plans";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { FoliosTable } from "../../../../features/finance/components/folios-table";
+import { OnlinePayments } from "../../../../features/payments/components/online-payments";
 import { FolioPanel } from "../../../../features/finance/components/folio-panel";
 import {
   AUDIT_READ_PERMISSION,
@@ -32,7 +33,13 @@ import { frontDeskProperty, withProperty } from "../../../../server/front-desk";
 import { mayIssueFiscalDocument } from "../../../../server/turkey-pack-data";
 import { FolioTabs } from "../../../../features/finance/components/folio-tabs";
 import { FOLIO_TABS, parseFolioTab } from "../../../../features/finance/derive";
-import { owedAcrossFolios } from "../../../../lib/owed";
+import { typedBalance } from "../../../../lib/amount";
+import { owedAcrossFolios, owedOnFolio } from "../../../../lib/owed";
+import {
+  folioPaymentIntents,
+  paymentAbilities,
+  paymentGateways,
+} from "../../../../server/payments";
 import { FolioNotFound } from "../../../../features/finance/components/folio-not-found";
 import { OverdueResidents } from "../../../../features/finance/components/overdue-residents";
 import { ShiftPanel } from "../../../../features/finance/components/shift-panel";
@@ -67,6 +74,7 @@ export default async function FinancePage({
     folio?: string;
     property?: string;
     show?: string;
+    online?: string;
   }>;
 }) {
   const { locale } = await params;
@@ -173,6 +181,37 @@ export default async function FinancePage({
     const mayOpenDepartures = (
       await screenProperties(gateOf("departures"))
     ).some((reachable) => reachable.propertyId === selected.propertyId);
+    // Asking for money online is its own permission and its own capability; the
+    // section is absent, not disabled, where either is missing (ADR 0084).
+    const payments = await paymentAbilities(
+      property.organizationId,
+      selected.propertyId,
+    );
+    const onlinePayments = payments.charge ? (
+      <OnlinePayments
+        banner={
+          search.online === "paid" || search.online === "cancelled"
+            ? search.online
+            : null
+        }
+        closed={selected.status !== "open"}
+        currency={selected.currency}
+        defaultAmount={
+          owedOnFolio(selected).totalMinor > 0
+            ? typedBalance(
+                owedOnFolio(selected).totalMinor,
+                selected.currency,
+                locale,
+              )
+            : ""
+        }
+        folioId={selected.folioId}
+        gateways={await paymentGateways(selected.propertyId)}
+        intents={await folioPaymentIntents(selected.folioId)}
+        locale={locale}
+        propertyId={selected.propertyId}
+      />
+    ) : null;
     return (
       <>
         <p className="text-sm text-muted-foreground">{property.propertyName}</p>
@@ -216,6 +255,7 @@ export default async function FinancePage({
           propertyId={selected.propertyId}
           timeZone={folioProperty.timezone}
         />
+        {onlinePayments}
       </>
     );
   }

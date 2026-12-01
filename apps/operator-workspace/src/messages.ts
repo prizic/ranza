@@ -10,6 +10,14 @@ import {
 } from "./features/analytics/cross-module-messages";
 import { crmMessages, type CrmMessages } from "./features/crm/messages";
 import {
+  distributionMessages,
+  type DistributionMessages,
+} from "./features/distribution/messages";
+import {
+  paymentsMessages,
+  type PaymentsMessages,
+} from "./features/payments/messages";
+import {
   complianceMessages,
   type ComplianceMessages,
 } from "./features/turkey-pack/messages";
@@ -705,6 +713,12 @@ export interface Messages {
       | "viewCrm"
       | "manageCrm"
       | "sendCampaigns"
+      | "viewPayments"
+      | "managePayments"
+      | "chargePayments"
+      | "viewDistribution"
+      | "manageDistribution"
+      | "manageChannels"
       | "viewIntegrations"
       | "manageIntegrations"
       | "manageBranding"
@@ -2610,6 +2624,8 @@ export interface Messages {
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
   crm: CrmMessages;
+  distributionScreen: DistributionMessages;
+  payments: PaymentsMessages;
   analyticsCrossModule: CrossModuleMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
@@ -3873,6 +3889,38 @@ export interface Messages {
       | "invoice_booked_to_ap",
       string
     >;
+    payments: Record<
+      | "gateway_configured"
+      | "intent_created"
+      | "intent_checkout_opened"
+      | "intent_succeeded"
+      | "intent_failed"
+      | "intent_cancelled"
+      | "intent_reconciled"
+      | "intent_refunded"
+      | "intent_unposted"
+      | "refund_unposted"
+      | "webhook_rejected"
+      | "webhook_unmatched"
+      | "webhook_failed",
+      string
+    >;
+    distribution: Record<
+      | "rate_plan_created"
+      | "rate_plan_updated"
+      | "rate_rule_created"
+      | "rate_rule_updated"
+      | "restriction_created"
+      | "restriction_updated"
+      | "restriction_removed"
+      | "channel_connected"
+      | "channel_updated"
+      | "channel_synced"
+      | "channel_sync_failed"
+      | "booking_imported"
+      | "booking_conflicted",
+      string
+    >;
   };
   auditSubject: Record<
     | "reservation"
@@ -3936,7 +3984,15 @@ export interface Messages {
     | "procurement_purchase_order"
     | "procurement_goods_receipt"
     | "procurement_supplier_return"
-    | "procurement_supplier_invoice",
+    | "procurement_supplier_invoice"
+    | "payment_gateway_config"
+    | "payment_intent"
+    | "payment_webhook_event"
+    | "rate_plan"
+    | "rate_rule"
+    | "rate_restriction"
+    | "channel_connection"
+    | "channel_booking_import",
     string
   >;
 
@@ -5267,6 +5323,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         viewCrm: "Müşteri hesaplarını, onayları ve kampanyaları görme",
         manageCrm: "Müşteri hesaplarını, segmentleri ve etkileşimleri yönetme",
         sendCampaigns: "Kampanya gönderme",
+        viewPayments: "Ödeme geçitlerini ve çevrimiçi ödemeleri görme",
+        managePayments: "Ödeme geçitlerini ayarlama",
+        chargePayments: "Folyodan çevrimiçi ödeme alma",
+        viewDistribution:
+          "Fiyat planlarını, kısıtları, kanalları ve gelir tahminini görme",
+        manageDistribution: "Fiyat planlarını, kuralları ve kısıtları yönetme",
+        manageChannels: "Kanal bağlantılarını ve eşitlemeyi yönetme",
         viewIntegrations: "Entegrasyonları görme",
         manageIntegrations: "Entegrasyonları yönetme",
         manageBranding: "Organizasyonun markasını (renk ve logo) yönetme",
@@ -6399,6 +6462,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     crm: crmMessages.tr,
+    distributionScreen: distributionMessages.tr,
+    payments: paymentsMessages.tr,
     analyticsCrossModule: crossModuleMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
@@ -8915,6 +8980,36 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Geri bildirim kaydedildi",
         feedback_answered: "Geri bildirime yanıt verildi",
       },
+      payments: {
+        gateway_configured: "Ödeme ağ geçidi ayarlandı",
+        intent_created: "Çevrimiçi ödeme istendi",
+        intent_checkout_opened: "Ödeme sayfası açıldı",
+        intent_succeeded: "Çevrimiçi ödeme başarılı",
+        intent_failed: "Çevrimiçi ödeme başarısız",
+        intent_cancelled: "Çevrimiçi ödeme iptal edildi",
+        intent_reconciled: "Çevrimiçi ödeme folyoya işlendi",
+        intent_refunded: "Çevrimiçi ödeme iade edildi",
+        intent_unposted: "Çevrimiçi ödeme folyodan geri alındı",
+        refund_unposted: "İade folyodan geri alındı",
+        webhook_rejected: "Ödeme bildirimi reddedildi",
+        webhook_unmatched: "Ödeme bildirimi hiçbir şeyle eşleşmedi",
+        webhook_failed: "Ödeme bildirimi başarısız oldu",
+      },
+      distribution: {
+        rate_plan_created: "Fiyat planı oluşturuldu",
+        rate_plan_updated: "Fiyat planı değiştirildi",
+        rate_rule_created: "Fiyat kuralı oluşturuldu",
+        rate_rule_updated: "Fiyat kuralı değiştirildi",
+        restriction_created: "Kısıt eklendi",
+        restriction_updated: "Kısıt değiştirildi",
+        restriction_removed: "Kısıt kaldırıldı",
+        channel_connected: "Kanal bağlandı",
+        channel_updated: "Kanal bağlantısı değiştirildi",
+        channel_synced: "Kanal eşitlendi",
+        channel_sync_failed: "Kanal eşitlemesi başarısız oldu",
+        booking_imported: "Kanal rezervasyonu içe aktarıldı",
+        booking_conflicted: "Kanal rezervasyonu alınamadı",
+      },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
@@ -9030,6 +9125,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       procurement_goods_receipt: "Mal kabul",
       procurement_supplier_return: "Tedarikçi iadesi",
       procurement_supplier_invoice: "Tedarikçi faturası",
+      payment_gateway_config: "Ödeme ağ geçidi",
+      payment_intent: "Çevrimiçi ödeme",
+      payment_webhook_event: "Ödeme bildirimi",
+      rate_plan: "Fiyat planı",
+      rate_rule: "Fiyat kuralı",
+      rate_restriction: "Kısıt",
+      channel_connection: "Kanal bağlantısı",
+      channel_booking_import: "Kanal rezervasyonu",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9314,6 +9417,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "İnsan kaynakları",
       analytics: "Analitik",
       crm: "Müşteriler",
+      distribution: "Dağıtım",
       portfolio: "Tüm Tesisler",
       configuration: "Ayarlar",
       integrations: "Entegrasyonlar",
@@ -9338,6 +9442,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "Personel sözleşmeleri, haftalık vardiya çizelgesi, izinler ve bordro.",
       analytics: "Doluluk, gelir ve operasyon raporları.",
       crm: "Şirket ve acenta hesapları, pazarlama onayı, segmentler, kampanyalar ve misafir geri bildirimi.",
+      distribution:
+        "Fiyat planları, kısıtlar, kanal bağlantıları ve 30-60-90 günlük gelir tahmini.",
       "data-export":
         "İsteğe bağlı ve zamanlanmış veri dışa aktarma kayıtları ve indirmeler.",
     },
@@ -10469,6 +10575,13 @@ export const messages: Record<SupportedLocale, Messages> = {
         viewCrm: "See customer accounts, consent and campaigns",
         manageCrm: "Manage customer accounts, segments and interactions",
         sendCampaigns: "Send campaigns",
+        viewPayments: "See payment gateways and online payments",
+        managePayments: "Set up payment gateways",
+        chargePayments: "Collect an online payment on a Folio",
+        viewDistribution:
+          "See rate plans, restrictions, channels and the forecast",
+        manageDistribution: "Manage rate plans, rules and restrictions",
+        manageChannels: "Manage channel connections and sync",
         viewIntegrations: "See integrations",
         manageIntegrations: "Manage integrations",
         manageBranding: "Manage the Organization's brand (colour and logo)",
@@ -11603,6 +11716,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.en,
     guests: guestsMessages.en,
     crm: crmMessages.en,
+    distributionScreen: distributionMessages.en,
+    payments: paymentsMessages.en,
     analyticsCrossModule: crossModuleMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
@@ -14126,6 +14241,36 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Feedback recorded",
         feedback_answered: "Feedback answered",
       },
+      payments: {
+        gateway_configured: "Payment gateway configured",
+        intent_created: "Online payment requested",
+        intent_checkout_opened: "Payment page opened",
+        intent_succeeded: "Online payment succeeded",
+        intent_failed: "Online payment failed",
+        intent_cancelled: "Online payment cancelled",
+        intent_reconciled: "Online payment recorded on the Folio",
+        intent_refunded: "Online payment refunded",
+        intent_unposted: "Online payment withdrawn from the Folio",
+        refund_unposted: "Refund withdrawn from the Folio",
+        webhook_rejected: "Payment notification rejected",
+        webhook_unmatched: "Payment notification matched nothing",
+        webhook_failed: "Payment notification failed",
+      },
+      distribution: {
+        rate_plan_created: "Rate plan created",
+        rate_plan_updated: "Rate plan changed",
+        rate_rule_created: "Rate rule created",
+        rate_rule_updated: "Rate rule changed",
+        restriction_created: "Restriction added",
+        restriction_updated: "Restriction changed",
+        restriction_removed: "Restriction removed",
+        channel_connected: "Channel connected",
+        channel_updated: "Channel connection changed",
+        channel_synced: "Channel synced",
+        channel_sync_failed: "Channel sync failed",
+        booking_imported: "Channel booking imported",
+        booking_conflicted: "Channel booking could not be taken",
+      },
       payment_plan: {
         created: "Payment plan made",
         revised: "Payment plan revised",
@@ -14241,6 +14386,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       procurement_goods_receipt: "Goods receipt",
       procurement_supplier_return: "Supplier return",
       procurement_supplier_invoice: "Supplier invoice",
+      payment_gateway_config: "Payment gateway",
+      payment_intent: "Online payment",
+      payment_webhook_event: "Payment notification",
+      rate_plan: "Rate plan",
+      rate_rule: "Rate rule",
+      rate_restriction: "Restriction",
+      channel_connection: "Channel connection",
+      channel_booking_import: "Channel booking",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14524,6 +14677,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "HR & Payroll",
       analytics: "Analytics",
       crm: "Customers",
+      distribution: "Distribution",
       portfolio: "All Properties",
       configuration: "Configuration",
       integrations: "Integrations",
@@ -14548,6 +14702,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "Staff contracts, weekly shift rota, leave and monthly payroll.",
       analytics: "Occupancy, revenue and operational reporting.",
       crm: "Corporate and agency accounts, marketing consent, segments, campaigns and guest feedback.",
+      distribution:
+        "Rate plans, restrictions, channel connections and the 30, 60 and 90 day revenue forecast.",
       "data-export":
         "On-demand and scheduled data exports, records and downloads.",
     },
@@ -15651,6 +15807,12 @@ export const messages: Record<SupportedLocale, Messages> = {
         viewCrm: "عرض حسابات العملاء والموافقات والحملات",
         manageCrm: "إدارة حسابات العملاء والشرائح والتفاعلات",
         sendCampaigns: "إرسال الحملات",
+        viewPayments: "عرض بوابات الدفع والمدفوعات عبر الإنترنت",
+        managePayments: "إعداد بوابات الدفع",
+        chargePayments: "تحصيل دفعة عبر الإنترنت على الفاتورة",
+        viewDistribution: "عرض خطط الأسعار والقيود والقنوات والتوقعات",
+        manageDistribution: "إدارة خطط الأسعار والقواعد والقيود",
+        manageChannels: "إدارة اتصالات القنوات والمزامنة",
         viewIntegrations: "عرض عمليات التكامل",
         manageIntegrations: "إدارة عمليات التكامل",
         manageBranding: "إدارة هوية المؤسسة البصرية (اللون والشعار)",
@@ -16750,6 +16912,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     crm: crmMessages.ar,
+    distributionScreen: distributionMessages.ar,
+    payments: paymentsMessages.ar,
     analyticsCrossModule: crossModuleMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
@@ -19226,6 +19390,36 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "سُجّلت ملاحظة",
         feedback_answered: "أُجيب على ملاحظة",
       },
+      payments: {
+        gateway_configured: "ضُبطت بوابة الدفع",
+        intent_created: "طُلبت دفعة عبر الإنترنت",
+        intent_checkout_opened: "فُتحت صفحة الدفع",
+        intent_succeeded: "نجحت الدفعة عبر الإنترنت",
+        intent_failed: "فشلت الدفعة عبر الإنترنت",
+        intent_cancelled: "أُلغيت الدفعة عبر الإنترنت",
+        intent_reconciled: "سُجّلت الدفعة في الفاتورة",
+        intent_refunded: "استُردّت الدفعة عبر الإنترنت",
+        intent_unposted: "سُحبت الدفعة من الفاتورة",
+        refund_unposted: "سُحب الاسترداد من الفاتورة",
+        webhook_rejected: "رُفض إشعار الدفع",
+        webhook_unmatched: "لم يطابق إشعار الدفع شيئاً",
+        webhook_failed: "فشل إشعار الدفع",
+      },
+      distribution: {
+        rate_plan_created: "أُنشئت خطة سعر",
+        rate_plan_updated: "تغيّرت خطة سعر",
+        rate_rule_created: "أُنشئت قاعدة سعر",
+        rate_rule_updated: "تغيّرت قاعدة سعر",
+        restriction_created: "أُضيف قيد",
+        restriction_updated: "تغيّر قيد",
+        restriction_removed: "أُزيل قيد",
+        channel_connected: "رُبطت قناة",
+        channel_updated: "تغيّر اتصال قناة",
+        channel_synced: "زوملت قناة",
+        channel_sync_failed: "فشلت مزامنة قناة",
+        booking_imported: "استُورد حجز من قناة",
+        booking_conflicted: "تعذّر قبول حجز من قناة",
+      },
       payment_plan: {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
@@ -19341,6 +19535,14 @@ export const messages: Record<SupportedLocale, Messages> = {
       procurement_goods_receipt: "استلام بضائع",
       procurement_supplier_return: "مرتجع مورد",
       procurement_supplier_invoice: "فاتورة مورد",
+      payment_gateway_config: "بوابة دفع",
+      payment_intent: "دفعة عبر الإنترنت",
+      payment_webhook_event: "إشعار دفع",
+      rate_plan: "خطة سعر",
+      rate_rule: "قاعدة سعر",
+      rate_restriction: "قيد",
+      channel_connection: "اتصال قناة",
+      channel_booking_import: "حجز قناة",
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -19626,6 +19828,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "الموارد البشرية",
       analytics: "التحليلات",
       crm: "العملاء",
+      distribution: "التوزيع",
       portfolio: "كل المنشآت",
       configuration: "الإعدادات",
       integrations: "التكاملات",
@@ -19649,6 +19852,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "عقود الموظفين وجدول الورديات الأسبوعي والإجازات والرواتب الشهرية.",
       analytics: "تقارير الإشغال والإيرادات والتشغيل.",
       crm: "حسابات الشركات والوكالات وموافقة التسويق والشرائح والحملات وملاحظات النزلاء.",
+      distribution:
+        "خطط الأسعار والقيود واتصالات القنوات وتوقعات الإيرادات لـ 30 و60 و90 يوماً.",
       "data-export":
         "تصدير البيانات عند الطلب وفق جداول زمنية، والسجلات والتنزيلات.",
     },

@@ -239,6 +239,32 @@ export const KNOWN_ACTIONS = [
   "procurement.invoice_disputed",
   "procurement.invoice_voided",
   "procurement.invoice_booked_to_ap",
+  "payments.gateway_configured",
+  "payments.intent_created",
+  "payments.intent_checkout_opened",
+  "payments.intent_succeeded",
+  "payments.intent_failed",
+  "payments.intent_cancelled",
+  "payments.intent_reconciled",
+  "payments.intent_refunded",
+  "payments.intent_unposted",
+  "payments.refund_unposted",
+  "payments.webhook_rejected",
+  "payments.webhook_unmatched",
+  "payments.webhook_failed",
+  "distribution.rate_plan_created",
+  "distribution.rate_plan_updated",
+  "distribution.rate_rule_created",
+  "distribution.rate_rule_updated",
+  "distribution.restriction_created",
+  "distribution.restriction_updated",
+  "distribution.restriction_removed",
+  "distribution.channel_connected",
+  "distribution.channel_updated",
+  "distribution.channel_synced",
+  "distribution.channel_sync_failed",
+  "distribution.booking_imported",
+  "distribution.booking_conflicted",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -321,6 +347,8 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   ar: "money",
   ap: "money",
   crm: "customers",
+  payments: "money",
+  distribution: "settings",
 };
 
 /** Which heading an action is listed under; the system's own when it has no other. */
@@ -391,6 +419,14 @@ export const KNOWN_SUBJECTS = [
   "procurement_goods_receipt",
   "procurement_supplier_return",
   "procurement_supplier_invoice",
+  "payment_gateway_config",
+  "payment_intent",
+  "payment_webhook_event",
+  "rate_plan",
+  "rate_rule",
+  "rate_restriction",
+  "channel_connection",
+  "channel_booking_import",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

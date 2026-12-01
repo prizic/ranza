@@ -31,7 +31,8 @@ export function raised(error: unknown, code: string): boolean {
 export function refusal(error: unknown): Error {
   if (error instanceof PaymentRefusedError) return error;
   for (const [code, reason] of CODES) {
-    if (raised(error, code)) return new PaymentRefusedError(reason, { cause: error });
+    if (raised(error, code))
+      return new PaymentRefusedError(reason, { cause: error });
   }
   return error instanceof Error ? error : new Error(String(error));
 }

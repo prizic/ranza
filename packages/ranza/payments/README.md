@@ -19,21 +19,41 @@ A Property pastes a provider's keys into Configuration; this module encrypts the
 ## Contract
 
 ```ts
-import { createPaymentsModule, createPaymentWebhookHandler, createSecretCipher,
-  createStripeGateway, createIyzicoGateway, createResilientFetch } from "@ranza/payments";
+import {
+  createPaymentsModule,
+  createPaymentWebhookHandler,
+  createSecretCipher,
+  createStripeGateway,
+  createIyzicoGateway,
+  createResilientFetch,
+} from "@ranza/payments";
 
 const fetch = createResilientFetch({ fetch: providerFetch, onFailure: report });
-const gateways = [createStripeGateway({ fetch }), createIyzicoGateway({ fetch })];
+const gateways = [
+  createStripeGateway({ fetch }),
+  createIyzicoGateway({ fetch }),
+];
 const cipher = createSecretCipher(keys, currentVersion);
 
 const payments = createPaymentsModule({ db, cipher, gateways, report });
 await payments.configureGateway(userId, propertyId, input);
 const { checkoutUrl } = await payments.collect(userId, {
-  folioId, gatewayConfigId, amountMinor: "50000", idempotencyKey,
-  successUrl, cancelUrl, description, locale: "tr",
+  folioId,
+  gatewayConfigId,
+  amountMinor: "50000",
+  idempotencyKey,
+  successUrl,
+  cancelUrl,
+  description,
+  locale: "tr",
 });
 
-const handle = createPaymentWebhookHandler({ db: workerDb, cipher, gateways, report });
+const handle = createPaymentWebhookHandler({
+  db: workerDb,
+  cipher,
+  gateways,
+  report,
+});
 const { httpStatus } = await handle({ gatewayConfigId, rawBody, headers });
 ```
 
@@ -45,4 +65,4 @@ A 2xx for anything that was recorded, whatever its outcome (a retry cannot impro
 
 ## Not built
 
-A provider call that this module cannot make honestly is not stubbed as if it could: refunds *from* Ranza (a refund is recorded when the provider reports it), saved cards, 3-D Secure outside the provider's hosted page, and multi-currency settlement are in the edge-case file as `deferred`.
+A provider call that this module cannot make honestly is not stubbed as if it could: refunds _from_ Ranza (a refund is recorded when the provider reports it), saved cards, 3-D Secure outside the provider's hosted page, and multi-currency settlement are in the edge-case file as `deferred`.

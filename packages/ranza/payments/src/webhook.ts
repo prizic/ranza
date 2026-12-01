@@ -25,13 +25,16 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
 
   return async function handle(input: {
     gatewayConfigId: string;
+    /** The provider the URL named; it must be the gateway's own. */
+    provider: string;
     rawBody: string;
     headers: Headers;
   }): Promise<WebhookResult> {
     const { gatewayConfigId, rawBody, headers } = input;
     try {
       const organizationId = await organizationOf(gatewayConfigId);
-      if (organizationId === null) return { httpStatus: 404, outcome: "unknown_gateway" };
+      if (organizationId === null)
+        return { httpStatus: 404, outcome: "unknown_gateway" };
 
       return await scoped(organizationId, async (tx) => {
         const materialRows = await tx.$queryRaw<
@@ -50,9 +53,13 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
                  m.out_webhook_secret_encrypted as "webhookSecret"
             from app.payment_gateway_webhook_material(${gatewayConfigId}::uuid) as m`;
         const material = materialRows[0];
-        if (!material) return { httpStatus: 404, outcome: "unknown_gateway" } as const;
+        if (!material || material.provider !== input.provider) {
+          return { httpStatus: 404, outcome: "unknown_gateway" } as const;
+        }
 
-        const gateway = deps.gateways.find((g) => g.provider === material.provider);
+        const gateway = deps.gateways.find(
+          (g) => g.provider === material.provider,
+        );
         if (!gateway) throw new PaymentRefusedError("provider_unavailable");
 
         const webhookSecret = deps.cipher.decrypt(material.webhookSecret);
@@ -67,7 +74,9 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
         const delivery = gateway.parseDelivery(rawBody);
         if (!delivery) return { httpStatus: 400, outcome: "ignored" } as const;
 
-        const payloadSha256 = createHash("sha256").update(rawBody).digest("hex");
+        const payloadSha256 = createHash("sha256")
+          .update(rawBody)
+          .digest("hex");
         const verified = gateway.verifyDelivery({
           rawBody,
           headers,
@@ -82,9 +91,14 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
 
         let amountMinor = delivery.amountMinor;
         let currency = delivery.currency;
-        if (verified && delivery.outcome === "succeeded" && delivery.confirmWith) {
+        if (
+          verified &&
+          delivery.outcome === "succeeded" &&
+          delivery.confirmWith
+        ) {
           const confirmed = await gateway.confirmPayment(credentials, delivery);
-          if (confirmed === null) return { httpStatus: 200, outcome: "failed" } as const;
+          if (confirmed === null)
+            return { httpStatus: 200, outcome: "failed" } as const;
           amountMinor = confirmed.amountMinor;
           currency = confirmed.currency;
         }
@@ -99,17 +113,21 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
                    ${currency}, ${payloadSha256}, ${verified}) as r`;
         const status = (rows[0] as { status: string }).status;
 
-        if (!verified) return { httpStatus: 400, outcome: "signature_invalid" } as const;
+        if (!verified)
+          return { httpStatus: 400, outcome: "signature_invalid" } as const;
         return {
           httpStatus: 200,
           outcome:
-            status === "reconciled" || status === "duplicate_ignored" || status === "unmatched"
+            status === "reconciled" ||
+            status === "duplicate_ignored" ||
+            status === "unmatched"
               ? status
               : "failed",
         } as const;
       });
     } catch (error) {
-      if (raised(error, "42501")) return { httpStatus: 404, outcome: "unknown_gateway" };
+      if (raised(error, "42501"))
+        return { httpStatus: 404, outcome: "unknown_gateway" };
       deps.report?.("payments.webhook_error", {
         gatewayConfigId,
         cause: error instanceof Error ? error.message : String(error),
@@ -118,7 +136,9 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
     }
   };
 
-  async function organizationOf(gatewayConfigId: string): Promise<string | null> {
+  async function organizationOf(
+    gatewayConfigId: string,
+  ): Promise<string | null> {
     // One short statement outside any Organization's scope: the worker role
     // may call exactly this function and read nothing else without a scope.
     const rows = await deps.db.$queryRaw<{ id: string | null }[]>`
@@ -137,4 +157,6 @@ export function createPaymentWebhookHandler(deps: PaymentWebhookDeps) {
   }
 }
 
-export type PaymentWebhookHandler = ReturnType<typeof createPaymentWebhookHandler>;
+export type PaymentWebhookHandler = ReturnType<
+  typeof createPaymentWebhookHandler
+>;

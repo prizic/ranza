@@ -43,11 +43,7 @@ export interface PaymentIntentRow {
 }
 
 export type WebhookReconciliation =
-  | "received"
-  | "reconciled"
-  | "duplicate_ignored"
-  | "unmatched"
-  | "failed";
+  "received" | "reconciled" | "duplicate_ignored" | "unmatched" | "failed";
 
 export interface WebhookEventRow {
   id: string;

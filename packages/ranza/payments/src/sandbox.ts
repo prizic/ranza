@@ -12,7 +12,10 @@ import type { FetchLike } from "./resilience";
 export function createSandboxFetch(): FetchLike {
   const iyzicoTokens = new Map<string, { price: string; currency: string }>();
   const json = (status: number, body: unknown) =>
-    Promise.resolve({ status, text: () => Promise.resolve(JSON.stringify(body)) });
+    Promise.resolve({
+      status,
+      text: () => Promise.resolve(JSON.stringify(body)),
+    });
 
   return (url, init) => {
     const { pathname } = new URL(url);

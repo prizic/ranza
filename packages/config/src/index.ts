@@ -140,3 +140,64 @@ export function resolveFilesStorage(
 
   throw new Error(`FILES_STORAGE_DRIVER is local or s3, not "${driver}"`);
 }
+
+/**
+ * How online payments are configured for this process (ADR 0084).
+ *
+ * Optional on purpose: a host with no key still starts, serves everything
+ * else, and says plainly on the gateway card that payments cannot be set up.
+ * Declared here and not imported from the payments module, for the reason
+ * `FilesStorageConfiguration` is: this package sits below every module.
+ */
+export interface PaymentsConfiguration {
+  /** Hex of each 32-byte AES key, by version. Empty when none is set. */
+  keys: Readonly<Record<number, string>>;
+  /** The version new secrets are written under; null when there is no key. */
+  currentVersion: number | null;
+  /**
+   * `live` talks to the providers' servers; `sandbox` answers in memory so a
+   * sandbox gateway works with no keys and no network. Refused in production.
+   */
+  transport: "live" | "sandbox";
+}
+
+const PAYMENTS_KEY = /^PAYMENTS_ENCRYPTION_KEY_V(\d{1,4})$/;
+const HEX_KEY = /^[0-9a-fA-F]{64}$/;
+
+export function resolvePaymentsConfiguration(
+  env: Readonly<Record<string, string | undefined>>,
+): PaymentsConfiguration {
+  const keys: Record<number, string> = {};
+  for (const [name, value] of Object.entries(env)) {
+    const match = PAYMENTS_KEY.exec(name);
+    const key = present(value);
+    if (!match || key === undefined) continue;
+    if (!HEX_KEY.test(key)) {
+      throw new Error(`${name} must be 64 hexadecimal characters (32 bytes)`);
+    }
+    keys[Number(match[1])] = key;
+  }
+  const versions = Object.keys(keys).map(Number);
+  const requested = present(env.PAYMENTS_ENCRYPTION_KEY_CURRENT);
+  const current = requested === undefined ? undefined : Number(requested);
+  if (current !== undefined && !(current in keys)) {
+    throw new Error(
+      "PAYMENTS_ENCRYPTION_KEY_CURRENT names a key version that is not set",
+    );
+  }
+
+  const transport = present(env.PAYMENTS_TRANSPORT)?.toLowerCase() ?? "live";
+  if (transport !== "live" && transport !== "sandbox") {
+    throw new Error("PAYMENTS_TRANSPORT must be live or sandbox");
+  }
+  if (transport === "sandbox" && env.NODE_ENV === "production") {
+    throw new Error("PAYMENTS_TRANSPORT=sandbox is refused in production");
+  }
+
+  return {
+    keys,
+    currentVersion:
+      versions.length === 0 ? null : (current ?? Math.max(...versions)),
+    transport,
+  };
+}

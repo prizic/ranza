@@ -19,11 +19,26 @@ The `rate_plans`, `rate_rules`, `rate_restrictions`, `channel_connections`, `cha
 ## Contract
 
 ```ts
-import { createDistributionModule, createIcalFeedAdapter, calculateStayQuote } from "@ranza/distribution";
+import {
+  createDistributionModule,
+  createIcalFeedAdapter,
+  calculateStayQuote,
+} from "@ranza/distribution";
 
-const distribution = createDistributionModule({ db, adapters: [createIcalFeedAdapter({ fetch })], report });
+const distribution = createDistributionModule({
+  db,
+  adapters: [createIcalFeedAdapter({ fetch })],
+  report,
+});
 await distribution.savePlan(userId, propertyId, input);
-const quote = await distribution.quote(userId, propertyId, planId, "room", checkIn, checkOut);
+const quote = await distribution.quote(
+  userId,
+  propertyId,
+  planId,
+  "room",
+  checkIn,
+  checkOut,
+);
 const forecast = await distribution.forecast(userId, propertyId, today);
 const result = await distribution.syncChannel(userId, connectionId);
 ```

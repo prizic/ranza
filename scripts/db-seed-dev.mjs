@@ -205,7 +205,7 @@ psql(`
          (values ('front_office'), ('guest_services'), ('housekeeping'),
                  ('food_and_beverage'), ('inventory'), ('procurement'), ('billing_folios'),
                  ('human_resources'), ('analytics'), ('maintenance'),
-                 ('turkey_pack'), ('crm'))
+                 ('turkey_pack'), ('crm'), ('payments'), ('distribution'))
            as wanted (module_key)
   ), front_desk as (
     insert into public.property_capabilities
@@ -216,7 +216,7 @@ psql(`
                  ('food_and_beverage'), ('inventory'), ('procurement'), ('finance'),
                  ('people'), ('staff_administration'), ('analytics'),
                  ('configuration'), ('maintenance'), ('integrations'), ('human_resources'),
-                 ('turkey_pack'), ('crm'), ('direct_booking'))
+                 ('turkey_pack'), ('crm'), ('direct_booking'), ('payments'), ('distribution'))
            as wanted (capability_key)
   ), nightly_rate as (
     -- A price per kind of room: the storefront offers only rooms it can price.
