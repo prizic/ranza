@@ -152,6 +152,18 @@ with a host adapter, because a platform module may not name a Property or a Stay
 
 ## Phase 5 — Ecosystem and optimization
 
+**Food and beverage: done, proposed.** A Property with the `food_and_beverage`
+capability sells at outlets: menus with a tax rule and a kitchen station per item,
+recipes that draw on the Inventory ledger when an order is fired, a kitchen board,
+discounts and voids with a reason, settlement to a Guest's open Folio as one charge
+with its tax lines or in cash or by card, and meal plans a Stay holds
+(`packages/ranza/food-and-beverage`, migrations `…020500` to `…020700`,
+[ADR 0077](adr/0077-food-and-beverage-pos-kot-folio-posting-and-recipe-consumption.md),
+rows `FB-*` in [`docs/features/food-and-beverage`](features/food-and-beverage/edge-cases.csv),
+all proposed). **Not built:** returning stock on a void (`FB-DEF-01`), cash and card in
+the general ledger (`FB-DEF-02`), meals by the bed (`FB-DEF-03`), a discount per line
+(`FB-DEF-04`), and splitting a bill (`FB-DEF-07`).
+
 **Turkey regional pack: partial, proposed.** A Property with the `turkey_pack`
 capability reports each Guest's identity (KBS), issues e-Arşiv and e-Fatura
 documents from a Folio and answers KVKK requests, on the Compliance screen

@@ -93,7 +93,7 @@ const stamp = randomUUID().slice(0, 5).toUpperCase();
 const outletName = `Terrace ${stamp}`;
 const itemName = `Kebab ${stamp}`;
 
-test("a manager sets an outlet and a taxed menu item up from the Menus tab", async ({
+test("FB-S14-01: a manager sets an outlet and a taxed menu item up from the Menus tab", async ({
   page,
   request,
   baseURL,
@@ -143,7 +143,7 @@ test("a manager sets an outlet and a taxed menu item up from the Menus tab", asy
   ).toBeVisible();
 });
 
-test("an order is one tap per item, crosses the kitchen a step at a time and settles in cash", async ({
+test("FB-S14-02: an order is one tap per item, crosses the kitchen a step at a time and settles in cash", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -198,7 +198,7 @@ test("an order is one tap per item, crosses the kitchen a step at a time and set
   await expect(page.getByTestId("fnb-settle")).toHaveCount(0);
 });
 
-test("a room order settles onto the Guest's Folio as one charge with its tax line", async ({
+test("FB-S14-03: a room order settles onto the Guest's Folio as one charge with its tax line", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -238,7 +238,7 @@ test("a room order settles onto the Guest's Folio as one charge with its tax lin
   expect(posted).toBe("charge:10000,tax:1000");
 });
 
-test("a Guest's meal plan is made, given to a room and ended with a reason", async ({
+test("FB-S14-04: a Guest's meal plan is made, given to a room and ended with a reason", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -280,7 +280,7 @@ test("a Guest's meal plan is made, given to a room and ended with a reason", asy
   ).toHaveCount(0);
 });
 
-test("somebody who may only look sees no button that would refuse them, and a role without the permissions is told so", async ({
+test("FB-S14-05: somebody who may only look sees no button that would refuse them, and a role without the permissions is told so", async ({
   page,
   request,
   baseURL,
@@ -320,7 +320,7 @@ test("somebody who may only look sees no button that would refuse them, and a ro
   await expect(page.getByTestId("fnb-order-panel")).toHaveCount(0);
 });
 
-test("the screen draws in Turkish and in Arabic with the layout mirrored and a way back to Today", async ({
+test("FB-S14-06: the screen draws in Turkish and in Arabic with the layout mirrored and a way back to Today", async ({
   page,
 }) => {
   test.setTimeout(240_000);

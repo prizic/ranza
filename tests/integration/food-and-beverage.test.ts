@@ -247,7 +247,7 @@ afterAll(async () => {
 });
 
 describe("a day's work through the module", () => {
-  it("FB-S10-01: menu, recipe, order, kitchen and Folio run end to end, and stock is drawn once", async () => {
+  it("FB-S13-01: menu, recipe, order, kitchen and Folio run end to end, and stock is drawn once", async () => {
     const f = await seed("day");
     const { outlet, dish } = await aMenu(f);
 
@@ -292,7 +292,7 @@ describe("a day's work through the module", () => {
     ).toBe("charge:20000,tax:2000");
   });
 
-  it("FB-S10-02: a waiter reads the Guests in house and their open Folios, and a cook cannot take an order", async () => {
+  it("FB-S13-02: a waiter reads the Guests in house and their open Folios, and a cook cannot take an order", async () => {
     const f = await seed("reads");
     const { outlet } = await aMenu(f);
     const stays = await fnb.inHouseStays(f.waiter, f.property);
@@ -309,7 +309,7 @@ describe("a day's work through the module", () => {
 });
 
 describe("every command that returns nothing reaches its function", () => {
-  it("FB-S10-03: void, discount, retire, availability, recipe removal and plan end all run", async () => {
+  it("FB-S13-03: void, discount, retire, availability, recipe removal and plan end all run", async () => {
     const f = await seed("voids");
     const { outlet, dish } = await aMenu(f);
 
@@ -378,7 +378,7 @@ describe("every command that returns nothing reaches its function", () => {
 });
 
 describe("two people at once", () => {
-  it("FB-S10-04: two fires of one order draw stock once", async () => {
+  it("FB-S13-04: two fires of one order draw stock once", async () => {
     const f = await seed("fire");
     const { outlet, dish } = await aMenu(f);
     const order = await fnb.openOrder(f.waiter, {
@@ -407,7 +407,7 @@ describe("two people at once", () => {
     ).toBe(1);
   });
 
-  it("FB-S10-05: two settlements of one order post one charge to the Folio", async () => {
+  it("FB-S13-05: two settlements of one order post one charge to the Folio", async () => {
     const f = await seed("settle");
     const { outlet, dish } = await aMenu(f);
     const order = await fnb.openOrder(f.waiter, {
@@ -451,7 +451,7 @@ describe("two people at once", () => {
 });
 
 describe("what the shelf cannot fill", () => {
-  it("FB-S10-06: an order that needs more than is on hand sends nothing and draws nothing", async () => {
+  it("FB-S13-06: an order that needs more than is on hand sends nothing and draws nothing", async () => {
     const f = await seed("short");
     const { outlet, dish } = await aMenu(f);
     const order = await fnb.openOrder(f.waiter, {
@@ -482,7 +482,7 @@ describe("what the shelf cannot fill", () => {
 });
 
 describe("who may see and do what", () => {
-  it("FB-S10-07: another Organization reads nothing and settles nothing, and a bad value is an input error", async () => {
+  it("FB-S13-07: another Organization reads nothing and settles nothing, and a bad value is an input error", async () => {
     const f = await seed("mine");
     const other = await seed("theirs");
     const { outlet, dish } = await aMenu(f);

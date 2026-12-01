@@ -13,27 +13,32 @@
 -- first thing the application role does. The runs are recorded in the ADR.
 --
 --   a  the permission check removed from app.fnb_void_line
---        FB-S5-01: a waiter voids nothing
+--        red: FB-S5-11 (a waiter voids nothing), FB-S5-04/05/06; the suite then aborts
+--        on its next step, because the waiter's void went through
 --   b  fnb_orders_final_once_closed dropped
---        FB-S8-05: a settled order is final
+--        red: FB-S8-05 (a voided order is final), FB-S8-11 (the figures cannot be rewritten)
 --   c  the reason check removed from app.fnb_apply_discount
---        FB-S5-02: a discount needs a reason
+--        red: FB-S5-02 (a discount needs a reason)
 --   d  the stock movement removed from app.fnb_fire_order
---        FB-S4-02: a fired line takes its recipe from stock
---   e  the folio-open check removed from app.fnb_settle_order
---        FB-S7-04: a closed Folio takes nothing
+--        red: FB-S6-03/04/05/09/10/11/12, FB-S8-01, FB-S8-08 (a fired line takes its recipe from stock)
+--   e  the open-status check removed from the Folio lookup in app.fnb_settle_order
+--        red: FB-S9-30 (a closed Folio of a Guest still in house takes nothing); FB-S9-27 stays
+--        green, because for a Guest who left the in-house check refuses it as well
 --   f  the Stay match removed from the Folio lookup in app.fnb_settle_order
---        FB-S7-05: another Guest's Folio takes nothing
+--        red: FB-S9-03 (another Guest's Folio takes nothing), FB-S9-04/05/06/10/11/13/16; the
+--        suite then aborts on the next step
 --   g  the largest-remainder step removed from app.fnb_apply_discount
---        FB-S5-04: the shares of a discount add up exactly
+--        red: FB-S5-04 (the shares of a discount add up exactly), FB-S5-05
 --   h  fnb_meal_consumptions_meal_key dropped
---        FB-S9-03: a meal is included once a day
---   i  the capability clause removed from fnb_orders_read
---        FB-S1-06: a Property without the capability reads no order
+--        red: FB-S10-09 (a meal is included once a day)
+--   i  the capability clause removed from policy fnb_orders_read
+--        red: FB-S2-08, FB-S2-09, FB-S4-16 (a Property without the capability reads no order)
 --   j  fnb_order_lines_never_deleted dropped
---        FB-S8-04: a line is never deleted
+--        red: FB-S8-04 (a line is never deleted), FB-S8-09
 --
--- Results (red counts, against the lane database) are in the ADR.
+-- Each run was against the lane database with nothing else changed, and the unbroken
+-- file passes 150 of 150 there. The counts the suite makes are scoped to its own
+-- Organizations, so it holds on a database that already has food and beverage data.
 begin;
 select plan(150);
 
@@ -631,7 +636,7 @@ select throws_ok(
 select throws_ok(
   $$select app.fnb_void_line((select id from ids where k = 'o2-water'), 'dropped on the floor')$$,
   '42501', 'that cannot be done here',
-  'FB-S5-01b: and voids nothing');
+  'FB-S5-11: and voids nothing');
 
 reset role;
 set local role ranza_app;
@@ -650,7 +655,7 @@ select throws_ok(
 select throws_ok(
   $$select app.fnb_apply_discount((select id from ids where k = 'o2'), 12501, 'too generous')$$,
   'RZN01', 'a discount is no more than what the order comes to',
-  'FB-S5-03b: a discount is no more than the order comes to');
+  'FB-S5-12: a discount is no more than the order comes to');
 
 select app.fnb_apply_discount((select id from ids where k = 'o2'), 1001, 'Regular guest, manager''s offer');
 
@@ -711,7 +716,7 @@ select throws_ok(
 select throws_ok(
   $$update public.fnb_order_lines set kot_status = 'pending' where id = (select id from ids where k = 'o2-water')$$,
   'RZN04', 'a line moves forward in the kitchen and a voided line stays voided',
-  'FB-S8-04b: a voided line cannot be brought back');
+  'FB-S8-09: a voided line cannot be brought back');
 
 -- ---------------------------------------------------------------------------
 -- 6. Firing: the kitchen sees it and the recipe leaves stock, or neither
@@ -794,7 +799,8 @@ select throws_ok(
 reset role;
 
 select is(
-  (select count(*)::int from inventory.movements where reference_type = 'fnb_order_line'),
+  (select count(*)::int from inventory.movements
+    where reference_type = 'fnb_order_line' and organization_id::text like 'fb200002-%'),
   2,
   'FB-S6-09: and the second attempt took nothing more from stock');
 
@@ -814,7 +820,8 @@ reset role;
 select is(
   (select kot_status || ' ' || recipe_deducted::text from public.fnb_order_lines where id = (select id from ids where k = 'o4-pizza'))
   || ' ' || (select status from public.fnb_orders where id = (select id from ids where k = 'o4'))
-  || ' ' || (select count(*)::text from inventory.movements where reference_type = 'fnb_order_line'),
+  || ' ' || (select count(*)::text from inventory.movements
+                    where reference_type = 'fnb_order_line' and organization_id::text like 'fb200002-%'),
   'pending false open 2',
   'FB-S6-11: and nothing was fired, marked or taken: the firing is one act');
 
@@ -1019,12 +1026,12 @@ reset role;
 select is(
   (select sum(delta_milli)::text from inventory.movements where item_id = (select id from ids where k = 'flour')),
   '9000',
-  'FB-S8-03b: the flour it drew is not given back by the void; that is a wastage or a receipt for someone who may adjust stock');
+  'FB-S8-08: the flour it drew is not given back by the void; that is a wastage or a receipt for someone who may adjust stock');
 
 select throws_ok(
   $$delete from public.fnb_orders where id = (select id from ids where k = 'o6')$$,
   '42501', 'food and beverage records are retired, voided or answered, never deleted',
-  'FB-S8-04c: an order is never deleted');
+  'FB-S8-10: an order is never deleted');
 
 select throws_ok(
   $$update public.fnb_orders set status = 'open' where id = (select id from ids where k = 'o6')$$,
@@ -1204,7 +1211,7 @@ reset role;
 select throws_ok(
   $$update public.fnb_orders set total_minor = 1 where id = (select id from ids where k = 'o7')$$,
   'RZN03', 'a settled or voided order cannot be changed',
-  'FB-S8-05b: the order''s figures cannot be rewritten by anybody, the table owner included');
+  'FB-S8-11: the order''s figures cannot be rewritten by anybody, the table owner included');
 
 select throws_ok(
   $$update public.fnb_order_lines set unit_price_minor = 1 where id = (select id from ids where k = 'o7-pizza')$$,
@@ -1306,7 +1313,7 @@ select throws_ok(
   $$select app.fnb_settle_order((select id from ids where k = 'o11'), 'folio_charge',
       'fb700007-0000-4000-8000-000000000021')$$,
   'RZN06', 'that Folio cannot take this order',
-  'FB-S9-27b: a closed Folio of a Guest who is still in house takes nothing either');
+  'FB-S9-30: a closed Folio of a Guest who is still in house takes nothing either');
 
 select is(
   (select status from public.fnb_orders where id = (select id from ids where k = 'o10')),
@@ -1466,12 +1473,13 @@ select throws_ok(
 
 select is(
   (select count(*)::int from audit.records
-    where action like 'fnb.%' and actor_id is null),
+    where action like 'fnb.%' and actor_id is null and organization_id::text like 'fb200002-%'),
   0,
   'FB-S11-01: every food and beverage audit record names who acted');
 
 select is(
-  (select array_agg(distinct action order by action) from audit.records where action like 'fnb.%'),
+  (select array_agg(distinct action order by action) from audit.records
+    where action like 'fnb.%' and organization_id::text like 'fb200002-%'),
   array['fnb.discount_applied', 'fnb.line_added', 'fnb.line_voided', 'fnb.meal_plan_created',
         'fnb.menu_item_created', 'fnb.modifier_created', 'fnb.order_fired', 'fnb.order_opened',
         'fnb.order_settled', 'fnb.order_voided', 'fnb.outlet_created', 'fnb.recipe_line_set',
@@ -1479,7 +1487,8 @@ select is(
   'FB-S11-02: each command left a record of its own kind');
 
 select is(
-  (select array_agg(distinct event_type order by event_type) from outbox.events where event_type like 'fnb.%'),
+  (select array_agg(distinct event_type order by event_type) from outbox.events
+    where event_type like 'fnb.%' and organization_id::text like 'fb200002-%'),
   array['fnb.discount_applied', 'fnb.kot_line_advanced', 'fnb.line_voided', 'fnb.order_fired',
         'fnb.order_opened', 'fnb.order_settled', 'fnb.order_voided', 'fnb.outlet_created'],
   'FB-S11-03: and the events a consumer would act on were published in the same transaction');
