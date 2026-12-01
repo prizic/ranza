@@ -35,7 +35,9 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
     const secret = generateSecret();
     const stored = encryptWebhookSecret(secret, KEY);
     expect(stored.startsWith(ENCRYPTED_SECRET_PREFIX)).toBe(true);
-    expect(stored.slice(ENCRYPTED_SECRET_PREFIX.length).split(":")).toHaveLength(3);
+    expect(
+      stored.slice(ENCRYPTED_SECRET_PREFIX.length).split(":"),
+    ).toHaveLength(3);
     expect(stored).not.toContain(secret);
     expect(stored).not.toContain(secret.slice(6, 20));
   });
@@ -60,14 +62,16 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
 
   it("refuses an envelope when no key is configured, and never hands back the ciphertext", () => {
     const stored = encryptWebhookSecret(generateSecret(), KEY);
-    expect(reasonOf(() => decryptWebhookSecret(stored, undefined))).toBe("no_key");
+    expect(reasonOf(() => decryptWebhookSecret(stored, undefined))).toBe(
+      "no_key",
+    );
   });
 
   it("refuses the wrong key", () => {
     const stored = encryptWebhookSecret(generateSecret(), KEY);
-    expect(
-      reasonOf(() => decryptWebhookSecret(stored, randomBytes(32))),
-    ).toBe("authentication_failed");
+    expect(reasonOf(() => decryptWebhookSecret(stored, randomBytes(32)))).toBe(
+      "authentication_failed",
+    );
   });
 
   it.each([
@@ -88,7 +92,10 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
 
   it.each([
     ["too few parts", `${ENCRYPTED_SECRET_PREFIX}AAAA:BBBB`],
-    ["a tag of the wrong length", `${ENCRYPTED_SECRET_PREFIX}AAAAAAAAAAAAAAAA:BB:CC`],
+    [
+      "a tag of the wrong length",
+      `${ENCRYPTED_SECRET_PREFIX}AAAAAAAAAAAAAAAA:BB:CC`,
+    ],
     ["nothing after the prefix", ENCRYPTED_SECRET_PREFIX],
   ])("calls an envelope with %s malformed", (_name, stored) => {
     expect(reasonOf(() => decryptWebhookSecret(stored, KEY))).toBe("malformed");
@@ -138,14 +145,19 @@ describe("the configured encryption key", () => {
     ["words", "not a key at all"],
     ["base64 of 16 bytes", randomBytes(16).toString("base64")],
     ["base64 of 33 bytes", randomBytes(33).toString("base64")],
-  ])("is refused as %s, by the host and by the environment schema", (_name, configured) => {
-    expect(() => decodeEncryptionKey(configured)).toThrow(/32 bytes/);
-    expect(() =>
-      parseServerEnvironment({ WEBHOOK_ENCRYPTION_KEY_V1: configured }),
-    ).toThrow();
-  });
+  ])(
+    "is refused as %s, by the host and by the environment schema",
+    (_name, configured) => {
+      expect(() => decodeEncryptionKey(configured)).toThrow(/32 bytes/);
+      expect(() =>
+        parseServerEnvironment({ WEBHOOK_ENCRYPTION_KEY_V1: configured }),
+      ).toThrow();
+    },
+  );
 
   it("may be left out", () => {
-    expect(parseServerEnvironment({}).WEBHOOK_ENCRYPTION_KEY_V1).toBeUndefined();
+    expect(
+      parseServerEnvironment({}).WEBHOOK_ENCRYPTION_KEY_V1,
+    ).toBeUndefined();
   });
 });

@@ -19,7 +19,11 @@ function untouchedDb() {
     throw new Error("the database was reached");
   });
   return {
-    db: { $transaction: touched, $queryRaw: touched, $executeRawUnsafe: touched } as never,
+    db: {
+      $transaction: touched,
+      $queryRaw: touched,
+      $executeRawUnsafe: touched,
+    } as never,
     touched,
   };
 }
@@ -85,9 +89,9 @@ describe("the loyalty module", () => {
     ["a short idempotency key", { ...points, idempotencyKey: "short" }],
   ])("refuses %s before it reaches the database", async (_name, input) => {
     const { db, touched } = untouchedDb();
-    await expect(createLoyaltyModule({ db }).recordPoints(USER, input)).rejects.toBeInstanceOf(
-      LoyaltyInputError,
-    );
+    await expect(
+      createLoyaltyModule({ db }).recordPoints(USER, input),
+    ).rejects.toBeInstanceOf(LoyaltyInputError);
     expect(touched).not.toHaveBeenCalled();
   });
 
@@ -95,17 +99,32 @@ describe("the loyalty module", () => {
     const { db, touched } = untouchedDb();
     const loyalty = createLoyaltyModule({ db });
     const offer = {
-      propertyId: GUEST, code: "late", titleTr: null, titleEn: null, titleAr: null,
-      descriptionTr: null, descriptionEn: null, descriptionAr: null,
-      priceMinor: 100, currency: "TRY", category: "other" as const, isActive: true,
+      propertyId: GUEST,
+      code: "late",
+      titleTr: null,
+      titleEn: null,
+      titleAr: null,
+      descriptionTr: null,
+      descriptionEn: null,
+      descriptionAr: null,
+      priceMinor: 100,
+      currency: "TRY",
+      category: "other" as const,
+      isActive: true,
     };
-    await expect(loyalty.saveOffer(USER, offer)).rejects.toBeInstanceOf(LoyaltyInputError);
+    await expect(loyalty.saveOffer(USER, offer)).rejects.toBeInstanceOf(
+      LoyaltyInputError,
+    );
     await expect(
       loyalty.saveOffer(USER, { ...offer, titleEn: "Late", priceMinor: 0 }),
     ).rejects.toBeInstanceOf(LoyaltyInputError);
     await expect(
       loyalty.residentRequest(USER, {
-        stayId: GUEST, offerId: GUEST, quantity: 21, note: null, requestKey: "request-0001",
+        stayId: GUEST,
+        offerId: GUEST,
+        quantity: 21,
+        note: null,
+        requestKey: "request-0001",
       }),
     ).rejects.toBeInstanceOf(LoyaltyInputError);
     expect(touched).not.toHaveBeenCalled();
@@ -140,15 +159,29 @@ describe("the resources module", () => {
     const { db, touched } = untouchedDb();
     const resources = createResourcesModule({ db });
     const base = {
-      resourceId: RESOURCE, bookedForName: "Kaya", stayId: null, note: null,
-      startsAt: new Date("2030-01-01T10:00:00Z"), endsAt: new Date("2030-01-01T11:00:00Z"),
+      resourceId: RESOURCE,
+      bookedForName: "Kaya",
+      stayId: null,
+      note: null,
+      startsAt: new Date("2030-01-01T10:00:00Z"),
+      endsAt: new Date("2030-01-01T11:00:00Z"),
     };
-    await expect(resources.book(USER, { ...base, bookedForName: " " })).rejects.toBeInstanceOf(ResourceInputError);
-    await expect(resources.book(USER, { ...base, startsAt: new Date("nope") })).rejects.toBeInstanceOf(ResourceInputError);
+    await expect(
+      resources.book(USER, { ...base, bookedForName: " " }),
+    ).rejects.toBeInstanceOf(ResourceInputError);
+    await expect(
+      resources.book(USER, { ...base, startsAt: new Date("nope") }),
+    ).rejects.toBeInstanceOf(ResourceInputError);
     await expect(
       resources.saveResource(USER, {
-        propertyId: RESOURCE, code: "bay", name: "Bay", resourceKind: "parking",
-        capacity: 0, hourlyRateMinor: 0, currency: "TRY", status: "active",
+        propertyId: RESOURCE,
+        code: "bay",
+        name: "Bay",
+        resourceKind: "parking",
+        capacity: 0,
+        hourlyRateMinor: 0,
+        currency: "TRY",
+        status: "active",
       }),
     ).rejects.toBeInstanceOf(ResourceInputError);
     expect(touched).not.toHaveBeenCalled();

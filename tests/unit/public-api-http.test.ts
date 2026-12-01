@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicApiRefusedError, generateApiKey } from "../../packages/ranza/integrations/src";
+import {
+  PublicApiRefusedError,
+  generateApiKey,
+} from "../../packages/ranza/integrations/src";
 
 const publicApi = {
   authenticate: vi.fn(),
@@ -13,9 +16,8 @@ vi.mock("../../apps/operator-workspace/src/server/telemetry", () => ({
   telemetry: () => ({ logger: { error: vi.fn() } }),
 }));
 
-const { handleApiCall, isoDate, optionalUuid, wholeNumber } = await import(
-  "../../apps/operator-workspace/src/server/public-api-http"
-);
+const { handleApiCall, isoDate, optionalUuid, wholeNumber } =
+  await import("../../apps/operator-workspace/src/server/public-api-http");
 
 const key = generateApiKey();
 
@@ -52,7 +54,10 @@ describe("a call to the public API (ADR 0085)", () => {
     ["forbidden_scope", 403],
     ["forbidden_organization", 403],
   ])("is %s -> %i, and the reader does not run", async (outcome, status) => {
-    publicApi.authenticate.mockResolvedValue({ outcome, retryAfterSeconds: null });
+    publicApi.authenticate.mockResolvedValue({
+      outcome,
+      retryAfterSeconds: null,
+    });
     const run = vi.fn();
     const response = await handleApiCall(
       request({ authorization: `Bearer ${key.rawKey}` }),
@@ -63,7 +68,10 @@ describe("a call to the public API (ADR 0085)", () => {
   });
 
   it("is 429 with Retry-After when the rate limit is reached", async () => {
-    publicApi.authenticate.mockResolvedValue({ outcome: "rate_limited", retryAfterSeconds: 17 });
+    publicApi.authenticate.mockResolvedValue({
+      outcome: "rate_limited",
+      retryAfterSeconds: 17,
+    });
     const response = await handleApiCall(
       request({ authorization: `Bearer ${key.rawKey}` }),
       call(),
@@ -73,19 +81,37 @@ describe("a call to the public API (ADR 0085)", () => {
   });
 
   it("asks the database about the hash of the key and the scope of the route, never the key itself", async () => {
-    publicApi.authenticate.mockResolvedValue({ outcome: "ok", retryAfterSeconds: null });
-    await handleApiCall(request({ authorization: `Bearer ${key.rawKey}` }), call());
-    expect(publicApi.authenticate).toHaveBeenCalledWith(key.keyHash, "properties:read", "read");
-    expect(JSON.stringify(publicApi.authenticate.mock.calls)).not.toContain(key.rawKey);
+    publicApi.authenticate.mockResolvedValue({
+      outcome: "ok",
+      retryAfterSeconds: null,
+    });
+    await handleApiCall(
+      request({ authorization: `Bearer ${key.rawKey}` }),
+      call(),
+    );
+    expect(publicApi.authenticate).toHaveBeenCalledWith(
+      key.keyHash,
+      "properties:read",
+      "read",
+    );
+    expect(JSON.stringify(publicApi.authenticate.mock.calls)).not.toContain(
+      key.rawKey,
+    );
   });
 
   it("answers with the route's response and names the request, using the id it was sent when it is safe", async () => {
-    publicApi.authenticate.mockResolvedValue({ outcome: "ok", retryAfterSeconds: null });
+    publicApi.authenticate.mockResolvedValue({
+      outcome: "ok",
+      retryAfterSeconds: null,
+    });
     const run = vi.fn(async (_hash: string, requestId: string) =>
       Response.json({ requestId }),
     );
     const response = await handleApiCall(
-      request({ authorization: `Bearer ${key.rawKey}`, "x-request-id": "caller-id-0001" }),
+      request({
+        authorization: `Bearer ${key.rawKey}`,
+        "x-request-id": "caller-id-0001",
+      }),
       call(run),
     );
     expect(response.status).toBe(200);
@@ -93,7 +119,10 @@ describe("a call to the public API (ADR 0085)", () => {
   });
 
   it("is 401 when the key stopped being valid between the check and the read, and 400 when the database refuses the request", async () => {
-    publicApi.authenticate.mockResolvedValue({ outcome: "ok", retryAfterSeconds: null });
+    publicApi.authenticate.mockResolvedValue({
+      outcome: "ok",
+      retryAfterSeconds: null,
+    });
     const header = { authorization: `Bearer ${key.rawKey}` };
     const revoked = await handleApiCall(
       request(header),
@@ -114,7 +143,10 @@ describe("a call to the public API (ADR 0085)", () => {
       call(),
     );
     expect(response.status).toBe(500);
-    const body = (await response.json()) as { error: { code: string }; requestId: string };
+    const body = (await response.json()) as {
+      error: { code: string };
+      requestId: string;
+    };
     expect(body.error.code).toBe("internal_error");
     expect(body.requestId).toBe(response.headers.get("x-request-id"));
     expect(JSON.stringify(body)).not.toContain("connection reset");
@@ -139,7 +171,9 @@ describe("what a route accepts from a query string", () => {
     expect(optionalUuid(null)).toBeNull();
     expect(optionalUuid("")).toBeNull();
     expect(optionalUuid("not-a-uuid")).toBeUndefined();
-    expect(optionalUuid("aa111111-1111-4111-8111-111111111111")).toBe("aa111111-1111-4111-8111-111111111111");
+    expect(optionalUuid("aa111111-1111-4111-8111-111111111111")).toBe(
+      "aa111111-1111-4111-8111-111111111111",
+    );
   });
 
   it("reads a whole number within bounds, a default when absent, null when out of bounds", () => {

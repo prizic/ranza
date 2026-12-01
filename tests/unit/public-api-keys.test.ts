@@ -34,7 +34,9 @@ describe("API keys (ADR 0085)", () => {
   });
 
   it("are never the same twice", () => {
-    const keys = new Set(Array.from({ length: 200 }, () => generateApiKey().rawKey));
+    const keys = new Set(
+      Array.from({ length: 200 }, () => generateApiKey().rawKey),
+    );
     expect(keys.size).toBe(200);
   });
 
@@ -55,7 +57,10 @@ describe("API keys (ADR 0085)", () => {
 
   it("hold scopes that are exactly the database's allowlist", () => {
     const sql = readFileSync(
-      path.join(root, "prisma/migrations/20260916024800_public_api_keys/migration.sql"),
+      path.join(
+        root,
+        "prisma/migrations/20260916024800_public_api_keys/migration.sql",
+      ),
       "utf8",
     );
     const inDatabase = [...sql.matchAll(/'([a-z]+:(?:read|write))'/g)].map(

@@ -7,7 +7,9 @@ import {
 } from "../../packages/ranza/integrations/src";
 
 const root = path.resolve(__dirname, "../..");
-const document = buildOpenApiDocument({ serverUrl: "https://app.example.test" }) as {
+const document = buildOpenApiDocument({
+  serverUrl: "https://app.example.test",
+}) as {
   openapi: string;
   info: { title: string; version: string };
   servers: { url: string }[];
@@ -29,7 +31,11 @@ interface Operation {
 
 const METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 
-function operations(): { route: string; method: string; operation: Operation }[] {
+function operations(): {
+  route: string;
+  method: string;
+  operation: Operation;
+}[] {
   return Object.entries(document.paths).flatMap(([route, item]) =>
     Object.entries(item)
       .filter(([method]) => METHODS.has(method))
@@ -82,15 +88,22 @@ describe("the OpenAPI document (ADR 0085)", () => {
     expect(ids.every(Boolean)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
     for (const { route, method, operation } of operations()) {
-      expect(Object.keys(operation.responses).length, `${method} ${route}`).toBeGreaterThan(0);
+      expect(
+        Object.keys(operation.responses).length,
+        `${method} ${route}`,
+      ).toBeGreaterThan(0);
     }
   });
 
   it("declares the bearer scheme that every secured operation names", () => {
-    expect(Object.keys(document.components.securitySchemes)).toEqual(["bearerAuth"]);
+    expect(Object.keys(document.components.securitySchemes)).toEqual([
+      "bearerAuth",
+    ]);
     for (const { route, method, operation } of operations()) {
       for (const requirement of operation.security ?? []) {
-        expect(Object.keys(requirement), `${method} ${route}`).toEqual(["bearerAuth"]);
+        expect(Object.keys(requirement), `${method} ${route}`).toEqual([
+          "bearerAuth",
+        ]);
       }
     }
   });
@@ -98,11 +111,17 @@ describe("the OpenAPI document (ADR 0085)", () => {
   it("asks of each operation a scope the database knows, and answers 401, 403 and 429 where a key is needed", () => {
     const known: readonly string[] = API_KEY_SCOPES;
     for (const { route, method, operation } of operations()) {
-      const scopes = (operation.security ?? []).flatMap((entry) => entry.bearerAuth);
-      for (const scope of scopes) expect(known, `${method} ${route}`).toContain(scope);
+      const scopes = (operation.security ?? []).flatMap(
+        (entry) => entry.bearerAuth,
+      );
+      for (const scope of scopes)
+        expect(known, `${method} ${route}`).toContain(scope);
       if (scopes.length > 0) {
         for (const status of ["401", "403", "429"]) {
-          expect(operation.responses[status], `${method} ${route} ${status}`).toBeDefined();
+          expect(
+            operation.responses[status],
+            `${method} ${route} ${status}`,
+          ).toBeDefined();
         }
       }
     }
@@ -113,7 +132,8 @@ describe("the OpenAPI document (ADR 0085)", () => {
       const limited = operation.responses["429"];
       if (limited) expect(limited.headers).toHaveProperty("Retry-After");
       for (const [status, response] of Object.entries(operation.responses)) {
-        if (Number(status) >= 400) expect(response.headers).toHaveProperty("x-request-id");
+        if (Number(status) >= 400)
+          expect(response.headers).toHaveProperty("x-request-id");
       }
     }
   });
@@ -121,7 +141,11 @@ describe("the OpenAPI document (ADR 0085)", () => {
   it("requires the Idempotency-Key header to place a reservation", () => {
     const post = document.paths["/api/v1/reservations"]!.post!;
     expect(post.parameters).toContainEqual(
-      expect.objectContaining({ name: "Idempotency-Key", in: "header", required: true }),
+      expect.objectContaining({
+        name: "Idempotency-Key",
+        in: "header",
+        required: true,
+      }),
     );
     expect(Object.keys(post.responses)).toEqual(
       expect.arrayContaining(["200", "201", "400", "404", "409"]),
