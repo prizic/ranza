@@ -123,6 +123,10 @@ sent with: the delivery records `failure: "secret_unreadable"`, carrying no
 secret, key or ciphertext. **The workspace and the worker must be given the same
 key**; the compose file hands both the same variable. A key of the wrong length
 stops the process from starting rather than encrypting weakly.
+[ADR 0045](0045-the-first-integration-is-a-signed-outbound-webhook-the-worker-sends-and-refuses-private-addresses.md)
+and rows INT-S1-60 and INT-DEF-03 describe the secret as stored in plain text;
+both are still `Proposed`, so this ADR is the record of that change for any
+deployment that sets the key, and is the owner's to approve with them.
 
 **10. Permissions are shipped to the owner and the manager only.** `loyalty.view`,
 `loyalty.manage`, `resources.view`, `resources.manage`, `resources.book` and

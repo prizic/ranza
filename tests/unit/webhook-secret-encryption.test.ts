@@ -160,4 +160,17 @@ describe("the configured encryption key", () => {
       parseServerEnvironment({}).WEBHOOK_ENCRYPTION_KEY_V1,
     ).toBeUndefined();
   });
+
+  it.each([
+    ["an empty string", ""],
+    ["blank space", "   "],
+  ])(
+    "is not configured when it is %s, as a compose file passes an unset variable",
+    (_name, configured) => {
+      expect(
+        parseServerEnvironment({ WEBHOOK_ENCRYPTION_KEY_V1: configured })
+          .WEBHOOK_ENCRYPTION_KEY_V1,
+      ).toBeUndefined();
+    },
+  );
 });

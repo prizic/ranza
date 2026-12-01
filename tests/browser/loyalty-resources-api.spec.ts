@@ -174,6 +174,18 @@ test("LY-S7-02: a second booking of a taken slot is refused and the first stays"
         where resource_id = '${BOARDROOM}' and status = 'confirmed'`,
     ),
   ).toBe("1");
+
+  // The time typed is the Property's own clock, not this machine's and not UTC:
+  // 10:00 in Istanbul is stored as the instant that reads 10:00 there, so the
+  // same run passes in CI, which keeps UTC.
+  expect(
+    psql(
+      `select to_char(starts_at at time zone 'Europe/Istanbul', 'YYYY-MM-DD HH24:MI')
+              || ' to ' || to_char(ends_at at time zone 'Europe/Istanbul', 'HH24:MI')
+         from public.resource_bookings
+        where resource_id = '${BOARDROOM}' and status = 'confirmed'`,
+    ),
+  ).toBe(`${tomorrow()} 10:00 to 11:00`);
 });
 
 test("LY-S7-03: an owner issues an API key, sees it once, and it is stored only as a hash", async ({

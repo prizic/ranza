@@ -2,7 +2,7 @@
 
 A security test proves nothing until it has been seen to fail (AGENTS.md, "Testing security claims"). Each row is one break made to the real lane database inside a transaction that is never committed, `tests/database/loyalty_resources_and_api.test.sql` run against it, and the assertions that went red. Before a red was believed, the object that was changed was printed: a function break replaces text in `pg_get_functiondef()` and refuses to run unless the text changed, and a grant or constraint break lists the catalogue before the suite ran. The ids are the rows of [`edge-cases.csv`](edge-cases.csv).
 
-The pgTAP breaks were produced on 2026-12-01 against a database built from this branch's migrations, after the suite's last edit (221 assertions). The suite is run with the break applied in the same session, so a red that appears only because the break made the fixtures collide would show as an error and not as a `not ok`; none of the rows below is that.
+The pgTAP breaks were produced on 2026-12-01 and re-run in full after the suite's last edit, against the lane database with the suite at 221 assertions; the results did not change between the two runs. The suite is run with the break applied in the same session, so a red that appears only because the break made the fixtures collide would show as an error and not as a `not ok`; none of the rows below is that.
 
 ## The database (`loyalty_resources_and_api.test.sql`)
 
@@ -49,7 +49,7 @@ Reviewing the interface that was built on top of the modules found three defects
 
 - **The offer categories and the resource kinds in the TypeScript layer were not the database's.** The module, the screens and their drift test agreed with one another (`transport`, `court`) and disagreed with the `check` constraints (`transfer`, `upgrade`, `spa`, `workspace`), so choosing Transport or Court on the screen would have been refused by the database. A test that compares two copies of a list proves they match, not that they are right. LY-S2-33 and LY-S3-33 read the constraint itself.
 - **The Portal Add-ons page passed a function from a server component to a client component**, which React refuses; the page failed to render. Found by the Playwright spec (LY-S7-05), invisible to typecheck and to every unit test.
-- **A refusal shape was wrong in the integration test fixtures** (see row 16's neighbour: `$queryRaw` on void functions), found by running against a real connection.
+- **Void-returning definers were called with `$queryRaw`**, which Prisma refuses against a real connection. That was a defect in the modules (`revokeApiKey`, `delete_loyalty_tier`, `resident_cancel_upsell`, `set_resource_booking_status`), invisible to pgTAP, found by the integration suite and recorded in row 16.
 
 ## What was not sabotaged, and why
 

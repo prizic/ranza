@@ -224,8 +224,8 @@ breaks in its [`sabotage.md`](features/loyalty-resources-api/sabotage.md), all
 proposed). Webhook signing secrets are now sealed at rest with
 `WEBHOOK_ENCRYPTION_KEY_V1` (AES-256-GCM); the workspace and the worker must be
 given the same key, and a secret that cannot be opened is never sent with. This
-supersedes the plaintext storage INT-S1-60 and INT-DEF-03 describe for a
-Property that sets the key. **Missing:** Guest merge does not move points
+proposes to replace the plaintext storage INT-S1-60 and INT-DEF-03 describe,
+in any deployment that sets the key. **Missing:** Guest merge does not move points
 (LY-DEF-01), an accepted add-on has no Portal reversal (LY-DEF-02), loyalty is
 organization-wide (LY-DEF-03), key rotation (LY-DEF-05), per-key rate limits
 (LY-DEF-06) and recurring resource bookings (LY-DEF-07).

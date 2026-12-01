@@ -22,14 +22,19 @@ const optionalOrigin = z
  * lengths are checked here without decoding, so this package needs nothing of
  * Node: 44 characters of base64 end in one `=`, and 43 of base64url end in none.
  */
-const optionalEncryptionKey = z
-  .string()
-  .trim()
-  .regex(
-    /^(?:[0-9a-fA-F]{64}|[A-Za-z0-9+/]{43}=|[A-Za-z0-9_-]{43})$/,
-    "Must be 32 bytes, as 64 hexadecimal characters or as base64",
-  )
-  .optional();
+const optionalEncryptionKey = z.preprocess(
+  // A compose file passes an unset variable as "", which means "not configured".
+  (value) =>
+    typeof value === "string" && value.trim() === "" ? undefined : value,
+  z
+    .string()
+    .trim()
+    .regex(
+      /^(?:[0-9a-fA-F]{64}|[A-Za-z0-9+/]{43}=|[A-Za-z0-9_-]{43})$/,
+      "Must be 32 bytes, as 64 hexadecimal characters or as base64",
+    )
+    .optional(),
+);
 
 export const publicEnvironmentSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().optional(),
