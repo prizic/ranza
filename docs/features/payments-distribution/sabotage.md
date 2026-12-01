@@ -29,6 +29,19 @@ Run E (the same grant, but also revoking it from `ranza_worker`) is not recorded
 
 **Silence that is a finding (G).** With the lock removed, `two_deliveries_racing_on_two_connections_leave_one_payment` stayed green three times of three. That test races one event, and the dedupe index on `(gateway_config_id, external_event_id)` already serialises it: the second connection waits for the first to commit and then finds the event recorded. The lock is untested by that test. The second race test above sends different events for one intent, which the index does not serialise, and it is the one that fails.
 
+## The architecture checks
+
+Each run added one line, ran the check, and removed the line; `git status` showed only the new test file afterwards and both checks were green again.
+
+| Run | What was added                                                                          | Check                  | Red                                                                                              |
+| --- | --------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| 1   | `process.env.PAYMENTS_ENCRYPTION_KEY_V1` in `packages/ranza/payments/src/module.ts`     | `pnpm test:boundaries` | `modules must receive configuration through their deps, not read process.env`, naming that file. |
+| 2   | `import "@ranza/db"` in `apps/operator-workspace/src/features/distribution/messages.ts` | `pnpm lint:boundaries` | `tenant-data-only-through-the-server-funnel`, one violation.                                     |
+| 4   | an import of `packages/adapters/ranza-inventory` from `packages/ranza/distribution`     | `pnpm lint:boundaries` | `ranza-must-not-import-adapters`, one violation.                                                 |
+| 5   | a platform file containing "Guest", "Stay" and "Folio"                                  | `pnpm test:boundaries` | `platform modules must not reference Ranza vocabulary`, naming that file.                        |
+
+**Silence that is a finding (run 3).** A relative import from `packages/ranza/distribution/src/index.ts` into `packages/ranza/payments/src/module.ts` produced no violation. `modules-do-not-reach-into-each-other` and `modules-expose-only-their-public-contract` match the paths `src/(domain|application|infrastructure)/`, and the two new modules are flat, so those rules cannot see a reach into them. Nothing in the two modules imports the other, and that is true today by construction, not because a check holds it. Closing the gap means widening those rules to every file under `src/` except `index.ts`, which touches every module and is not done here.
+
 ## Not run
 
 - The webhook secret's scope check in the TypeScript handler was not sabotaged separately; the database refuses a worker of another Organization (run C) and the handler passes the Organization the database names.
