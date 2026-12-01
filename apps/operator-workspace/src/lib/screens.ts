@@ -498,7 +498,7 @@ export const SCREENS: Screen[] = [
     icon: Network,
     blueprint: "5.16",
     built: true,
-    section: \"management\",
+    section: "management",
   },
   {
     segment: "loyalty",

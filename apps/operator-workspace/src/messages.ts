@@ -10,7 +10,6 @@ import {
 } from "./features/analytics/cross-module-messages";
 import { crmMessages, type CrmMessages } from "./features/crm/messages";
 import {
-<<<<<<< HEAD
   distributionMessages,
   type DistributionMessages,
 } from "./features/distribution/messages";
@@ -22,7 +21,7 @@ import {
   foodAndBeverageMessages,
   type FoodAndBeverageMessages,
 } from "./features/food-and-beverage/messages";
-=======
+import {
   apiKeysMessages,
   type ApiKeysMessages,
 } from "./features/integrations/api-keys-messages";
@@ -34,7 +33,6 @@ import {
   resourcesMessages,
   type ResourcesMessages,
 } from "./features/resources/messages";
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
 import {
   complianceMessages,
   type ComplianceMessages,
@@ -2657,15 +2655,12 @@ export interface Messages {
   /** Guest 360 and the booking form's upgrades (ADR 0071). */
   guests: GuestsMessages;
   crm: CrmMessages;
-<<<<<<< HEAD
   distributionScreen: DistributionMessages;
   payments: PaymentsMessages;
-=======
   /** Loyalty and add-ons (blueprint 5.12, ADR 0085). */
   loyalty: LoyaltyMessages;
   /** Bookable resources (blueprint 5.19, ADR 0085). */
   resources: ResourcesMessages;
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
   analyticsCrossModule: CrossModuleMessages;
   /** The Tasks screen (blueprint 5.17). */
   tasks: TasksMessages;
@@ -3930,7 +3925,6 @@ export interface Messages {
       | "feedback_answered",
       string
     >;
-<<<<<<< HEAD
     procurement: Record<
       | "supplier_created"
       | "supplier_changed"
@@ -3986,7 +3980,6 @@ export interface Messages {
       | "booking_conflicted",
       string
     >;
-=======
     loyalty: Record<
       "tier_saved" | "tier_removed" | "points_recorded" | "offer_saved",
       string
@@ -3997,7 +3990,6 @@ export interface Messages {
       string
     >;
     api_key: Record<"created" | "revoked", string>;
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
   };
   auditSubject: Record<
     | "reservation"
@@ -4055,7 +4047,6 @@ export interface Messages {
     | "crm_campaign"
     | "crm_interaction"
     | "crm_feedback"
-<<<<<<< HEAD
     | "procurement_supplier"
     | "procurement_approval_rule"
     | "procurement_requisition"
@@ -4078,8 +4069,7 @@ export interface Messages {
     | "fnb_meal_plan"
     | "fnb_stay_meal_plan"
     | "fnb_order"
-    | "fnb_order_line",
-=======
+    | "fnb_order_line"
     | "loyalty_tier"
     | "loyalty_point_entry"
     | "upsell_offer"
@@ -4087,7 +4077,6 @@ export interface Messages {
     | "bookable_resource"
     | "resource_booking"
     | "public_api_key",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     string
   >;
 
@@ -6574,13 +6563,10 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.tr,
     guests: guestsMessages.tr,
     crm: crmMessages.tr,
-<<<<<<< HEAD
     distributionScreen: distributionMessages.tr,
     payments: paymentsMessages.tr,
-=======
     loyalty: loyaltyMessages.tr,
     resources: resourcesMessages.tr,
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.tr,
     tasks: tasksMessages.tr,
     hrProduction: hrProductionMessages.tr,
@@ -9147,7 +9133,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Geri bildirim kaydedildi",
         feedback_answered: "Geri bildirime yanıt verildi",
       },
-<<<<<<< HEAD
       payments: {
         gateway_configured: "Ödeme ağ geçidi ayarlandı",
         intent_created: "Çevrimiçi ödeme istendi",
@@ -9177,7 +9162,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "Kanal eşitlemesi başarısız oldu",
         booking_imported: "Kanal rezervasyonu içe aktarıldı",
         booking_conflicted: "Kanal rezervasyonu alınamadı",
-=======
+      },
       loyalty: {
         tier_saved: "Sadakat kademesi kaydedildi",
         tier_removed: "Sadakat kademesi kaldırıldı",
@@ -9196,7 +9181,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       api_key: {
         created: "API anahtarı oluşturuldu",
         revoked: "API anahtarı iptal edildi",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
@@ -9306,7 +9290,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Kampanya",
       crm_interaction: "Etkileşim",
       crm_feedback: "Geri bildirim",
-<<<<<<< HEAD
       procurement_supplier: "Tedarikçi",
       procurement_approval_rule: "Onay eşiği",
       procurement_requisition: "Satın alma talebi",
@@ -9330,7 +9313,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "Misafirin öğün planı",
       fnb_order: "Yiyecek siparişi",
       fnb_order_line: "Sipariş ürünü",
-=======
       loyalty_tier: "Sadakat kademesi",
       loyalty_point_entry: "Sadakat puan kaydı",
       upsell_offer: "Ek hizmet teklifi",
@@ -9338,7 +9320,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "Rezerve edilebilir kaynak",
       resource_booking: "Kaynak rezervasyonu",
       public_api_key: "API anahtarı",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -9623,12 +9604,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "İnsan kaynakları",
       analytics: "Analitik",
       crm: "Müşteriler",
-<<<<<<< HEAD
       distribution: "Dağıtım",
-=======
       loyalty: "Sadakat",
       resources: "Kaynaklar",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "Tüm Tesisler",
       configuration: "Ayarlar",
       integrations: "Entegrasyonlar",
@@ -11940,13 +11918,10 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.en,
     guests: guestsMessages.en,
     crm: crmMessages.en,
-<<<<<<< HEAD
     distributionScreen: distributionMessages.en,
     payments: paymentsMessages.en,
-=======
     loyalty: loyaltyMessages.en,
     resources: resourcesMessages.en,
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.en,
     tasks: tasksMessages.en,
     hrProduction: hrProductionMessages.en,
@@ -14520,7 +14495,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "Feedback recorded",
         feedback_answered: "Feedback answered",
       },
-<<<<<<< HEAD
       payments: {
         gateway_configured: "Payment gateway configured",
         intent_created: "Online payment requested",
@@ -14550,7 +14524,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "Channel sync failed",
         booking_imported: "Channel booking imported",
         booking_conflicted: "Channel booking could not be taken",
-=======
+      },
       loyalty: {
         tier_saved: "Loyalty tier saved",
         tier_removed: "Loyalty tier removed",
@@ -14569,7 +14543,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       api_key: {
         created: "API key issued",
         revoked: "API key revoked",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "Payment plan made",
@@ -14679,7 +14652,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "Campaign",
       crm_interaction: "Interaction",
       crm_feedback: "Feedback",
-<<<<<<< HEAD
       procurement_supplier: "Supplier",
       procurement_approval_rule: "Approval threshold",
       procurement_requisition: "Requisition",
@@ -14703,7 +14675,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "Guest's meal plan",
       fnb_order: "Food order",
       fnb_order_line: "Order item",
-=======
       loyalty_tier: "Loyalty tier",
       loyalty_point_entry: "Loyalty points entry",
       upsell_offer: "Add-on offer",
@@ -14711,7 +14682,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "Bookable resource",
       resource_booking: "Resource booking",
       public_api_key: "API key",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -14995,12 +14965,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "HR & Payroll",
       analytics: "Analytics",
       crm: "Customers",
-<<<<<<< HEAD
       distribution: "Distribution",
-=======
       loyalty: "Loyalty",
       resources: "Resources",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "All Properties",
       configuration: "Configuration",
       integrations: "Integrations",
@@ -17250,13 +17217,10 @@ export const messages: Record<SupportedLocale, Messages> = {
     palette: paletteMessages.ar,
     guests: guestsMessages.ar,
     crm: crmMessages.ar,
-<<<<<<< HEAD
     distributionScreen: distributionMessages.ar,
     payments: paymentsMessages.ar,
-=======
     loyalty: loyaltyMessages.ar,
     resources: resourcesMessages.ar,
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     analyticsCrossModule: crossModuleMessages.ar,
     tasks: tasksMessages.ar,
     hrProduction: hrProductionMessages.ar,
@@ -19782,7 +19746,6 @@ export const messages: Record<SupportedLocale, Messages> = {
         feedback_recorded: "سُجّلت ملاحظة",
         feedback_answered: "أُجيب على ملاحظة",
       },
-<<<<<<< HEAD
       payments: {
         gateway_configured: "ضُبطت بوابة الدفع",
         intent_created: "طُلبت دفعة عبر الإنترنت",
@@ -19812,7 +19775,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         channel_sync_failed: "فشلت مزامنة قناة",
         booking_imported: "استُورد حجز من قناة",
         booking_conflicted: "تعذّر قبول حجز من قناة",
-=======
+      },
       loyalty: {
         tier_saved: "حُفظ مستوى ولاء",
         tier_removed: "أُزيل مستوى ولاء",
@@ -19831,7 +19794,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       api_key: {
         created: "أُصدر مفتاح API",
         revoked: "أُلغي مفتاح API",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       },
       payment_plan: {
         created: "أُنشئت خطة دفع",
@@ -19941,7 +19903,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       crm_campaign: "حملة",
       crm_interaction: "تفاعل",
       crm_feedback: "ملاحظة",
-<<<<<<< HEAD
       procurement_supplier: "مورد",
       procurement_approval_rule: "حد الموافقة",
       procurement_requisition: "طلب شراء",
@@ -19965,7 +19926,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       fnb_stay_meal_plan: "خطة وجبات نزيل",
       fnb_order: "طلب طعام",
       fnb_order_line: "صنف في طلب",
-=======
       loyalty_tier: "مستوى ولاء",
       loyalty_point_entry: "قيد نقاط ولاء",
       upsell_offer: "عرض خدمة إضافية",
@@ -19973,7 +19933,6 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "مورد قابل للحجز",
       resource_booking: "حجز مورد",
       public_api_key: "مفتاح API",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
     },
     attendance: {
       tonight: "الليلة، {date}",
@@ -20259,12 +20218,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       hr: "الموارد البشرية",
       analytics: "التحليلات",
       crm: "العملاء",
-<<<<<<< HEAD
       distribution: "التوزيع",
-=======
       loyalty: "الولاء",
       resources: "الموارد",
->>>>>>> 6a252f1e (feat(workspace,portal): loyalty, resources and API keys screens with audit entries and TR/EN/AR; the offer categories and resource kinds are the database's, with tests that read the constraints; Add-ons page renders; Playwright spec for the lane)
       portfolio: "كل المنشآت",
       configuration: "الإعدادات",
       integrations: "التكاملات",
