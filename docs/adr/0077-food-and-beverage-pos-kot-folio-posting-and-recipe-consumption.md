@@ -122,18 +122,37 @@ processor. None has an approved specification.
 
 ## Evidence
 
-- `pnpm db:test`: `tests/database/food_and_beverage.test.sql`, 150 assertions,
-  each carrying its row id. Ten boundaries were broken in a rolled-back copy and
-  each went red; the list is the header of the file. The unbroken file passes on a
-  database that already holds food and beverage data, because its counts are
-  scoped to its own Organizations.
-- `pnpm test:integration`: `tests/integration/food-and-beverage.test.ts`, 7 cases
-  through the module as `ranza_app`: a day end to end, every `void` command,
-  two fires and two settlements at once, a short shelf, and another Organization.
-  Pointing `DATABASE_URL` at the owner role turned the last red, and returning
-  one command to `$queryRaw` turned the `void` case red with Prisma's own
-  deserialisation error. That error is why ten commands use `$executeRaw`.
-- `pnpm test:browser`: `tests/browser/food-and-beverage.spec.ts`, six tests.
+Each proof below was a break, a run that went red, and a restore that was checked.
+
+- **`pnpm db:test`**, `tests/database/food_and_beverage.test.sql`, 150 assertions, each
+  carrying its row id. Ten boundaries were broken in a rolled-back copy and each went
+  red; the list, with the assertions that failed, is the header of the file. Two of them
+  (the permission check on a void, and the Stay match on the Folio) abort the suite on a
+  later step after going red, because the broken command let something through that the
+  next step could not take. The unbroken file passes on a database that already holds
+  food and beverage data, because its counts are scoped to its own Organizations.
+- **`pnpm test:integration`**, `tests/integration/food-and-beverage.test.ts`, 7 cases
+  through the module as `ranza_app`: a day end to end, each command that returns
+  nothing, two fires and two settlements at once, a short shelf, and another
+  Organization. Breaks: pointing `DATABASE_URL` at the owner role turned FB-S13-07 red;
+  returning `voidLine`, then `updateModifier` and `updateMealPlan`, to `$queryRaw`
+  turned FB-S13-03 red with Prisma's own `Failed to deserialize column of type 'void'`,
+  which is why those commands use `$executeRaw`; removing the order's `for update` from
+  `app.fnb_settle_order` turned FB-S13-05 red.
+- **The same break on `app.fnb_fire_order` left FB-S13-04 green**, and that is a finding,
+  not a pass. Without the order lock, a second firing still takes stock once because the
+  ledger answers a repeated key (`fnb_order_line:<line>:<item>`) with the movement it
+  already wrote, and the last update only touches lines still `pending`. The lock makes
+  the second firing refuse early instead of doing that work; a test cannot tell the two
+  apart, so what binds the single draw is the key, and FB-S6-12 asserts that directly.
+- **`pnpm test:unit`**, `tests/unit/food-and-beverage.test.ts`: turning half-up into
+  floor in the inclusive tax went red in two tests; removing the largest-remainder step
+  went red in four; dropping an outlet type from the screen's list went red in the drift
+  test.
+- **`pnpm test:browser`**, `tests/browser/food-and-beverage.spec.ts`, six tests. Forcing
+  the screen's abilities on for every role turned FB-S14-05 (a view-only role sees no
+  button that would refuse them) red. The six tests depend on one another through the
+  fixture the first one builds, so a single test cannot be run alone.
 
 ## Consequences
 

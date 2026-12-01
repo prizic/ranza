@@ -10,7 +10,7 @@
 -- 20260916020500 to 20260916020700, and then each boundary named below was broken,
 -- in a rolled-back copy of this file, to see it go red. The line marked
 -- SABOTAGE-POINT is where a break is applied: after the fixtures and before the
--- first thing the application role does. The runs are recorded in the ADR.
+-- first thing the application role does.
 --
 --   a  the permission check removed from app.fnb_void_line
 --        red: FB-S5-11 (a waiter voids nothing), FB-S5-04/05/06; the suite then aborts

@@ -183,19 +183,26 @@ function actionsWrittenBySql(): string[] {
   ]);
 }
 
-/** The keys of each `jsonb_build_object('key', value, ...)` an inventory or procurement command records. */
+/** The facts of a food and beverage record: the `jsonb_build_object(` of its `fnb.record_audit(` call. */
+const SQL_FNB_AUDIT_FACTS =
+  /fnb\.record_audit\([^;]*?'fnb\.[a-z_]+'[^;]*?jsonb_build_object\(([^;]*?)\)\);/g;
+
+/** The keys of each `jsonb_build_object('key', value, ...)` an inventory, procurement or F&B command records. */
 function sqlContextKeys(): string[] {
-  return migrationSources().flatMap((sql) =>
-    [
-      ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].map((match) => match[2]!),
-      ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) => {
-        const facts = SQL_FACTS.exec(call[1]!.trimEnd());
-        return facts ? [facts[1]!] : [];
-      }),
-    ].flatMap((literal) =>
-      [...literal.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!),
+  const keysOf = (facts: string) =>
+    [...facts.matchAll(/(?:^|,)\s*'(\w+)'\s*,/g)].map((key) => key[1]!);
+  return migrationSources().flatMap((sql) => [
+    ...[...sql.matchAll(SQL_INVENTORY_AUDIT_CALL)].flatMap((match) =>
+      keysOf(match[2]!),
     ),
-  );
+    ...[...sql.matchAll(SQL_PROCUREMENT_AUDIT_CALL)].flatMap((call) => {
+      const facts = SQL_FACTS.exec(call[1]!.trimEnd());
+      return facts ? keysOf(facts[1]!) : [];
+    }),
+    ...[...sql.matchAll(SQL_FNB_AUDIT_FACTS)].flatMap((match) =>
+      keysOf(match[1]!),
+    ),
+  ]);
 }
 
 /**

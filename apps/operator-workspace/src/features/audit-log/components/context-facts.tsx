@@ -47,6 +47,10 @@ const MONEY = new Set([
   "grossPayMinor",
   "fromAmountMinor",
   "totalMinor",
+  "priceMinor",
+  "lineTotalMinor",
+  "discountMinor",
+  "wasDiscountMinor",
 ]);
 const CHANGE = new Set(["from", "to"]);
 /** Facts the white-label writers record whole, as `{ from, to }` (ADR 0081). */

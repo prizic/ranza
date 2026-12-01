@@ -338,6 +338,22 @@ describe("every command that returns nothing reaches its function", () => {
     await fnb.voidOrder(f.manager, { orderId: order, reason: "Guest left" });
     expect((await fnb.order(f.manager, order))?.status).toBe("voided");
 
+    const modifier = await fnb.createModifier(f.manager, {
+      itemId: dish,
+      name: "Extra cheese",
+      priceDeltaMinor: 1500,
+    });
+    await fnb.updateModifier(f.manager, {
+      modifierId: modifier,
+      priceDeltaMinor: 2000,
+      isActive: false,
+    });
+    const [dressed] = await fnb.menu(f.manager, outlet);
+    expect(dressed?.modifiers[0]).toMatchObject({
+      priceDeltaMinor: 2000,
+      isActive: false,
+    });
+
     await fnb.updateMenuItem(f.manager, { itemId: dish, isAvailable: false });
     const [item] = await fnb.menu(f.manager, outlet);
     expect(item?.isAvailable).toBe(false);
@@ -362,6 +378,13 @@ describe("every command that returns nothing reaches its function", () => {
     const today = await scalar<string>(
       `select app.property_today($1::uuid)::text as v`,
       f.property,
+    );
+    await fnb.updateMealPlan(f.manager, {
+      planId: plan,
+      name: "Half board plus",
+    });
+    expect((await fnb.mealPlans(f.manager, f.property))[0]?.name).toBe(
+      "Half board plus",
     );
     const assignment = await fnb.assignStayMealPlan(f.manager, {
       stayId: f.stay,
@@ -396,7 +419,8 @@ describe("two people at once", () => {
       fnb.fireOrder(f.waiter, order),
       fnb.fireOrder(f.waiter, order),
     ]);
-    expect(results.some((one) => one.status === "fulfilled")).toBe(true);
+    // The second press finds nothing left to send, whichever order they land in.
+    expect(results.filter((one) => one.status === "fulfilled")).toHaveLength(1);
     expect(await onHand(f)).toBe(9000);
     expect(
       await scalar<number>(
