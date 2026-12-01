@@ -62,6 +62,8 @@ packages/
     branding/             an Organization's colour and logo, drawn by the Portal
     imports/              rooms from a spreadsheet, previewed, then made by their uploader
     storefront/           a Property's public page, availability search and direct booking
+    loyalty/              loyalty tiers, an append-only point ledger, and the add-ons a Stay can buy
+    resources/            bookable things that are not rooms: meeting rooms, parking, cabanas
   adapters/               Ranza-to-platform mappings
     ranza-notifications/  Ranza's facts as messages in three languages, queued
     ranza-tasks/          tasks and handovers in a Property's terms: reach, departments, the people

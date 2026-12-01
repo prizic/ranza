@@ -17,6 +17,7 @@
     "@ranza/config": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/i18n": "workspace:*",
+    "@ranza/loyalty": "workspace:*",
     "@ranza/observability": "workspace:*",
     "@ranza/platform-files": "workspace:*",
     "@ranza/platform-notifications": "workspace:*",

@@ -44,6 +44,7 @@ import {
 } from "@ranza/payment-plans";
 import {
   createWebhookDelivery,
+  decodeEncryptionKey,
   type WebhookDelivery,
 } from "@ranza/integrations";
 import type { WorkerTelemetry } from "./telemetry";
@@ -67,6 +68,16 @@ function required(name: string): string {
     throw new Error(`${name} must be set before the worker can run`);
   }
   return value;
+}
+
+/**
+ * The key a webhook signing secret is encrypted under, when one is configured
+ * (ADR 0085). A key of the wrong length stops the process from starting rather
+ * than encrypting weakly; an absent one leaves secrets stored as they were.
+ */
+function webhookEncryptionKey(): Buffer | undefined {
+  const configured = process.env.WEBHOOK_ENCRYPTION_KEY_V1?.trim();
+  return configured ? decodeEncryptionKey(configured) : undefined;
 }
 
 /**
@@ -203,6 +214,7 @@ export async function createComposition(): Promise<Composition> {
     : undefined;
 
   const allowLoopbackHttp = allowsLoopbackWebhooks();
+  const encryptionKey = webhookEncryptionKey();
   const transports = notificationTransports();
 
   const db = createPrismaClient(url);
@@ -228,7 +240,11 @@ export async function createComposition(): Promise<Composition> {
     preventiveMaintenance: createPreventiveMaintenance({ db }),
     dataExport: createExportRunner({ db, ...(files ? { files } : {}) }),
     fileRetention: store ? createRetentionSweeper({ db, store }) : null,
-    webhooks: createWebhookDelivery({ db, allowLoopbackHttp }),
+    webhooks: createWebhookDelivery({
+      db,
+      allowLoopbackHttp,
+      ...(encryptionKey ? { encryptionKey } : {}),
+    }),
     imports: createImportSweeper({ db }),
     disconnect: () => db.$disconnect(),
   };

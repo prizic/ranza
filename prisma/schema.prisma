@@ -27,43 +27,43 @@ model User {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  identities              AuthIdentity[]
-  memberships             OrganizationMembership[]
-  assignments             PropertyAssignment[]
-  stays                   Stay[]
-  invitesSent             StaffInvitation[]        @relation("StaffInvitationAuthor")
-  wageChangesMade         HrWageChange[]           @relation("WageChangeAuthor")
-  closedDays              BusinessDayClose[]
-  reopenedDays            BusinessDayReopening[]
-  stayStatusChanges       StayStatusHistory[]
-  attendanceSettingsMade  AttendanceSetting[]      @relation("AttendanceSettingAuthor")
-  leavesGranted           AttendanceLeave[]        @relation("LeaveGrantor")
-  importsUploaded         Import[]                 @relation("ImportUploader")
-  importsClosed           Import[]                 @relation("ImportCloser")
-  leavesClosed            AttendanceLeave[]        @relation("LeaveCloser")
-  attendanceMarked        AttendanceMark[]
-  ratesSet                PropertyRate[]
-  bookingChanges          ReservationChange[]
-  paymentPlansMade        PaymentPlan[]            @relation("PaymentPlanAuthor")
-  paymentPlansRevised     PaymentPlan[]            @relation("PaymentPlanReviser")
-  serviceRequestsAssigned ServiceRequest[]         @relation("ServiceRequestAssignee")
-  serviceRequestsReported ServiceRequest[]         @relation("ServiceRequestReporter")
-  dataExports             DataExport[]
-  webhookEndpointsCreated WebhookEndpoint[]        @relation("WebhookEndpointCreator")
-  failuresClosed          FailedOperation[]        @relation("FailedOperationCloser")
-  exportSchedules         ExportSchedule[]
-  hrEmployees             HrEmployee[]
-  payrollRunsApproved     HrPayrollRun[]
-  deductionRulesMade      HrDeductionRule[]        @relation("DeductionRuleAuthor")
-  payoutsRecorded         HrPayrollPayout[]        @relation("PayoutRecorder")
-  timeEntriesWorked       HrTimeEntry[]            @relation("TimeEntrySubject")
-  timeEntriesRecorded     HrTimeEntry[]            @relation("TimeEntryRecorder")
-  timeEntriesApproved     HrTimeEntry[]            @relation("TimeEntryApprover")
-  brandsSet               OrganizationBrand[]
-  brandLogosSet           OrganizationBrandLogo[]
-  brandDomainsAdded       BrandCustomDomain[]
-  propertyBrandsSet       PropertyBrandOverride[]
-  storefrontListingsSet   StorefrontProperty[]
+  identities               AuthIdentity[]
+  memberships              OrganizationMembership[]
+  assignments              PropertyAssignment[]
+  stays                    Stay[]
+  invitesSent              StaffInvitation[]        @relation("StaffInvitationAuthor")
+  wageChangesMade          HrWageChange[]           @relation("WageChangeAuthor")
+  closedDays               BusinessDayClose[]
+  reopenedDays             BusinessDayReopening[]
+  stayStatusChanges        StayStatusHistory[]
+  attendanceSettingsMade   AttendanceSetting[]      @relation("AttendanceSettingAuthor")
+  leavesGranted            AttendanceLeave[]        @relation("LeaveGrantor")
+  importsUploaded          Import[]                 @relation("ImportUploader")
+  importsClosed            Import[]                 @relation("ImportCloser")
+  leavesClosed             AttendanceLeave[]        @relation("LeaveCloser")
+  attendanceMarked         AttendanceMark[]
+  ratesSet                 PropertyRate[]
+  bookingChanges           ReservationChange[]
+  paymentPlansMade         PaymentPlan[]            @relation("PaymentPlanAuthor")
+  paymentPlansRevised      PaymentPlan[]            @relation("PaymentPlanReviser")
+  serviceRequestsAssigned  ServiceRequest[]         @relation("ServiceRequestAssignee")
+  serviceRequestsReported  ServiceRequest[]         @relation("ServiceRequestReporter")
+  dataExports              DataExport[]
+  webhookEndpointsCreated  WebhookEndpoint[]        @relation("WebhookEndpointCreator")
+  failuresClosed           FailedOperation[]        @relation("FailedOperationCloser")
+  exportSchedules          ExportSchedule[]
+  hrEmployees              HrEmployee[]
+  payrollRunsApproved      HrPayrollRun[]
+  deductionRulesMade       HrDeductionRule[]        @relation("DeductionRuleAuthor")
+  payoutsRecorded          HrPayrollPayout[]        @relation("PayoutRecorder")
+  timeEntriesWorked        HrTimeEntry[]            @relation("TimeEntrySubject")
+  timeEntriesRecorded      HrTimeEntry[]            @relation("TimeEntryRecorder")
+  timeEntriesApproved      HrTimeEntry[]            @relation("TimeEntryApprover")
+  brandsSet                OrganizationBrand[]
+  brandLogosSet            OrganizationBrandLogo[]
+  brandDomainsAdded        BrandCustomDomain[]
+  propertyBrandsSet        PropertyBrandOverride[]
+  storefrontListingsSet    StorefrontProperty[]
   featureConfigurationsSet FeatureConfiguration[]
   savedViews               WorkspaceSavedView[]
   guestNotesWritten        GuestNote[]
@@ -79,6 +79,16 @@ model User {
   trKvkkRetentionSet       TrKvkkRetentionPolicy[]  @relation("TrKvkkRetentionAuthor")
   trKvkkRequestsOpened     TrKvkkRequest[]          @relation("TrKvkkRequestOpener")
   trKvkkRequestsClosed     TrKvkkRequest[]          @relation("TrKvkkRequestCloser")
+
+  loyaltyPointEntries      LoyaltyPointLedger[]
+  upsellOffersCreated      UpsellOffer[]
+  upsellOrdersDecided      UpsellOrder[]        @relation("upsell_orders_decided_by")
+  upsellOrdersRequested    UpsellOrder[]        @relation("upsell_orders_requested_by")
+  bookableResourcesCreated BookableResource[]
+  resourceBookingsClosed   ResourceBooking[]    @relation("resource_bookings_closed_by")
+  resourceBookingsCreated  ResourceBooking[]    @relation("resource_bookings_created_by")
+  publicApiKeysCreated     PublicApiKey[]       @relation("public_api_keys_created_by")
+  publicApiKeysRevoked     PublicApiKey[]       @relation("public_api_keys_revoked_by")
 
   @@map("users")
 }
@@ -138,6 +148,9 @@ model Organization {
   crmSegments           CrmSegment[]
   crmCampaigns          CrmCampaign[]
 
+  loyaltyTiers  LoyaltyTier[]
+  publicApiKeys PublicApiKey[]
+
   @@map("organizations")
 }
 
@@ -163,27 +176,27 @@ model Property {
   createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  organization         Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  assignments          PropertyAssignment[]
-  capabilities         PropertyCapability[]
-  units                AccommodationUnit[]
-  stays                Stay[]
-  reservations         Reservation[]
-  guestNotes           GuestNote[]
-  bookingGroups        BookingGroup[]
-  crmSegments          CrmSegment[]
-  crmCampaigns         CrmCampaign[]
-  crmFeedback          CrmFeedback[]
-  folios               Folio[]
-  taxRules             PropertyTaxRule[]
-  chargeItems          PropertyChargeItem[]
-  receiptCounters      PropertyReceiptCounter[]
-  cashierShifts        CashierShift[]
-  onboardingItems      OnboardingChecklistItem[]
-  brandDomains         BrandCustomDomain[]
-  brandOverrides       PropertyBrandOverride[]
-  storefrontListings   StorefrontProperty[]
-  storefrontLeads      StorefrontLead[]
+  organization          Organization                  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  assignments           PropertyAssignment[]
+  capabilities          PropertyCapability[]
+  units                 AccommodationUnit[]
+  stays                 Stay[]
+  reservations          Reservation[]
+  guestNotes            GuestNote[]
+  bookingGroups         BookingGroup[]
+  crmSegments           CrmSegment[]
+  crmCampaigns          CrmCampaign[]
+  crmFeedback           CrmFeedback[]
+  folios                Folio[]
+  taxRules              PropertyTaxRule[]
+  chargeItems           PropertyChargeItem[]
+  receiptCounters       PropertyReceiptCounter[]
+  cashierShifts         CashierShift[]
+  onboardingItems       OnboardingChecklistItem[]
+  brandDomains          BrandCustomDomain[]
+  brandOverrides        PropertyBrandOverride[]
+  storefrontListings    StorefrontProperty[]
+  storefrontLeads       StorefrontLead[]
   featureConfigurations FeatureConfiguration[]
   savedViews            WorkspaceSavedView[]
   housekeepingSettings  HousekeepingSetting[]
@@ -218,6 +231,10 @@ model Property {
   channelConnections    ChannelConnection[]
   fnb_meal_plans        fnb_meal_plans[]
   fnb_outlets           fnb_outlets[]
+
+  loyaltyPointEntries LoyaltyPointLedger[]
+  upsellOffers        UpsellOffer[]
+  bookableResources   BookableResource[]
 
   @@unique([id, organizationId])
   @@index([organizationId], map: "properties_organization_idx")
@@ -862,6 +879,10 @@ model Guest {
   /// What a Reservation's composite foreign key resolves against, so a
   /// Reservation naming another Organization's Guest is unrepresentable rather
   /// than merely checked.
+  loyaltyPointEntries LoyaltyPointLedger[]
+  upsellOrders        UpsellOrder[]
+  resourceBookings    ResourceBooking[]
+
   @@unique([id, organizationId])
   /// An exact address within one Organization is one person. Partial, because
   /// a Guest with no email is not a key and must not collide with the next
@@ -1022,6 +1043,8 @@ model Reservation {
   channelBookingImports ChannelBookingImport[]
   paymentIntents        PaymentIntent[]
 
+  publicApiReservations PublicApiReservation[]
+
   @@unique([id, propertyId, organizationId])
   @@unique([reference], map: "reservations_reference_key")
   @@index([propertyId, startsOn], map: "reservations_property_arrival_idx")
@@ -1142,6 +1165,9 @@ model Stay {
   // Stay went on holding the Reservation and the second check-in collided with
   // it (issue #34). Cancelled rows are excluded rather than removed, so the
   // mistake stays on the record.
+  upsellOrders     UpsellOrder[]
+  resourceBookings ResourceBooking[]
+
   @@unique([reservationId, propertyId, organizationId], where: { status: { not: "cancelled" } })
   // What a Folio's composite foreign key resolves against, so a Folio pointing
   // at another Organization's Stay is unrepresentable rather than merely
@@ -1240,6 +1266,8 @@ model Folio {
   paymentIntents     PaymentIntent[]
   fnb_orders         fnb_orders[]
 
+  loyaltyPointEntries LoyaltyPointLedger[]
+
   @@unique([id, propertyId, organizationId])
   /// One PRIMARY Folio per Stay. Split Folios (blueprint 5.9) are secondary.
   @@unique([stayId, propertyId, organizationId], map: "folios_stay_id_property_id_organization_id_key", where: raw("is_primary"))
@@ -1306,6 +1334,9 @@ model FolioLine {
 
   /// What the reversal's composite foreign key resolves against, so a reversal
   /// cannot reference a line on a different Folio.
+  upsellOrder     UpsellOrder?
+  resourceBooking ResourceBooking?
+
   @@unique([id, folioId])
   /// A charge is reversed at most once. The foreign key forces folio_id to be
   /// the reversed line's own, so uniqueness across the pair is uniqueness on
@@ -3222,12 +3253,12 @@ model StorefrontRateLimit {
 /// The reservation a public booking key produced, so a repeat of the request is
 /// answered with it and creates nothing. No role is granted anything.
 model StorefrontBooking {
-  organizationId  String   @map("organization_id") @db.Uuid
-  idempotencyKey  String   @map("idempotency_key")
-  propertyId      String   @map("property_id") @db.Uuid
-  reservationId   String   @map("reservation_id") @db.Uuid
-  requestDigest   String   @map("request_digest")
-  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  organizationId String   @map("organization_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key")
+  propertyId     String   @map("property_id") @db.Uuid
+  reservationId  String   @map("reservation_id") @db.Uuid
+  requestDigest  String   @map("request_digest")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   reservation Reservation @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_bookings_reservation_fkey")
 
@@ -3239,20 +3270,20 @@ model StorefrontBooking {
 /// A person asking for a demo or putting a question to a Property, taken from the
 /// public storefront by `app.storefront_submit_lead()`. The public cannot read it.
 model StorefrontLead {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// `platform_demo` or `property_inquiry`.
-  leadKind      String   @map("lead_kind")
-  organizationId String? @map("organization_id") @db.Uuid
-  propertyId    String?  @map("property_id") @db.Uuid
-  fullName      String   @map("full_name")
-  email         String
-  phone         String?
-  companyName   String?  @map("company_name")
-  propertyCount Int?     @map("property_count")
-  locale        String   @default("tr")
-  message       String?
-  sourceHost    String?  @map("source_host")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  leadKind       String   @map("lead_kind")
+  organizationId String?  @map("organization_id") @db.Uuid
+  propertyId     String?  @map("property_id") @db.Uuid
+  fullName       String   @map("full_name")
+  email          String
+  phone          String?
+  companyName    String?  @map("company_name")
+  propertyCount  Int?     @map("property_count")
+  locale         String   @default("tr")
+  message        String?
+  sourceHost     String?  @map("source_host")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   property Property? @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_leads_property_fkey")
 
@@ -3744,4 +3775,250 @@ model fnb_stay_meal_plans {
 
   @@unique([id, property_id, organization_id])
   @@index([stay_id, starts_on], map: "fnb_stay_meal_plans_stay_idx")
+}
+
+/// A level of an Organization's loyalty programme, reached at a point balance
+/// (ADR 0085). Written only by `app.save_loyalty_tier()`.
+model LoyaltyTier {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId        String   @map("organization_id") @db.Uuid
+  code                  String
+  name                  String
+  minPoints             Int      @map("min_points")
+  earnPointsPer100Minor Int      @default(1) @map("earn_points_per_100_minor")
+  perkSummary           String?  @map("perk_summary")
+  sortOrder             Int      @default(0) @map("sort_order")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onUpdate: NoAction, map: "loyalty_tiers_organization_fkey")
+
+  @@unique([organizationId, code], map: "loyalty_tiers_code_unique")
+  @@unique([organizationId, minPoints], map: "loyalty_tiers_one_per_threshold")
+  @@map("loyalty_tiers")
+}
+
+/// One entry of a Guest's point history. Append-only: a trigger refuses UPDATE,
+/// DELETE and TRUNCATE for every role, the table's owner included. The balance
+/// is the sum of its rows. Written only by `app.loyalty_record_points()`.
+model LoyaltyPointLedger {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  guestId        String   @map("guest_id") @db.Uuid
+  propertyId     String?  @map("property_id") @db.Uuid
+  folioId        String?  @map("folio_id") @db.Uuid
+  /// `earn`, `redeem` or `adjust`. The sign of `pointsDelta` belongs to the kind.
+  entryKind      String   @map("entry_kind")
+  pointsDelta    Int      @map("points_delta")
+  reason         String
+  idempotencyKey String   @map("idempotency_key")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  creator  User      @relation(fields: [createdBy], references: [id], onUpdate: NoAction)
+  folio    Folio?    @relation(fields: [folioId, propertyId, organizationId], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "loyalty_point_ledger_folio_fkey")
+  guest    Guest     @relation(fields: [guestId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "loyalty_point_ledger_guest_fkey")
+  property Property? @relation(fields: [propertyId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "loyalty_point_ledger_property_fkey")
+
+  @@unique([organizationId, idempotencyKey], map: "loyalty_point_ledger_idempotency_unique")
+  @@index([organizationId, guestId, createdAt], map: "loyalty_point_ledger_guest_idx")
+  @@map("loyalty_point_ledger")
+}
+
+/// An add-on a Property sells to a Stay, priced in its own currency (ADR 0085).
+/// Written only by `app.save_upsell_offer()`.
+model UpsellOffer {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  propertyId     String   @map("property_id") @db.Uuid
+  code           String
+  titleTr        String?  @map("title_tr")
+  titleEn        String?  @map("title_en")
+  titleAr        String?  @map("title_ar")
+  descriptionTr  String?  @map("description_tr")
+  descriptionEn  String?  @map("description_en")
+  descriptionAr  String?  @map("description_ar")
+  priceMinor     BigInt   @map("price_minor")
+  currency       String
+  category       String
+  isActive       Boolean  @default(true) @map("is_active")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  creator  User          @relation(fields: [createdBy], references: [id], onUpdate: NoAction)
+  property Property      @relation(fields: [propertyId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "upsell_offers_property_fkey")
+  orders   UpsellOrder[]
+
+  @@unique([organizationId, propertyId, code], map: "upsell_offers_code_unique")
+  @@unique([id, organizationId, propertyId], map: "upsell_offers_scope_unique")
+  @@map("upsell_offers")
+}
+
+/// A Stay's request for an add-on. The price is copied when it is asked for and
+/// the total is exactly price times quantity. An accepted order names the Folio
+/// line that charges it. Written only by the upsell commands.
+model UpsellOrder {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  propertyId          String    @map("property_id") @db.Uuid
+  stayId              String    @map("stay_id") @db.Uuid
+  guestId             String?   @map("guest_id") @db.Uuid
+  offerId             String    @map("offer_id") @db.Uuid
+  quantity            Int
+  unitPriceMinor      BigInt    @map("unit_price_minor")
+  totalMinor          BigInt    @map("total_minor")
+  currency            String
+  /// `requested`, `approved`, `fulfilled`, `declined` or `cancelled`.
+  status              String    @default("requested")
+  folioLineId         String?   @map("folio_line_id") @db.Uuid
+  note                String?
+  requestKey          String?   @map("request_key")
+  requestedBy         String    @map("requested_by") @db.Uuid
+  requestedByResident Boolean   @default(false) @map("requested_by_resident")
+  decidedBy           String?   @map("decided_by") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  decidedAt           DateTime? @map("decided_at") @db.Timestamptz(6)
+
+  decider   User?       @relation("upsell_orders_decided_by", fields: [decidedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  requester User        @relation("upsell_orders_requested_by", fields: [requestedBy], references: [id], onUpdate: NoAction)
+  folioLine FolioLine?  @relation(fields: [folioLineId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "upsell_orders_folio_line_fkey")
+  guest     Guest?      @relation(fields: [guestId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "upsell_orders_guest_fkey")
+  offer     UpsellOffer @relation(fields: [offerId, organizationId, propertyId], references: [id, organizationId, propertyId], onUpdate: NoAction, map: "upsell_orders_offer_fkey")
+  stay      Stay        @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "upsell_orders_stay_fkey")
+
+  @@unique([folioLineId], map: "upsell_orders_folio_line_unique", where: raw("(folio_line_id IS NOT NULL)"))
+  @@unique([organizationId, requestKey], map: "upsell_orders_request_key_unique", where: raw("(request_key IS NOT NULL)"))
+  @@index([propertyId, status, createdAt], map: "upsell_orders_property_status_idx")
+  @@index([stayId], map: "upsell_orders_stay_idx")
+  @@map("upsell_orders")
+}
+
+/// A thing a Property lets people book by the slot that is not a room: a
+/// meeting room, a parking bay, a cabana. It is not an Accommodation Unit and
+/// shares no key with one (ADR 0085). Written only by `app.save_bookable_resource()`.
+model BookableResource {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  propertyId      String   @map("property_id") @db.Uuid
+  code            String
+  name            String
+  resourceKind    String   @map("resource_kind")
+  capacity        Int
+  hourlyRateMinor BigInt   @default(0) @map("hourly_rate_minor")
+  currency        String
+  /// `active` or `maintenance`.
+  status          String   @default("active")
+  createdBy       String   @map("created_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  creator  User              @relation(fields: [createdBy], references: [id], onUpdate: NoAction)
+  property Property          @relation(fields: [propertyId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "bookable_resources_property_fkey")
+  bookings ResourceBooking[]
+
+  @@unique([organizationId, propertyId, code], map: "bookable_resources_code_unique")
+  @@unique([id, organizationId, propertyId], map: "bookable_resources_scope_unique")
+  @@map("bookable_resources")
+}
+
+/// A slot of a resource. An exclusion constraint on (resource, time range)
+/// where the status is `confirmed` makes a double booking impossible, whoever
+/// writes. Not modelled here: Prisma cannot express an exclusion constraint.
+model ResourceBooking {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  propertyId     String    @map("property_id") @db.Uuid
+  resourceId     String    @map("resource_id") @db.Uuid
+  stayId         String?   @map("stay_id") @db.Uuid
+  guestId        String?   @map("guest_id") @db.Uuid
+  bookedForName  String    @map("booked_for_name")
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime  @map("ends_at") @db.Timestamptz(6)
+  /// `confirmed`, `cancelled` or `completed`.
+  status         String    @default("confirmed")
+  totalMinor     BigInt    @default(0) @map("total_minor")
+  currency       String
+  folioLineId    String?   @map("folio_line_id") @db.Uuid
+  note           String?
+  createdBy      String    @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  closedBy       String?   @map("closed_by") @db.Uuid
+  closedAt       DateTime? @map("closed_at") @db.Timestamptz(6)
+
+  closer    User?            @relation("resource_bookings_closed_by", fields: [closedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  creator   User             @relation("resource_bookings_created_by", fields: [createdBy], references: [id], onUpdate: NoAction)
+  folioLine FolioLine?       @relation(fields: [folioLineId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "resource_bookings_folio_line_fkey")
+  guest     Guest?           @relation(fields: [guestId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "resource_bookings_guest_fkey")
+  resource  BookableResource @relation(fields: [resourceId, organizationId, propertyId], references: [id, organizationId, propertyId], onUpdate: NoAction, map: "resource_bookings_resource_fkey")
+  stay      Stay?            @relation(fields: [stayId, propertyId, organizationId], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "resource_bookings_stay_fkey")
+
+  @@unique([folioLineId], map: "resource_bookings_folio_line_unique", where: raw("(folio_line_id IS NOT NULL)"))
+  @@index([propertyId, startsAt], map: "resource_bookings_property_starts_idx")
+  @@map("resource_bookings")
+}
+
+/// A key an Organization issues to a system of its own. Only the SHA-256 hash of
+/// the key is stored, the raw key is shown once, and no role is granted the
+/// hash column (ADR 0085). Written only by the key commands.
+model PublicApiKey {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String
+  keyPrefix      String    @map("key_prefix")
+  keyHash        String    @map("key_hash")
+  scopes         String[]
+  /// `active` or `revoked`.
+  status         String    @default("active")
+  expiresAt      DateTime? @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt     DateTime? @map("last_used_at") @db.Timestamptz(6)
+  createdBy      String    @map("created_by") @db.Uuid
+  revokedBy      String?   @map("revoked_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt      DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  creator      User                   @relation("public_api_keys_created_by", fields: [createdBy], references: [id], onUpdate: NoAction)
+  organization Organization           @relation(fields: [organizationId], references: [id], onUpdate: NoAction, map: "public_api_keys_organization_fkey")
+  revoker      User?                  @relation("public_api_keys_revoked_by", fields: [revokedBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  rateLimits   PublicApiRateLimit[]
+  reservations PublicApiReservation[]
+
+  @@unique([keyHash], map: "public_api_keys_hash_unique")
+  @@unique([id, organizationId], map: "public_api_keys_scope_unique")
+  @@index([organizationId, status], map: "public_api_keys_organization_idx")
+  @@map("public_api_keys")
+}
+
+/// A call counter per key, bucket and minute. No role is granted anything: only
+/// `app.authenticate_public_api_key()` reads or writes it.
+model PublicApiRateLimit {
+  keyId        String   @map("key_id") @db.Uuid
+  bucket       String
+  windowStart  DateTime @map("window_start") @db.Timestamptz(6)
+  requestCount Int      @default(0) @map("request_count")
+
+  key PublicApiKey @relation(fields: [keyId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "public_api_rate_limits_key_fkey")
+
+  @@id([keyId, bucket, windowStart])
+  @@map("public_api_rate_limits")
+}
+
+/// The reservation a key's Idempotency-Key produced, so a repeat of the request
+/// is answered with it and creates nothing. No role is granted anything.
+model PublicApiReservation {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  keyId          String   @map("key_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key")
+  propertyId     String   @map("property_id") @db.Uuid
+  reservationId  String   @map("reservation_id") @db.Uuid
+  requestDigest  String   @map("request_digest")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  key         PublicApiKey @relation(fields: [keyId, organizationId], references: [id, organizationId], onUpdate: NoAction, map: "public_api_reservations_key_fkey")
+  reservation Reservation  @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onUpdate: NoAction, map: "public_api_reservations_reservation_fkey")
+
+  @@unique([organizationId, idempotencyKey], map: "public_api_reservations_idempotency_unique")
+  @@unique([reservationId], map: "public_api_reservations_one_per_reservation")
+  @@map("public_api_reservations")
 }

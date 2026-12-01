@@ -31,7 +31,9 @@ export type DeliveryFailure =
   | "invalid_target"
   | "redirect_refused"
   /** The event did not match the row it named, so nothing was sent. */
-  | "source_mismatch";
+  | "source_mismatch"
+  /** The stored signing secret could not be decrypted, so nothing was sent. */
+  | "secret_unreadable";
 
 /** `failed_operations.status`: what an operator is asked about, and how it ended. */
 export type OperationStatus = "failed" | "retrying" | "resolved" | "cancelled";

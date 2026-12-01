@@ -17,6 +17,20 @@ const optionalOrigin = z
   }, "Must be an HTTPS origin or an HTTP loopback origin")
   .optional();
 
+/**
+ * A 32-byte key as 64 hexadecimal characters, or as base64 or base64url. The
+ * lengths are checked here without decoding, so this package needs nothing of
+ * Node: 44 characters of base64 end in one `=`, and 43 of base64url end in none.
+ */
+const optionalEncryptionKey = z
+  .string()
+  .trim()
+  .regex(
+    /^(?:[0-9a-fA-F]{64}|[A-Za-z0-9+/]{43}=|[A-Za-z0-9_-]{43})$/,
+    "Must be 32 bytes, as 64 hexadecimal characters or as base64",
+  )
+  .optional();
+
 export const publicEnvironmentSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmptyString,
@@ -34,6 +48,7 @@ export const serverEnvironmentSchema = publicEnvironmentSchema.extend({
   RANZA_SCHEDULER_SECRET: optionalNonEmptyString,
   SENTRY_DSN: z.url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
+  WEBHOOK_ENCRYPTION_KEY_V1: optionalEncryptionKey,
   WIFI_ENCRYPTION_KEY_V1: optionalNonEmptyString,
   WORKSPACE_URL: optionalOrigin,
 });

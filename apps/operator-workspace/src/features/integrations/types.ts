@@ -27,6 +27,7 @@ export const DELIVERY_FAILURES = [
   "invalid_target",
   "redirect_refused",
   "source_mismatch",
+  "secret_unreadable",
 ] as const;
 
 export type DeliveryFailureCode = (typeof DELIVERY_FAILURES)[number];

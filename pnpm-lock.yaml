@@ -135,6 +135,9 @@ importers:
       '@ranza/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@ranza/loyalty':
+        specifier: workspace:*
+        version: link:../../packages/ranza/loyalty
       '@ranza/observability':
         specifier: workspace:*
         version: link:../../packages/observability
@@ -253,6 +256,9 @@ importers:
       '@ranza/integrations':
         specifier: workspace:*
         version: link:../../packages/ranza/integrations
+      '@ranza/loyalty':
+        specifier: workspace:*
+        version: link:../../packages/ranza/loyalty
       '@ranza/maintenance':
         specifier: workspace:*
         version: link:../../packages/ranza/maintenance
@@ -283,6 +289,9 @@ importers:
       '@ranza/reservations':
         specifier: workspace:*
         version: link:../../packages/ranza/reservations
+      '@ranza/resources':
+        specifier: workspace:*
+        version: link:../../packages/ranza/resources
       '@ranza/staff':
         specifier: workspace:*
         version: link:../../packages/ranza/staff
@@ -754,6 +763,12 @@ importers:
         specifier: workspace:*
         version: link:../../db
 
+  packages/ranza/loyalty:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
+
   packages/ranza/maintenance:
     dependencies:
       '@ranza/accommodation':
@@ -825,6 +840,12 @@ importers:
       '@ranza/stays':
         specifier: workspace:*
         version: link:../stays
+
+  packages/ranza/resources:
+    dependencies:
+      '@ranza/db':
+        specifier: workspace:*
+        version: link:../../db
 
   packages/ranza/staff:
     dependencies:

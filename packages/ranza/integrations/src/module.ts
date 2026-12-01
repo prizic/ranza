@@ -21,6 +21,7 @@ import {
   IntegrationsRefusedError,
   type RefusalReason,
 } from "./errors";
+import { encryptWebhookSecret } from "./encryption";
 import type { IntegrationsDeps } from "./ports";
 import { generateSecret } from "./signing";
 import { checkTargetUrl } from "./target";
@@ -156,7 +157,10 @@ interface FailedOperationRow {
  * is the worker's, not this module's; nothing here opens a connection to an
  * endpoint.
  */
-export function createIntegrationsModule({ db }: IntegrationsDeps) {
+export function createIntegrationsModule({
+  db,
+  encryptionKey,
+}: IntegrationsDeps) {
   async function inContext<T>(
     userId: string,
     run: (client: PrismaClient) => Promise<T>,
@@ -294,12 +298,15 @@ export function createIntegrationsModule({ db }: IntegrationsDeps) {
       const target = checkTargetUrl(input.url.trim());
       if (!target.ok) throw new EndpointInputError(target.rejection);
       const secret = generateSecret();
+      const storedSecret = encryptionKey
+        ? encryptWebhookSecret(secret, encryptionKey)
+        : secret;
 
       return inContext(userId, async (client) => {
         const [created] = await client.$queryRaw<{ endpointId: string }[]>`
           select app.create_webhook_endpoint(
                    ${input.organizationId}::uuid, ${name},
-                   ${target.url.href}, ${eventTypes}::text[], ${secret}
+                   ${target.url.href}, ${eventTypes}::text[], ${storedSecret}
                  ) as "endpointId"`;
         if (!created) throw new Error("the endpoint was not created");
         return { endpointId: created.endpointId, secret };

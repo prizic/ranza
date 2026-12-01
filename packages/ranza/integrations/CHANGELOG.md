@@ -4,6 +4,7 @@ All notable changes to `@ranza/integrations` will be documented in this file.
 
 ## Unreleased
 
+- Lane 5D (ADR 0085): a signing secret can be encrypted at rest (AES-256-GCM, `enc:v1:`) under a key the host passes in; legacy `whsec_` secrets stay readable and a secret that cannot be opened records `secret_unreadable` instead of being sent. The governed public API: API keys (SHA-256 only, shown once), the `/api/v1` readers and reservation writer, and the OpenAPI 3.1 document.
 - The first integration: an outbound webhook (ADR 0045). Endpoints, signed
   deliveries sent by the worker with a bounded retry schedule, failures shown with
   what the receiver answered, and Retry, Stop retrying and Mark resolved that

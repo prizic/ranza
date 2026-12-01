@@ -61,7 +61,14 @@ import { createHrModule } from "@ranza/hr";
 import { createFoodAndBeverageModule } from "@ranza/food-and-beverage";
 import { createTurkeyPackModule } from "@ranza/turkey-pack";
 import { createImportsModule } from "@ranza/imports";
-import { createIntegrationsModule } from "@ranza/integrations";
+import {
+  createApiKeyCommands,
+  createIntegrationsModule,
+  createPublicApi,
+  decodeEncryptionKey,
+} from "@ranza/integrations";
+import { createLoyaltyModule } from "@ranza/loyalty";
+import { createResourcesModule } from "@ranza/resources";
 import { createMaintenanceModule } from "@ranza/maintenance";
 import { createStorefrontModule } from "@ranza/direct-booking";
 import { createRatesModule } from "@ranza/rates";
@@ -210,7 +217,18 @@ function configuredFiles(): { files: FileService } | Record<string, never> {
   return store ? { files: createFileService({ store }) } : {};
 }
 
+/**
+ * The key a webhook signing secret is encrypted under, when one is configured
+ * (ADR 0085). A key of the wrong length stops the process from starting rather
+ * than encrypting weakly; an absent one leaves secrets stored as they were.
+ */
+function webhookEncryptionKey(): Buffer | undefined {
+  const configured = process.env.WEBHOOK_ENCRYPTION_KEY_V1?.trim();
+  return configured ? decodeEncryptionKey(configured) : undefined;
+}
+
 function compose() {
+  const webhookKey = webhookEncryptionKey();
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
   const withFiles = configuredFiles();
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
@@ -293,7 +311,17 @@ function compose() {
     // noted, held, merged and erased (ADR 0071). The same RLS-subject client.
     guests: createGuestsModule({ db: tenantDb }),
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
-    integrations: createIntegrationsModule({ db: tenantDb }),
+    integrations: createIntegrationsModule({
+      db: tenantDb,
+      ...(webhookKey ? { encryptionKey: webhookKey } : {}),
+    }),
+    // Loyalty points, add-ons, bookable resources and the keys of the public
+    // API (ADR 0085). The same RLS-subject client: every write is a definer
+    // that asks the gates.
+    loyalty: createLoyaltyModule({ db: tenantDb }),
+    resources: createResourcesModule({ db: tenantDb }),
+    apiKeys: createApiKeyCommands({ db: tenantDb }),
+    publicApi: createPublicApi({ db: tenantDb }),
     hr: createHrModule({ db: tenantDb }),
     // No transport is given, so every Property's reports and documents are
     // exported as files and a person records the outcome (ADR 0083). A host

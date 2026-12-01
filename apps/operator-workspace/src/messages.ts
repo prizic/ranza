@@ -1756,6 +1756,7 @@ export interface Messages {
       blocked_address: string;
       invalid_target: string;
       redirect_refused: string;
+      secret_unreadable: string;
       source_mismatch: string;
     };
     httpStatus: string;
@@ -1782,6 +1783,7 @@ export interface Messages {
       blocked_address: string;
       invalid_target: string;
       redirect_refused: string;
+      secret_unreadable: string;
       source_mismatch: string;
     };
     othersNotAvailable: string;
@@ -6986,6 +6988,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         blocked_address: "Adres özel bir ağa veya bu makineye çıkıyor",
         invalid_target: "Bu adrese gönderilemez",
         redirect_refused: "Alıcı yönlendirdi; yönlendirmeler izlenmez",
+        secret_unreadable:
+          "Kayıtlı imza sırrı okunamadı; bu yüzden gönderilmedi",
         source_mismatch:
           "Olay, adını verdiği kayıtla uyuşmadı; bu yüzden gönderilmedi",
       },
@@ -7022,6 +7026,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         invalid_target:
           "Bu uç noktayı kaldırın ve geçerli bir https:// adresiyle yenisini ekleyin.",
         redirect_refused: "Yönlendirdiği adresi kaydedin.",
+        secret_unreadable:
+          "Webhook şifreleme anahtarını denetleyin ve Yeniden dene; olmazsa uç noktayı kaldırıp yenisini ekleyin.",
         source_mismatch:
           "Yeniden denenecek bir şey yok. İnceledikten sonra çözüldü olarak işaretleyin.",
       },
@@ -12306,6 +12312,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         invalid_target: "The address cannot be sent to",
         redirect_refused:
           "The receiver redirected, and redirects are not followed",
+        secret_unreadable:
+          "The stored signing secret could not be read, so nothing was sent",
         source_mismatch:
           "The event did not match the record it named, so it was not sent",
       },
@@ -12343,6 +12351,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         invalid_target:
           "Remove this endpoint and add one with a valid https:// address.",
         redirect_refused: "Register the address it redirects to.",
+        secret_unreadable:
+          "Check the webhook encryption key and retry, or remove this endpoint and add it again.",
         source_mismatch:
           "Nothing to retry. Mark it resolved once you have looked into it.",
       },
@@ -17540,6 +17550,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         blocked_address: "العنوان يؤدي إلى شبكة خاصة أو إلى هذا الجهاز",
         invalid_target: "لا يمكن الإرسال إلى هذا العنوان",
         redirect_refused: "أعاد المستقبِل التوجيه، ولا تُتَّبع إعادة التوجيه",
+        secret_unreadable: "تعذّرت قراءة سرّ التوقيع المخزَّن، فلم يُرسل شيء",
         source_mismatch: "لم يطابق الحدث السجل الذي ذكره، فلم يُرسل",
       },
       httpStatus: "HTTP {code}",
@@ -17573,6 +17584,8 @@ export const messages: Record<SupportedLocale, Messages> = {
         invalid_target:
           "أزل نقطة الاستقبال هذه وأضف أخرى بعنوان https:// صالح.",
         redirect_refused: "سجّل العنوان الذي يعيد التوجيه إليه.",
+        secret_unreadable:
+          "تحقق من مفتاح تشفير الويب هوك ثم أعد المحاولة، أو أزل نقطة الاستقبال هذه وأضفها من جديد.",
         source_mismatch: "لا شيء لإعادته. علّمه محلولًا بعد أن تراجعه.",
       },
       othersNotAvailable:

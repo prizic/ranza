@@ -98,6 +98,24 @@ The body is `{ id, type, occurredAt, organizationId, propertyId, data }`, where
 Delivery is at least once, so a receiver treats a repeated `Idempotency-Key` as
 the same event.
 
+## Signing secrets at rest, API keys and the public API (ADR 0085)
+
+- **Encryption.** `registerEndpoint` encrypts a new secret as
+  `enc:v1:<iv>:<tag>:<ciphertext>` (AES-256-GCM) when the host passes
+  `encryptionKey` (decoded from `WEBHOOK_ENCRYPTION_KEY_V1` with
+  `decodeEncryptionKey`). Delivery decrypts before it signs. A `whsec_` secret
+  stored before encryption was configured is read as it is. A secret that cannot
+  be opened (no key, a changed envelope, the wrong key) is never signed with: the
+  attempt is recorded as the permanent failure `secret_unreadable`, which an
+  operator can Retry once the key is right.
+- **API keys.** `createApiKeyCommands({ db })` issues `rk_live_...`, hashes it
+  with SHA-256 and passes only the hash and a twelve-character prefix to the
+  database; the raw key is in the answer to `create` and nowhere else.
+- **The public API.** `createPublicApi({ db })` is what `/api/v1` calls:
+  `authenticate` (its own statement, so a refused call's count is kept) and
+  readers and one writer that take the key's hash and name no Organization.
+  `buildOpenApiDocument` describes the same routes as OpenAPI 3.1.0.
+
 ## Rules
 
 - Receives its client; never reads the environment or `process.env` (ADR 0006).

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@ranza/db";
+import { SecretUnreadableError, decryptWebhookSecret } from "./encryption";
 import type { WebhookDeliveryDeps } from "./ports";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signDelivery } from "./signing";
 import type { TargetPolicy } from "./target";
@@ -73,6 +74,7 @@ type WorkerTransaction = Parameters<
 export function createWebhookDelivery({
   db,
   allowLoopbackHttp = false,
+  encryptionKey,
 }: WebhookDeliveryDeps) {
   const policy: TargetPolicy = { allowLoopbackHttp };
 
@@ -88,6 +90,16 @@ export function createWebhookDelivery({
       );
       return run(tx);
     });
+  }
+
+  /** The secret that signs, or null when the stored one cannot be opened. */
+  function readableSecret(stored: string): string | null {
+    try {
+      return decryptWebhookSecret(stored, encryptionKey);
+    } catch (error) {
+      if (error instanceof SecretUnreadableError) return null;
+      throw error;
+    }
   }
 
   /** Null when another replica took the lease first. */
@@ -126,21 +138,35 @@ export function createWebhookDelivery({
 
     const body = JSON.stringify(claimed.body);
     const timestamp = String(Math.floor(Date.now() / 1000));
-    const result = await attempt({
-      url: claimed.url,
-      body,
-      policy,
-      headers: {
-        "User-Agent": "Ranza-Webhooks/1",
-        "Idempotency-Key": claimed.eventId ?? deliveryId,
-        "X-Ranza-Event": claimed.eventType,
-        "X-Ranza-Event-Id": claimed.eventId ?? deliveryId,
-        "X-Ranza-Delivery": deliveryId,
-        "X-Ranza-Attempt": String(claimed.attempt),
-        [TIMESTAMP_HEADER]: timestamp,
-        [SIGNATURE_HEADER]: signDelivery(row.secret, timestamp, body),
-      },
-    });
+    const signingSecret = readableSecret(row.secret);
+    const result: AttemptResult =
+      signingSecret === null
+        ? {
+            // Signing with what the database holds would hand the receiver a
+            // signature it can never verify, and not recording anything would
+            // leave the delivery leased and tried again for ever. It is a
+            // failure of its own, shown to the operator as one.
+            outcome: "permanent",
+            statusCode: null,
+            failure: "secret_unreadable",
+            excerpt: null,
+            durationMs: 0,
+          }
+        : await attempt({
+            url: claimed.url,
+            body,
+            policy,
+            headers: {
+              "User-Agent": "Ranza-Webhooks/1",
+              "Idempotency-Key": claimed.eventId ?? deliveryId,
+              "X-Ranza-Event": claimed.eventType,
+              "X-Ranza-Event-Id": claimed.eventId ?? deliveryId,
+              "X-Ranza-Delivery": deliveryId,
+              "X-Ranza-Attempt": String(claimed.attempt),
+              [TIMESTAMP_HEADER]: timestamp,
+              [SIGNATURE_HEADER]: signDelivery(signingSecret, timestamp, body),
+            },
+          });
 
     const [recorded] = await inContext(
       organizationId,
