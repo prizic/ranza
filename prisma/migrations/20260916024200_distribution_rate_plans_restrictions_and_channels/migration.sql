@@ -402,9 +402,10 @@ create table public.channel_sync_logs (
     check (error_code is null or char_length(error_code) between 1 and 80),
   constraint channel_sync_logs_error_message_check
     check (error_message is null or char_length(error_message) between 1 and 300),
-  -- A failure says what failed.
+  -- A failure says what failed. A partial pass did not fail: some of its
+  -- bookings could not be taken, and each of those says why on its own row.
   constraint channel_sync_logs_failure_has_a_code
-    check (outcome = 'succeeded' or error_code is not null)
+    check (outcome <> 'failed' or error_code is not null)
 );
 
 comment on table public.channel_sync_logs is

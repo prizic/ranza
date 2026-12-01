@@ -22,7 +22,7 @@
 -- Every date is relative to a Property's own today, never a fixed one.
 
 begin;
-select plan(155);
+select plan(157);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures, written as the table owner
@@ -1307,6 +1307,14 @@ select throws_ok(
       null, null)$$,
   'RZD01', null,
   'PG-S8-14: a failure with no code is refused: it must say what failed');
+select lives_ok(
+  $$select app.record_channel_sync((select id from pd_ids where name = 'bdc'), 'pull', 'partial', 3, 2, 1,
+      null, null)$$,
+  'PG-S8-14: a partial pass, where some bookings could not be taken, is recorded without a failure code: each conflict says why on its own row');
+select is(
+  (select status from public.channel_connections where id = (select id from pd_ids where name = 'bdc')),
+  'degraded',
+  'PG-S8-14: and the connection still asks for attention');
 select lives_ok(
   $$select app.record_channel_sync((select id from pd_ids where name = 'bdc'), 'pull', 'succeeded', 3, 2, 1,
       null, null)$$,

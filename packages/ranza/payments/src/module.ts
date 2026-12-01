@@ -192,23 +192,25 @@ export function createPaymentsModule(deps: PaymentsDeps) {
     input: CollectInput,
   ): Promise<CollectResult> {
     const made = await command(userId, async (tx) => {
-      const rows = await tx.$queryRaw<
-        {
-          id: string;
-          status: string;
-          created: boolean;
-          url: string | null;
-          currency: string;
-        }[]
+      const made = await tx.$queryRaw<
+        { id: string; status: string; created: boolean }[]
       >`
         select made.out_intent_id as id, made.out_status as status,
-               made.out_created as created,
-               (select i.checkout_url from public.payment_intents as i where i.id = made.out_intent_id) as url,
-               (select btrim(i.currency) from public.payment_intents as i where i.id = made.out_intent_id) as currency
+               made.out_created as created
           from app.create_payment_intent(
                  ${input.folioId}::uuid, ${input.gatewayConfigId}::uuid,
                  ${input.amountMinor}::bigint, ${input.idempotencyKey}) as made`;
-      const row = rows[0] as (typeof rows)[number];
+      const created = made[0] as (typeof made)[number];
+      // A second statement on purpose: a subselect in the one above runs on the
+      // snapshot taken before the function inserted the intent, so a new
+      // intent's row is invisible to it and its currency would come back null.
+      const detail = await tx.$queryRaw<
+        { url: string | null; currency: string }[]
+      >`
+        select i.checkout_url as url, btrim(i.currency) as currency
+          from public.payment_intents as i
+         where i.id = ${created.id}::uuid`;
+      const row = { ...created, ...(detail[0] as (typeof detail)[number]) };
       const credentials = await tx.$queryRaw<
         {
           provider: GatewayProvider;
