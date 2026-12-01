@@ -141,7 +141,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
         return rows;
       }),
 
-    saveTier: (userId: string, input: TierInput): Promise<string> => {
+    saveTier: async (userId: string, input: TierInput): Promise<string> => {
       const code = text("code", input.code, 32);
       const name = text("name", input.name, 80);
       const minPoints = whole("minPoints", input.minPoints, 0, 100_000_000);
@@ -166,7 +166,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
      * Guests with the points they hold and the tier those reach, those whose
      * name contains the search first. The balance is the sum of the ledger.
      */
-    balances: (
+    balances: async (
       userId: string,
       organizationId: string,
       search: string | null,
@@ -203,7 +203,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
     },
 
     /** A Guest's entries, newest first. */
-    ledger: (
+    ledger: async (
       userId: string,
       guestId: string,
       limit: number,
@@ -220,7 +220,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       );
     },
 
-    recordPoints: (
+    recordPoints: async (
       userId: string,
       input: PointsInput,
     ): Promise<PointsRecorded> => {
@@ -272,7 +272,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
         }));
       }),
 
-    saveOffer: (userId: string, input: OfferInput): Promise<string> => {
+    saveOffer: async (userId: string, input: OfferInput): Promise<string> => {
       const code = text("code", input.code, 40);
       const price = whole("priceMinor", input.priceMinor, 1, 1_000_000_000);
       if (
@@ -297,7 +297,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
     },
 
     /** Orders the viewer reaches, those still asked for first. */
-    orders: (
+    orders: async (
       userId: string,
       organizationId: string,
       limit: number,
@@ -336,7 +336,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
       });
     },
 
-    createOrder: (
+    createOrder: async (
       userId: string,
       input: { stayId: string; offerId: string; quantity: number; note: string | null },
     ): Promise<string> => {
@@ -403,7 +403,7 @@ export function createLoyaltyModule({ db }: LoyaltyDeps) {
         }));
       }),
 
-    residentRequest: (
+    residentRequest: async (
       userId: string,
       input: ResidentRequestInput,
     ): Promise<{ orderId: string; replayed: boolean }> => {

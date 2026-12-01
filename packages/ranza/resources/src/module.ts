@@ -118,7 +118,7 @@ export function createResourcesModule({ db }: ResourcesDeps) {
         }));
       }),
 
-    saveResource: (userId: string, input: ResourceInput): Promise<string> => {
+    saveResource: async (userId: string, input: ResourceInput): Promise<string> => {
       const code = text("code", input.code, 40);
       const name = text("name", input.name, 80);
       const capacity = whole("capacity", input.capacity, 1, 10_000);
@@ -133,7 +133,7 @@ export function createResourcesModule({ db }: ResourcesDeps) {
     },
 
     /** Bookings that end after `from` and start before `to`, soonest first. */
-    bookings: (
+    bookings: async (
       userId: string,
       organizationId: string,
       from: Date,
@@ -195,7 +195,7 @@ export function createResourcesModule({ db }: ResourcesDeps) {
            limit 200`,
       ),
 
-    book: (userId: string, input: BookingInput): Promise<BookingMade> => {
+    book: async (userId: string, input: BookingInput): Promise<BookingMade> => {
       const bookedForName = text("bookedForName", input.bookedForName, 80);
       const startsAt = instant("startsAt", input.startsAt);
       const endsAt = instant("endsAt", input.endsAt);
