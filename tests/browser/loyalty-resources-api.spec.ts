@@ -188,8 +188,9 @@ test("LY-S7-02: a second booking of a taken slot is refused and the first stays"
   ).toBe(`${tomorrow()} 10:00 to 11:00`);
 });
 
-test("LY-S7-03: an owner issues an API key, sees it once, and it is stored only as a hash", async ({
+test("LY-S7-03: an owner issues an API key, sees it once, it works, and revoking it stops it", async ({
   page,
+  request,
 }) => {
   await signIn(page, OWNER_EMAIL);
   await page.goto(`/en/integrations?property=${PROPERTY}`);
@@ -232,6 +233,31 @@ test("LY-S7-03: an owner issues an API key, sees it once, and it is stored only 
   // And never again: not on the page and not after a reload.
   await page.reload();
   expect(await page.content()).not.toContain(key);
+
+  // The key works at once, and sees this Organization's Property and no other.
+  const live = await request.get("/api/v1/properties", {
+    headers: { authorization: `Bearer ${key}` },
+  });
+  expect(live.status()).toBe(200);
+  const body = await live.json();
+  expect(body.data.map((property: { id: string }) => property.id)).toEqual([
+    PROPERTY,
+  ]);
+  expect(live.headers()["x-request-id"]).toBeTruthy();
+
+  // Revoking it stops it on the very next call.
+  await page
+    .getByRole("button", { name: `Revoke key Channel partner ${SUFFIX}` })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Revoke key" })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const refused = await request.get("/api/v1/properties", {
+    headers: { authorization: `Bearer ${key}` },
+  });
+  expect(refused.status()).toBe(401);
 });
 
 test("LY-S7-04: the OpenAPI document is linked from the keys section and served for this host", async ({
@@ -317,4 +343,79 @@ test("LY-S7-05: a Resident asks for an add-on and withdraws it before the desk a
   await page.goto(`${PORTAL_URL}/ar/addons`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByText("مغادرة متأخرة").first()).toBeVisible();
+});
+
+test("LY-S7-06: approving an add-on order charges the Stay's Folio for exactly the total, once", async ({
+  page,
+  request,
+}) => {
+  const { stayId } = await aResident(request, PROPERTY);
+  psql(
+    `insert into public.folios (organization_id, property_id, stay_id, currency)
+     select '${ORGANIZATION}', '${PROPERTY}', '${stayId}', 'TRY'
+      where not exists (
+        select 1 from public.folios where stay_id = '${stayId}' and status = 'open')`,
+  );
+  const order = randomUUID();
+  psql(
+    `insert into public.upsell_orders
+       (id, organization_id, property_id, stay_id, offer_id, quantity,
+        unit_price_minor, total_minor, currency, status, requested_by)
+     select '${order}', '${ORGANIZATION}', '${PROPERTY}', '${stayId}', offer.id,
+            3, 75000, 225000, 'TRY', 'requested', person.id
+       from public.upsell_offers as offer, public.users as person
+      where offer.organization_id = '${ORGANIZATION}'
+        and offer.code = 'late_checkout' and person.email = '${OWNER_EMAIL}'`,
+  );
+
+  await signIn(page, OWNER_EMAIL);
+  await page.goto(`/en/loyalty?property=${PROPERTY}`);
+  await page.getByRole("button", { name: /^Approve: Late checkout/ }).click();
+  const dialog = page.getByRole("dialog");
+  // The dialog states the money consequence before anything is charged.
+  await expect(dialog).toContainText(/2[.,]250/);
+  expect(
+    psql(
+      `select folio_line_id is null from public.upsell_orders where id = '${order}'`,
+    ),
+  ).toBe("t");
+  await dialog.getByRole("button", { name: "Approve and charge" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  expect(
+    psql(
+      `select o.status || '|' || l.amount_minor || '|' || (f.stay_id = o.stay_id)
+         from public.upsell_orders as o
+         join public.folio_lines as l on l.id = o.folio_line_id
+         join public.folios as f on f.id = l.folio_id
+        where o.id = '${order}'`,
+    ),
+  ).toBe("approved|225000|true");
+  expect(
+    psql(
+      `select count(*) from public.folio_lines as l
+         join public.upsell_orders as o on o.folio_line_id = l.id
+        where o.id = '${order}'`,
+    ),
+  ).toBe("1");
+});
+
+test("LY-S7-07: the loyalty, resources and keys screens read in Arabic, mirrored, and in Turkish", async ({
+  page,
+}) => {
+  await signIn(page, OWNER_EMAIL);
+  for (const [path, arabic, turkish] of [
+    ["loyalty", "طلبات الخدمات الإضافية", "Ek hizmet siparişleri"],
+    ["resources", "الموارد", "Kaynaklar"],
+    ["integrations", "مفاتيح API", "API anahtarları"],
+  ] as const) {
+    await page.goto(`/ar/${path}?property=${PROPERTY}`);
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByText(arabic, { exact: true }).first()).toBeVisible();
+    await page.goto(`/tr/${path}?property=${PROPERTY}`);
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(
+      page.getByText(turkish, { exact: true }).first(),
+    ).toBeVisible();
+  }
 });
