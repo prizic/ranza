@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -80,7 +81,7 @@ test("a Folio line reaches the ledger without being re-entered anywhere", async 
   const folioId = openFolioOf(guestName);
   await postCharge(page, propertyId, folioId, description, "250.00");
   await reverseLine(page, description, reason);
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "charge-and-its-reversal-on-the-folio.png"),
   });
 

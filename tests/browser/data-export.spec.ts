@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -197,7 +198,7 @@ test("an owner requests an export, the worker makes it, and the file downloads",
   await expect(row).toContainText("Pending");
   await expect(row).not.toContainText(EMAIL);
   await expect(row.getByRole("link", { name: "Download" })).toHaveCount(0);
-  await page.screenshot({ path: path.join(EVIDENCE, "export-pending.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "export-pending.png") });
 
   // The worker goes round on its own timer, and is stopped as soon as this
   // export is ready. The page was not told, and finds out on its own too.
@@ -238,7 +239,7 @@ test("an owner requests an export, the worker makes it, and the file downloads",
         where action = 'data_export.downloaded' and subject_id = '${exportId}'`,
     ),
   ).toBe("1");
-  await page.screenshot({ path: path.join(EVIDENCE, "export-ready.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "export-ready.png") });
 
   // Another Staff Member, who may read exports: the same record, by the same
   // name, and the file.
@@ -328,7 +329,7 @@ test("an export whose requester lost the right before the worker came fails, and
   expect(failed).toBeDefined();
   expect(failed).toContain(`"exportId":"${exportId}"`);
   expect(failed).toContain('"reason":"requester_not_permitted"');
-  await page.screenshot({ path: path.join(EVIDENCE, "export-failed.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "export-failed.png") });
 
   // The Owner sees the same failure on the same record, by the same name.
   const ownerContext = await browser.newContext({ baseURL: baseURL! });
@@ -442,7 +443,7 @@ test("the form opens with nothing ticked, says what an export holds and who can 
   await expect(page.getByText(/These dates cut nothing here/)).toBeVisible();
   await page.getByRole("checkbox", { name: /Audit log/ }).click();
   await expect(page.getByText(/Days are read on the clock of /)).toBeVisible();
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "request-form.png"),
     fullPage: true,
   });
@@ -573,7 +574,7 @@ test("a range is asked for, the worker cuts the audit log by it, and the file an
   const row = page.getByRole("row").filter({ hasText: /0 records/ });
   await expect(row).toContainText("Audit log");
   await expect(row.getByRole("link", { name: "Download" })).toBeVisible();
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "history-with-a-range.png"),
   });
 });
@@ -616,7 +617,7 @@ test("an export that failed for size names the limits and what to do, and Reques
   await expect(
     page.getByRole("checkbox", { name: /Guests and residents/ }),
   ).not.toBeChecked();
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "too-large-then-again.png"),
   });
 });
@@ -693,7 +694,7 @@ for (const width of [375, 768]) {
         // The programs a CSV opens in are Latin names inside a right-to-left
         // line, each its own run (DX-18).
         await expect(page.locator("bdi[dir=ltr]")).toHaveCount(3);
-        await page.screenshot({
+        await saveEvidence(page, {
           path: path.join(SCREENSHOTS, "request-form-arabic-375.png"),
         });
       }

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -111,7 +112,9 @@ test("an Owner gives a colleague a Property from the roster, is told what it doe
   await expect(dialog).toContainText(
     `Saving ends every session ${colleague} holds`,
   );
-  await dialog.screenshot({ path: path.join(EVIDENCE, "assign-property.png") });
+  await saveEvidence(dialog, {
+    path: path.join(EVIDENCE, "assign-property.png"),
+  });
   await dialog.getByRole("button", { name: "Save Properties" }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => reachOf(colleague)).toBe(testPropertyName);
@@ -267,7 +270,7 @@ test("an invitation opened on a machine where somebody else is signed in offers 
     await expect(page.getByRole("link", { name: copy.goToSignIn })).toHaveCount(
       0,
     );
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `other-account-${locale}.png`),
     });
 
@@ -315,7 +318,9 @@ test("a Manager's invite dialog says why Owner and Every Property are not offere
     "Roles above your own, such as Owner, are not offered.",
   );
   await expect(dialog).toContainText("Every Property” is not offered");
-  await dialog.screenshot({ path: path.join(EVIDENCE, "invite-withheld.png") });
+  await saveEvidence(dialog, {
+    path: path.join(EVIDENCE, "invite-withheld.png"),
+  });
 });
 
 test("an Owner's invite dialog has nothing withheld to explain", async ({
@@ -357,7 +362,7 @@ test("the roster is filtered by role and by Property, including the people who r
   await page.getByRole("option", { name: "No Property yet" }).click();
   await expect(rowOf(nowhere)).toHaveCount(1);
   await expect(rowOf(frontDesk)).toHaveCount(0);
-  await page.screenshot({ path: path.join(EVIDENCE, "roster-filters.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "roster-filters.png") });
 });
 
 /** PEOPLE-14: what a role save changes, and who holds a role that cannot be retired. */
@@ -401,7 +406,7 @@ test("saving a role shows what it gains and loses, and a held role names its hol
   await expect(save.getByTestId("role-diff-removed")).toContainText(
     "Check somebody in",
   );
-  await save.screenshot({ path: path.join(EVIDENCE, "role-save-diff.png") });
+  await saveEvidence(save, { path: path.join(EVIDENCE, "role-save-diff.png") });
   await save.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Discard changes" }).click();
 
@@ -409,7 +414,7 @@ test("saving a role shows what it gains and loses, and a held role names its hol
   await page.getByRole("menuitem", { name: "Stop offering" }).click();
   const held = page.getByRole("dialog");
   await expect(held.getByTestId("role-holders")).toContainText(colleague);
-  await held.screenshot({ path: path.join(EVIDENCE, "role-holders.png") });
+  await saveEvidence(held, { path: path.join(EVIDENCE, "role-holders.png") });
   await held
     .getByRole("button", { name: "Show the people who hold it" })
     .click();
@@ -447,7 +452,7 @@ test("HR-S1-84: the six HR tabs are all reachable on a 375 px screen in English,
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(pageOverflows, `${locale}: the page scrolls sideways`).toBe(false);
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `hr-tabs-375-${locale}.png`),
     });
   }
@@ -468,5 +473,7 @@ test("HR-S1-83: the Start date says it cannot be later than today and how to reg
   await expect(dialog.locator("#hiredOn-hint")).toContainText(
     "Today or earlier. For someone who starts later, register them on their first day.",
   );
-  await dialog.screenshot({ path: path.join(EVIDENCE, "start-date-hint.png") });
+  await saveEvidence(dialog, {
+    path: path.join(EVIDENCE, "start-date-hint.png"),
+  });
 });

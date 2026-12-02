@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -151,7 +152,9 @@ test("HR-S1-57: an employee's details are edited, and a raise starts in its mont
   await dialog.getByLabel(/^New gross pay/).fill("15000");
   await dialog.getByRole("button", { name: hr.employees.changePay }).click();
   await expect(dialog.getByRole("status")).toHaveText(hr.employees.wageSaved);
-  await dialog.screenshot({ path: path.join(EVIDENCE, "edit-employee.png") });
+  await saveEvidence(dialog, {
+    path: path.join(EVIDENCE, "edit-employee.png"),
+  });
   expect(
     psql(
       `select to_char(effective_from, 'YYYY-MM') || ':' || gross_pay_minor
@@ -451,7 +454,9 @@ test("HR-S1-71: approving leave asks first and says the decision is final, and a
     .filter({ hasText: `${name} Tester` });
   await expect(confirm).toContainText("A decision is final");
   await expect(confirm).toContainText("not told from here");
-  await confirm.screenshot({ path: path.join(EVIDENCE, "decide-leave.png") });
+  await saveEvidence(confirm, {
+    path: path.join(EVIDENCE, "decide-leave.png"),
+  });
 
   // Cancelling decides nothing.
   await confirm.getByRole("button", { name: hr.leave.cancel }).click();
@@ -540,7 +545,7 @@ test("HR-S1-77: the period is a month's name, and the arrow stops at the month t
     page.getByText(hr.payroll.blockedBadge.period_not_ended),
   ).toBeVisible();
   await expect(page.getByText("Draft", { exact: true })).toHaveCount(0);
-  await page.screenshot({ path: path.join(EVIDENCE, "payroll-month.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "payroll-month.png") });
 });
 
 test("HR-S1-80: People and HR point at each other, and an employee with a login says so", async ({
@@ -632,7 +637,7 @@ test("HR-S1-75: on a phone the tabs scroll instead of pushing the page sideways,
     ).toBe(true);
   }
   await page.goto(`/en/hr?property=${propertyId}&tab=employees`);
-  await page.screenshot({ path: path.join(EVIDENCE, "hr-375.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "hr-375.png") });
 });
 
 test("HR-S1-67: the HR screen reads in Arabic, mirrored, with a rail label that is not cut off", async ({

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saveEvidence } from "./evidence";
 import { mkdirSync } from "node:fs";
 
 import { anArrivalToday, signIn } from "./front-desk";
@@ -63,8 +64,8 @@ function integer(text: string, index = 0): number {
 
 async function shoot(page: Page, name: string, target?: Locator) {
   const options = { path: `${EVIDENCE}/${name}.png`, animations: "disabled" };
-  if (target) await target.screenshot(options as never);
-  else await page.screenshot(options as never);
+  if (target) await saveEvidence(target, options as never);
+  else await saveEvidence(page, options as never);
 }
 
 async function switchTo(page: Page, name: string) {

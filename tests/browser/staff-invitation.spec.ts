@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -80,7 +81,7 @@ test("an invited colleague opens the link, sets a password and is signed in with
   await signIn(page);
   const href = await inviteAndCopyLink(page, email, propertyId);
   expect(href).toMatch(/\/en\/accept-invitation\?token=[\w-]{43}$/);
-  await page.getByRole("dialog").screenshot({
+  await saveEvidence(page.getByRole("dialog"), {
     path: path.join(EVIDENCE, "invite-link-shown.png"),
   });
 
@@ -94,7 +95,7 @@ test("an invited colleague opens the link, sets a password and is signed in with
   // The address is the invitation's, shown and not typed.
   await expect(invitee.getByLabel("Email")).toHaveValue(email);
   await expect(invitee.getByLabel("Email")).toHaveJSProperty("readOnly", true);
-  await invitee.screenshot({ path: path.join(EVIDENCE, "accept-page.png") });
+  await saveEvidence(invitee, { path: path.join(EVIDENCE, "accept-page.png") });
 
   // A password the sign-up would not take is stopped before it is sent, and
   // what was typed stays (the server's own refusal is tested without a browser).
@@ -240,7 +241,9 @@ test("a link that cannot be used says why, in its own words", async ({
     );
   }
   await stranger.goto(expiredLink);
-  await stranger.screenshot({ path: path.join(EVIDENCE, "expired-link.png") });
+  await saveEvidence(stranger, {
+    path: path.join(EVIDENCE, "expired-link.png"),
+  });
 
   // Somebody else's link, opened while signed in as another person.
   const live = `e2e-someone-${randomUUID().slice(0, 8)}@example.test`;
@@ -272,7 +275,9 @@ test("the invitation page reads in Arabic, mirrored", async ({
   await expect(
     invitee.getByRole("heading", { name: "اختر كلمة المرور" }),
   ).toBeVisible();
-  await invitee.screenshot({ path: path.join(EVIDENCE, "accept-page-ar.png") });
+  await saveEvidence(invitee, {
+    path: path.join(EVIDENCE, "accept-page-ar.png"),
+  });
   await context.close();
 });
 

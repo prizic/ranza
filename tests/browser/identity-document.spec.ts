@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -82,7 +83,7 @@ test("a student is registered with a T.C. kimlik, shown masked on the registrati
     booking.getByText("A T.C. kimlik number is 11 digits"),
   ).toBeHidden();
   await booking.getByLabel("University or school").fill("ODTÜ");
-  await page.screenshot({ path: path.join(EVIDENCE, "01-dialog-en.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "01-dialog-en.png") });
 
   await openTheCalendar(page, booking);
   await pickDay(page, propertyDay(yurt.propertyId, 0));
@@ -114,13 +115,13 @@ test("a student is registered with a T.C. kimlik, shown masked on the registrati
       .getByText("•••• 0146")
       .evaluate((element) => element.scrollIntoView({ block: "center" }));
     await expect(sheet.getByText(NUMBER)).toBeHidden();
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `02-sheet-masked-${locale}.png`),
     });
 
     await sheet.getByRole("button", { name: show }).click();
     await expect(sheet.getByText(NUMBER)).toBeVisible();
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `03-sheet-shown-${locale}.png`),
     });
     await sheet.getByRole("button", { name: hide }).click();
@@ -156,7 +157,7 @@ test("a student is registered with a T.C. kimlik, shown masked on the registrati
     await page.getByRole("option", { name: pick }).click();
     await dialog.getByLabel(label).fill("100 000 001 46");
     await dialog.getByLabel(label).scrollIntoViewIfNeeded();
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `04-dialog-${locale}.png`),
     });
   }

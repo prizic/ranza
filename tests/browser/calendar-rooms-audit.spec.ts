@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { saveEvidence } from "./evidence";
 
 import { psql } from "./local-database";
 import { DESK_EMAIL, propertyDay, signIn } from "./front-desk";
@@ -105,7 +106,7 @@ for (const locale of LOCALES) {
       expect(
         await drawer.evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(0);
-      await page.screenshot({
+      await saveEvidence(page, {
         path: `docs/evidence/ux-audit-2026-10-24/calendar-rooms/drawer-overdue-${locale}.png`,
       });
 
@@ -173,7 +174,7 @@ for (const locale of LOCALES) {
       );
       await expect(drawer).toContainText(words.roomCalendar.didNotArriveNote);
       await expect(drawer).not.toContainText(words.roomCalendar.confirmed);
-      await page.screenshot({
+      await saveEvidence(page, {
         path: `docs/evidence/ux-audit-2026-10-24/calendar-rooms/drawer-did-not-arrive-${locale}.png`,
       });
       await page.keyboard.press("Escape");
@@ -238,7 +239,7 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width: 1240, height: 860 });
       expect((await grid.boundingBox())!.y).toBeLessThan(260);
       await page.setViewportSize({ width: 1280, height: 860 });
-      await page.screenshot({
+      await saveEvidence(page, {
         path: `docs/evidence/ux-audit-2026-10-24/calendar-rooms/calendar-top-${locale}.png`,
       });
 
@@ -338,7 +339,7 @@ for (const locale of LOCALES) {
       const calendar = dialog.getByRole("link", { name: rooms.showOnCalendar });
       await expect(calendar).toHaveAttribute("href", /room-calendar.*q=101/);
       if (locale === "en") {
-        await page.screenshot({
+        await saveEvidence(page, {
           path: `${EVIDENCE}/rooms-front-desk-dialog.png`,
         });
       }
@@ -375,7 +376,7 @@ for (const locale of LOCALES) {
       await expect(lateTile).toContainText(before(rooms.reservedLateBadge));
       await expect(lateTile).not.toContainText(words.reservedTonight);
       if (locale === "en") {
-        await page.screenshot({
+        await saveEvidence(page, {
           path: `${EVIDENCE}/rooms-tiles-say-what-they-open.png`,
         });
       }
@@ -422,7 +423,7 @@ for (const locale of LOCALES) {
       await expect(page.getByText("101", { exact: true })).toHaveCount(0);
       await expect(page.getByText("102", { exact: true })).toBeVisible();
       if (locale === "en") {
-        await page.screenshot({ path: `${EVIDENCE}/rooms-ready-chip.png` });
+        await saveEvidence(page, { path: `${EVIDENCE}/rooms-ready-chip.png` });
       }
     });
 
@@ -455,7 +456,7 @@ for (const locale of LOCALES) {
       await expect(preview).toBeInViewport();
       await expect(submit).toBeDisabled();
       if (locale === "en") {
-        await page.screenshot({ path: `${EVIDENCE}/add-rooms-clash.png` });
+        await saveEvidence(page, { path: `${EVIDENCE}/add-rooms-clash.png` });
       }
 
       // CALENDAR-13: letters are refused beside the field, in this language.

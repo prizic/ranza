@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saveEvidence } from "./evidence";
 
 import { aFreshProperty } from "./fresh-property";
 import { OWNER_EMAIL, signIn } from "./front-desk";
@@ -171,7 +172,7 @@ test("a ten-month booking is drawn whole on a dormitory's term, which it opens o
     scrollBox!.x + scrollBox!.width + 1,
   );
   expect(barBox!.width).toBeGreaterThan(scrollBox!.width * 0.4);
-  await page.screenshot({
+  await saveEvidence(page, {
     animations: "disabled",
     path: `${SHOTS}/term-en.png`,
   });
@@ -212,7 +213,7 @@ test("a hotel keeps the days it had, and a dormitory is told how to read a term 
     page.getByRole("button", { name: "Dönem", pressed: true }),
   ).toBeVisible();
   await expect(page.getByText("Blok A").first()).toBeVisible();
-  await page.screenshot({
+  await saveEvidence(page, {
     animations: "disabled",
     path: `${SHOTS}/term-tr.png`,
   });
@@ -222,7 +223,7 @@ test("a hotel keeps the days it had, and a dormitory is told how to read a term 
   await expect(
     page.getByRole("button", { name: "الفصل", pressed: true }),
   ).toBeVisible();
-  await page.screenshot({
+  await saveEvidence(page, {
     animations: "disabled",
     path: `${SHOTS}/term-ar.png`,
   });
@@ -288,7 +289,7 @@ test("the empty beds are the same number on Today, Rooms and the calendar, and t
   );
   await expect(page.getByText("A-1", { exact: true })).toBeVisible();
   await expect(page.getByText("B-1", { exact: true })).toHaveCount(0);
-  await page.screenshot({
+  await saveEvidence(page, {
     animations: "disabled",
     path: `${SHOTS}/rooms-en.png`,
   });
@@ -324,7 +325,7 @@ test("the empty beds are the same number on Today, Rooms and the calendar, and t
   expect(
     await countOn(calendarAdmits.getByRole("button", { name: /^Women only/ })),
   ).toBe(0);
-  await page.screenshot({
+  await saveEvidence(page, {
     animations: "disabled",
     path: `${SHOTS}/term-narrowed-en.png`,
   });

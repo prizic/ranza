@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { saveEvidence } from "./evidence";
 
 import {
   anArrivalToday,
@@ -318,7 +319,7 @@ test.describe("every number on Today opens the list that explains it", () => {
   }
 
   async function capture(page: Page, name: string): Promise<void> {
-    await page.screenshot({
+    await saveEvidence(page, {
       path: `docs/evidence/m1/RANZ-22/${name}.png`,
       animations: "disabled",
       // The default injects a style into inputs, which is a change to the page that

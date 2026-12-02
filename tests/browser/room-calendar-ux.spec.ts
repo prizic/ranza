@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -166,7 +167,7 @@ function bar(page: Page, name: string | RegExp) {
 }
 
 async function capture(page: Page, name: string): Promise<void> {
-  await page.screenshot({
+  await saveEvidence(page, {
     path: `docs/evidence/ux-audit/RANZ-59/${name}.png`,
     animations: "disabled",
     caret: "initial",

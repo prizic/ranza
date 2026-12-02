@@ -1,4 +1,5 @@
 import path from "node:path";
+import { saveEvidence } from "./evidence";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
@@ -355,7 +356,9 @@ test("an Owner sets two Properties side by side and every figure on a card is th
   );
   await expect(owed.locator('li[data-currency="EUR"]')).toHaveText("€80.00");
 
-  await page.screenshot({ path: path.join(EVIDENCE, "01-two-properties.png") });
+  await saveEvidence(page, {
+    path: path.join(EVIDENCE, "01-two-properties.png"),
+  });
 
   // Each Property's own screen says the same, so the comparison can be trusted
   // without opening either.
@@ -429,7 +432,7 @@ test("the same comparison in Arabic keeps each figure with its Property and mirr
   const second = await southCard.boundingBox();
   expect(first!.x).toBeGreaterThan(second!.x);
 
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "03-two-properties-arabic.png"),
   });
 });
@@ -472,7 +475,9 @@ test("a viewer who reaches one Property is not offered All Properties and is tol
     page.getByRole("link", { name: words.goToToday }),
   ).toHaveAttribute("href", `/en/today?property=${only.propertyId}`);
 
-  await page.screenshot({ path: path.join(EVIDENCE, "02-one-property.png") });
+  await saveEvidence(page, {
+    path: path.join(EVIDENCE, "02-one-property.png"),
+  });
 
   // Given a second Property the same person is offered it.
   const second = aFreshProperty("second", {

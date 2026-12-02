@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -262,13 +263,15 @@ test("a shared room is sold by the bed, and a blocked bed cannot be let", async 
     blocked: before.blocked + 1,
   });
   await card(roomOne).scrollIntoViewIfNeeded();
-  await card(roomOne).screenshot({
+  await saveEvidence(card(roomOne), {
     path: path.join(EVIDENCE, "bed-c-blocked-with-reason.png"),
   });
-  await page
-    .locator("p", { hasText: /^Blocked$/ })
-    .locator("xpath=ancestor::div[contains(@class,'grid-cols-3')][1]")
-    .screenshot({ path: path.join(EVIDENCE, "occupancy-counts.png") });
+  await saveEvidence(
+    page
+      .locator("p", { hasText: /^Blocked$/ })
+      .locator("xpath=ancestor::div[contains(@class,'grid-cols-3')][1]"),
+    { path: path.join(EVIDENCE, "occupancy-counts.png") },
+  );
 
   // RB-S3-13, the direct attempt: the form that was already open still names
   // bed C, and the booking is refused all the same.
@@ -298,7 +301,7 @@ test("a shared room is sold by the bed, and a blocked bed cannot be let", async 
   await expect(
     fresh.getByRole("radio", { name: new RegExp(`^${roomOne}(?! ·)`) }),
   ).toHaveCount(0);
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "booking-form-does-not-offer-bed-c.png"),
   });
 

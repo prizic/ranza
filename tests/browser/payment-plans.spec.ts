@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -118,7 +119,7 @@ test("registering a student for a term makes the plan the dialog showed, in thre
     await plan.evaluate((element) =>
       element.scrollIntoView({ block: "start" }),
     );
-    await dialog.screenshot({
+    await saveEvidence(dialog, {
       path: path.join(EVIDENCE, `booking-dialog-plan-${locale}.png`),
     });
     await page.keyboard.press("Escape");
@@ -137,7 +138,7 @@ test("registering a student for a term makes the plan the dialog showed, in thre
     propertyDay(yurt.propertyId, 0),
   );
   await plan.evaluate((element) => element.scrollIntoView({ block: "start" }));
-  await dialog.screenshot({
+  await saveEvidence(dialog, {
     path: path.join(EVIDENCE, "booking-dialog-plan-en.png"),
   });
 
@@ -252,7 +253,7 @@ test("a Resident's booking shows its schedule, takes a plan later, and the Folio
   ).toHaveCount(0);
   const planned = await dialog.getByRole("listitem").count();
   expect(planned).toBeGreaterThanOrEqual(2);
-  await dialog.screenshot({
+  await saveEvidence(dialog, {
     path: path.join(EVIDENCE, "booking-add-plan-en.png"),
   });
   await dialog.getByRole("button", { name: "Save the plan" }).click();
@@ -272,7 +273,9 @@ test("a Resident's booking shows its schedule, takes a plan later, and the Folio
   await expect(sheet.getByText("Due today")).toHaveCount(1);
   await expect(sheet.getByText("Upcoming")).toHaveCount(planned - 1);
   await sheet.getByText("Still to pay").scrollIntoViewIfNeeded();
-  await sheet.screenshot({ path: path.join(EVIDENCE, "booking-sheet-en.png") });
+  await saveEvidence(sheet, {
+    path: path.join(EVIDENCE, "booking-sheet-en.png"),
+  });
 
   // The same booking in the other two languages, Arabic mirrored.
   for (const [locale, title] of [
@@ -287,7 +290,7 @@ test("a Resident's booking shows its schedule, takes a plan later, and the Folio
     if (locale === "ar") {
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     }
-    await page.getByRole("dialog").screenshot({
+    await saveEvidence(page.getByRole("dialog"), {
       path: path.join(EVIDENCE, `booking-sheet-${locale}.png`),
     });
   }
@@ -322,7 +325,7 @@ test("a Resident's booking shows its schedule, takes a plan later, and the Folio
       `/${locale}/finance?property=${yurt.propertyId}&folio=${folioId}`,
     );
     await expect(page.getByText(line, { exact: true })).toBeVisible();
-    await page.screenshot({
+    await saveEvidence(page, {
       path: path.join(EVIDENCE, `folio-instalment-${locale}.png`),
     });
   }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { saveEvidence } from "./evidence";
 
 import { signIn, whenHydrated } from "./front-desk";
 import { aKnownDay, type Focus, type KnownDay } from "./known-day";
@@ -57,7 +58,7 @@ async function signOut(page: Page) {
 }
 
 async function capture(page: Page, name: string): Promise<void> {
-  await page.screenshot({
+  await saveEvidence(page, {
     path: `docs/evidence/ux-audit/RANZ-57/${name}.png`,
     animations: "disabled",
     caret: "initial",
