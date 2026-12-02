@@ -59,10 +59,15 @@ beforeEach(() => {
   availability.mockReset();
   availability.mockResolvedValue({ kind: "ready", unavailable: [] });
   vi.stubGlobal("fetch", (url: string) =>
-    availability(url).then((body: unknown) => ({
-      ok: true,
-      json: async () => body,
-    })),
+    url.includes("guest-lookup")
+      ? Promise.resolve({
+          ok: true,
+          json: async () => ({ guests: [] }),
+        })
+      : availability(url).then((body: unknown) => ({
+          ok: true,
+          json: async () => body,
+        })),
   );
 });
 
