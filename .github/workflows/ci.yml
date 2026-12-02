@@ -98,6 +98,7 @@ jobs:
           DATABASE_URL: postgresql://ranza_app:ranza_app@localhost:54322/ranza
           AUTH_DATABASE_URL: postgresql://ranza_auth:ranza_auth@localhost:54322/ranza
           WORKER_DATABASE_URL: postgresql://ranza_worker:ranza_worker@localhost:54322/ranza
+          CONTROL_PLANE_DATABASE_URL: postgresql://ranza_control_plane:ranza_control_plane@localhost:54322/ranza
           DIRECT_URL: postgresql://ranza:ranza@localhost:54322/ranza
 
       # Do the migrations and schema.prisma still say the same thing? They

@@ -24,6 +24,18 @@ import { describe, expect, it } from "vitest";
 import { nonLocalHostsIn } from "../../scripts/local-url.mjs";
 
 const FILE = join(process.cwd(), ".env.development");
+const TURBO = join(process.cwd(), "turbo.json");
+
+/** Every `KEY="value"` in file order. */
+function keysIn(contents: string): string[] {
+  return contents
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .flatMap((line) => {
+      const match = line.match(/^\s*([A-Z0-9_]+)\s*=/);
+      return match ? [match[1]!] : [];
+    });
+}
 
 /** Every `KEY="value"` whose value looks like a URL, in file order. */
 function urlsIn(contents: string): { key: string; url: string }[] {
@@ -85,5 +97,18 @@ describe("the committed local development defaults", () => {
       nonLocalHostsIn("postgresql://a:b@localhost,db.production.internal/r"),
     ).toHaveLength(1);
     expect(nonLocalHostsIn("not a url")).toBeNull();
+  });
+
+  it("forwards every declared key through turbo.json globalPassThroughEnv", () => {
+    // Turbo 2 runs in strict env mode: a variable added to `.env.development`
+    // that is not listed in `turbo.json` never reaches `pnpm dev` tasks — which
+    // broke `pnpm dev:smoke` on CI when CONTROL_PLANE_DATABASE_URL was added.
+    const declared = keysIn(readFileSync(FILE, "utf8"));
+    const turbo = JSON.parse(readFileSync(TURBO, "utf8")) as {
+      globalPassThroughEnv?: string[];
+    };
+    const passed = new Set(turbo.globalPassThroughEnv ?? []);
+    const missing = declared.filter((key) => !passed.has(key));
+    expect(missing).toEqual([]);
   });
 });

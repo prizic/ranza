@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**", "dist/**"]
     },
     "dev": {
       "cache": false,
@@ -21,8 +21,16 @@
     "DIRECT_URL",
     "AUTH_DATABASE_URL",
     "WORKER_DATABASE_URL",
+    "CONTROL_PLANE_DATABASE_URL",
     "SHADOW_DATABASE_URL",
     "BETTER_AUTH_SECRET",
-    "BETTER_AUTH_URL"
+    "BETTER_AUTH_URL",
+    "PORTAL_URL",
+    "WORKSPACE_URL",
+    "CONTROL_PLANE_URL",
+    "STOREFRONT_URL",
+    "ALLOW_PUBLIC_SIGNUP",
+    "RANZA_ENFORCE_PRIVILEGED_MFA",
+    "RANZA_DISABLE_AUTH_RATE_LIMIT"
   ]
 }
