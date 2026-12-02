@@ -8,7 +8,7 @@ Builds on [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0015](0015-money-is-an-integer-a-balance-is-a-sum-and-a-correction-is-a-line.md),
 [ADR 0031](0031-an-audit-record-carries-its-location-and-is-read-by-permission.md)
 and [ADR 0044](0044-payroll-is-the-organizations-kept-in-minor-units-and-locked-once-approved.md).
-It supersedes, as proposals, the deferred rows HR-DEF-01, 03, 04, 05, 07, 08 and
+It supersedes, as proposals, the deferred rows HR-DEF-01, 02 (in part), 03, 04, 05, 07, 08 and
 10 of [`docs/features/hr/`](../features/hr/edge-cases.csv). The design is
 [`docs/features/hr-payroll-production/`](../features/hr-payroll-production/edge-cases.csv).
 
@@ -145,8 +145,7 @@ many entries of the month are unapproved.
   screen yet (HP-DEF-02).
 - A reversal does not recall money already recorded as paid; the dialog says so
   and the audit record counts the payslips that had been paid.
-- Ledger posting is still absent: `payroll.approved` and `payroll.reversed` are
-  emitted and nothing consumes them (HP-DEF-05).
+- **The books follow a reversal.** ADR 0078 posts an approved run to the ledger. `payroll.reversed` is consumed by the worker (`finance.postPayrollReversalToLedger`, migration `…025000`), which has the finance module write the exact mirror of the entry the reversed run made, named by the reversal run, dated as the run was and refused a second time if somebody already reversed the entry by hand. Without it the reversed wages stayed in the accounts and the adjustment that paid the month again booked it twice (HP-S1-85). What is still not booked: the employer's share, which the run's gross does not include, and a payout, so paying out does not yet clear salaries payable (HP-DEF-05).
 - Rules exist only for the six Turkish codes. Another country's rules are a
   migration and a decision (HP-DEF-07).
 - The seeded rules begin on 2026-01-01, so a run for an earlier month is refused as having no rules; the tests that approve older months copy the rules back first.

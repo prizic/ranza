@@ -4,9 +4,10 @@ Host-agnostic general ledger (blueprint 5.10): the chart of accounts and
 double-entry journal entries.
 
 **The ledger is written by database functions, never by a table grant.** A
-charge on a bill and an approved payroll run reach it through functions only the
-background worker may execute (`app.post_folio_line_to_ledger`,
-`app.post_payroll_run_to_ledger`; ADR 0042, ADR 0027, ADR 0078). Everything a
+charge on a bill, an approved payroll run and a reversed one reach it through
+functions only the background worker may execute (`app.post_folio_line_to_ledger`,
+`app.post_payroll_run_to_ledger`, `app.post_payroll_reversal_to_ledger`; ADR 0042,
+ADR 0027, ADR 0078, ADR 0079). Everything a
 person does to the books (an adjusting entry, a reversal, closing or reopening a
 period, an invoice or a bill, a payment, a void) is one call to a definer that
 checks reach and `finance.manage_accounting` itself; the `*Within` commands here

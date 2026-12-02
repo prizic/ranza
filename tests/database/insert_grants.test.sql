@@ -648,8 +648,8 @@ select set_eq(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  319,
-  'the definer sweep looked at 319 functions; change this number deliberately');
+  320,
+  'the definer sweep looked at 320 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -863,6 +863,11 @@ select is(
 -- hr_clock_in() and hr_clock_out() find the employee record linked to the
 -- acting login for somebody who may not read the directory, and write one time
 -- entry for that employee and for nobody else.
+-- The reversal's posting (20260916025000) is a fifth, and the worker's, and it
+-- is the one of the five that does not write by its own hand:
+-- post_payroll_reversal_to_ledger() names worker_organization_id() first and
+-- has the finance module write the exact mirror of the entry the reversed run
+-- made, never a figure of its own.
 -- The expected arrival (20260916011000) brought one, and it writes:
 -- change_expected_arrival() is the only way a booking's expected time changes
 -- after it is taken, checked like amend_reservation() with the gates and
@@ -1051,7 +1056,7 @@ select set_eq(
         'record_ap_bill', 'record_ap_payment', 'void_ap_bill',
         'post_payroll_run_to_ledger', 'open_chart_of_accounts',
         'reverse_payroll_run', 'record_payslip_payout', 'hr_clock_in',
-        'hr_clock_out',
+        'hr_clock_out', 'post_payroll_reversal_to_ledger',
         'verify_brand_domain', 'disable_brand_domain', 'resolve_brand_by_host',
         'brand_logo_by_host', 'verified_email_sender',
         'brand_email_sender_settings', 'set_organization_default_locale',
@@ -1118,7 +1123,7 @@ select set_eq(
         'public_api_availability', 'public_api_reservations',
         'public_api_folios', 'public_api_resources',
         'public_api_create_reservation'],
-  'and they are exactly the three hundred and nineteen the design gives a reason for');
+  'and they are exactly the three hundred and twenty the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
