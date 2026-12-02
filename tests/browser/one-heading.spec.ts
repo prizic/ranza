@@ -59,6 +59,9 @@ test("the sign-in page has exactly one h1", async ({ page }) => {
 });
 
 test("every rail destination has exactly one h1", async ({ page }) => {
+  // Thirty-plus rail routes compiled cold on `next dev` exceed the 90s single-
+  // test ceiling on a loaded CI runner (observed reaching route 31 at 90s).
+  test.slow();
   const propertyId = testProperty();
   await signIn(page);
 

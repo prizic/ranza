@@ -450,9 +450,11 @@ export async function signIn(
 export async function whenHydrated(control: Locator): Promise<void> {
   await expect
     .poll(() =>
-      control.evaluate((node) =>
-        Object.keys(node).some((key) => key.startsWith("__reactProps")),
-      ),
+      control
+        .evaluate((node) =>
+          Object.keys(node).some((key) => key.startsWith("__reactProps")),
+        )
+        .catch(() => false),
     )
     .toBe(true);
 }

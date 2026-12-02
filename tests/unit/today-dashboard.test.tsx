@@ -1079,3 +1079,39 @@ describe("a movements row that names a Guest opens that Guest (TD-S1-32)", () =>
     ).toHaveAttribute("href", `/en/departures?property=${PROPERTY}`);
   });
 });
+
+describe("going offline before hydration and coming back online", () => {
+  it("recovers from stale once the browser comes back online, even when it went offline before mount", () => {
+    const onLineDescriptor = Object.getOwnPropertyDescriptor(
+      window.navigator,
+      "onLine",
+    );
+    let browserOnline = false;
+    Object.defineProperty(window.navigator, "onLine", {
+      configurable: true,
+      get: () => browserOnline,
+    });
+    // The browser was already offline before the component mounted, so
+    // React Query's onlineManager missed the initial offline event and still
+    // believes the tab is online.
+    try {
+      view(frontDesk(), "en");
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(
+        "Couldn't refresh",
+      );
+
+      browserOnline = true;
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      expect(screen.getAllByRole("status")[0]).toHaveTextContent(/^Updated/);
+    } finally {
+      if (onLineDescriptor) {
+        Object.defineProperty(window.navigator, "onLine", onLineDescriptor);
+      } else {
+        delete (window.navigator as { onLine?: boolean }).onLine;
+      }
+      window.dispatchEvent(new Event("online"));
+    }
+  });
+});

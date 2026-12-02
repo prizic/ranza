@@ -48,6 +48,34 @@ import { layoutCookieName, type TodayLayout } from "../layouts/model";
 /** Once a minute, and on focus: a front desk leaves this open for a shift. */
 export const REFRESH_MS = 60_000;
 
+/**
+ * React Query's `onlineManager` starts assuming online and only updates on
+ * `window` `online`/`offline` events. If the tab went offline before this
+ * component hydrated, `onlineManager.isOnline()` is still `true` while
+ * `navigator.onLine` is `false` — so when the browser later fires `online`,
+ * `onlineManager.setOnline(true)` sees no transition and notifies nobody,
+ * leaving Today stuck on "Couldn't refresh". Reconciling `onlineManager` on
+ * subscribe and listening to the browser events directly guarantees recovery.
+ */
+function subscribeOnline(onStoreChange: () => void): () => void {
+  const unsubscribe = onlineManager.subscribe(onStoreChange);
+  if (typeof window === "undefined") return unsubscribe;
+  if (!navigator.onLine && onlineManager.isOnline()) {
+    onlineManager.setOnline(false);
+  }
+  window.addEventListener("online", onStoreChange);
+  window.addEventListener("offline", onStoreChange);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("online", onStoreChange);
+    window.removeEventListener("offline", onStoreChange);
+  };
+}
+
+function onlineSnapshot(): boolean {
+  return onlineManager.isOnline() && navigator.onLine;
+}
+
 async function fetchSummary(propertyId: string): Promise<TodaySummary> {
   const response = await fetch(
     `/api/today?property=${encodeURIComponent(propertyId)}`,
@@ -125,8 +153,8 @@ export function TodayDashboard({
   // a tab that went offline before this page hydrated has already missed, so
   // the browser is asked as well.
   const online = useSyncExternalStore(
-    onlineManager.subscribe.bind(onlineManager),
-    () => onlineManager.isOnline() && navigator.onLine,
+    subscribeOnline,
+    onlineSnapshot,
     () => true,
   );
   const paused = !online || query.fetchStatus === "paused";

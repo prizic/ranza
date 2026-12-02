@@ -1332,8 +1332,8 @@ describe("the decision sheet's Folio rows", () => {
   it("never prints a total that disagrees with its own lines while charges land (FO-S3-02)", async () => {
     const folioId = await folioAt(await aBilledUnit(), "Busy Folio");
     let posting = true;
+    let posted = 0;
     const poster = (async () => {
-      let posted = 0;
       while (posting) {
         await rivalFolios.postCharge(MEMBER, {
           folioId,
@@ -1345,12 +1345,20 @@ describe("the decision sheet's Folio rows", () => {
       return posted;
     })();
 
-    // Bounded by time as well as count, so a loaded machine reads fewer
-    // times rather than timing out; the race is asserted below either way.
+    // Bounded by time as well as count, so a loaded runner keeps going past
+    // the 3s soft budget until both sides have crossed the minimum race count
+    // rather than failing early at 16 reads with 25s of timeout left.
     const mismatches: string[] = [];
-    const until = Date.now() + 3_000;
+    const softUntil = Date.now() + 3_000;
+    const hardUntil = Date.now() + 20_000;
     let reads = 0;
-    for (; reads < 150 && Date.now() < until; reads += 1) {
+    for (
+      ;
+      reads < 150 &&
+      Date.now() < hardUntil &&
+      (Date.now() < softUntil || reads <= 20 || posted <= 20);
+      reads += 1
+    ) {
       const detail = await folios.folioDetail(MEMBER, folioId);
       const summed = detail!.lines.reduce(
         (total, line) => total + line.amountMinor,
@@ -1366,7 +1374,7 @@ describe("the decision sheet's Folio rows", () => {
       }
     }
     posting = false;
-    const posted = await poster;
+    await poster;
 
     // The race has to have happened for the assertion to mean anything.
     expect(reads).toBeGreaterThan(20);

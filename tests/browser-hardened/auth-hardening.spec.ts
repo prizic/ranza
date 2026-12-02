@@ -259,6 +259,11 @@ test("OA-DIFF-04: a Staff Member of two Organizations sees each Property under i
 
   for (const locale of ["en", "tr", "ar"] as const) {
     await page.goto(`/${locale}/today`);
+    // Today redirects a bare address to `?property=<default>` (OA-S3-01), so
+    // wait for that redirect to land before checking hydration on the switcher.
+    await expect(page).toHaveURL(
+      new RegExp(`/${locale}/today\\?property=[0-9a-f-]+$`),
+    );
     await expect(page.locator("html")).toHaveAttribute(
       "dir",
       locale === "ar" ? "rtl" : "ltr",
