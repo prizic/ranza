@@ -323,6 +323,13 @@ describe("a handler that fails", () => {
     // look untouched forever.
     expect(row?.claimedUntil).toBeNull();
     expect(row?.availableAt.getTime()).toBeGreaterThan(Date.now() - 2_000);
+
+    // Retire the intentionally failing test event once its retry state has been
+    // asserted so its backoff expiry cannot leak into later queue-empty checks.
+    await owner.$executeRawUnsafe(
+      `delete from outbox.events where id = $1::uuid`,
+      eventId,
+    );
   });
 
   it("gives up after the attempt cap and leaves the event dead, not deleted", async () => {

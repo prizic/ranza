@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { saveEvidence } from "./evidence";
 import { psql } from "./local-database";
 import path from "node:path";
 
@@ -187,7 +188,7 @@ test("a choice about every Property is asked about first, and nothing is saved u
   await expect(dialog).toContainText(
     "The Organization's default for Check rooms after cleaning changes from “Off” to “On”.",
   );
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "every-property-confirm.png"),
   });
   await dialog.getByRole("button", { name: "Keep editing" }).click();
@@ -212,10 +213,11 @@ test("a time zone is found by its country, and named in the reader's language", 
   await page.getByRole("combobox", { name: "Time zone" }).click();
   const search = page.getByPlaceholder("Search time zones");
   await search.fill("Turkey");
-  await expect(page.getByRole("option")).toHaveCount(1);
-  await expect(page.getByRole("option")).toContainText("Istanbul, Türkiye");
+  const options = page.getByRole("listbox").getByRole("option");
+  await expect(options).toHaveCount(1);
+  await expect(options).toContainText("Istanbul, Türkiye");
   await search.fill("Los Angeles");
-  await expect(page.getByRole("option").first()).toContainText("Los Angeles");
+  await expect(options.first()).toContainText("Los Angeles");
   await page.keyboard.press("Escape");
 
   await page.goto(`/ar/configuration?property=${propertyId}`);
@@ -267,7 +269,7 @@ test("the section list follows the page on a phone, and the page does not scroll
   const box = await nav.boundingBox();
   expect(box!.y).toBeGreaterThanOrEqual(0);
   expect(box!.y).toBeLessThan(140);
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "section-list-375.png"),
   });
 
@@ -295,7 +297,7 @@ test("the currency says it is chosen for good before it is chosen, and the modul
   const modules = page.locator("#modules details");
   await expect(modules).not.toHaveAttribute("open", "");
   await page.locator("#time").scrollIntoViewIfNeeded();
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(SCREENSHOTS, "configuration-desktop.png"),
   });
 });

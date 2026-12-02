@@ -18,6 +18,8 @@ process.env.BETTER_AUTH_SECRET ??= "readiness-suite-secret-0123456789abcdef";
 
 vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
 vi.mock("../../apps/guest-portal/node_modules/server-only", () => ({}));
+vi.mock("../../apps/control-plane/node_modules/server-only", () => ({}));
+vi.mock("../../apps/storefront/node_modules/server-only", () => ({}));
 
 const workspace = {
   name: "operator-workspace",
@@ -34,6 +36,20 @@ const portal = {
   ready: await import("../../apps/guest-portal/src/app/api/ready/route"),
   probes: await import("../../apps/guest-portal/src/server/probes"),
   composition: await import("../../apps/guest-portal/src/server/composition"),
+};
+const controlPlane = {
+  name: "control-plane",
+  health: await import("../../apps/control-plane/src/app/api/health/route"),
+  ready: await import("../../apps/control-plane/src/app/api/ready/route"),
+  probes: await import("../../apps/control-plane/src/server/probes"),
+  composition: await import("../../apps/control-plane/src/server/composition"),
+};
+const storefront = {
+  name: "storefront",
+  health: await import("../../apps/storefront/src/app/api/health/route"),
+  ready: await import("../../apps/storefront/src/app/api/ready/route"),
+  probes: await import("../../apps/storefront/src/server/probes"),
+  composition: await import("../../apps/storefront/src/server/composition"),
 };
 
 /** Nothing listens here, so a connection is refused at once. */
@@ -64,6 +80,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await workspace.composition.disconnectComposition();
   await portal.composition.disconnectComposition();
+  await controlPlane.composition.disconnectComposition();
+  await storefront.composition.disconnectComposition();
 });
 
 describe.each([workspace, portal])("$name", (host) => {
@@ -243,5 +261,75 @@ describe("what the pool does when asked to stop", () => {
     await expect(
       workspace.composition.disconnectComposition(),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("control-plane", () => {
+  it("answers 200 on /api/health without touching a database", async () => {
+    const response = await withEnv(
+      { CONTROL_PLANE_DATABASE_URL: NOWHERE, AUTH_DATABASE_URL: NOWHERE },
+      async () => controlPlane.health.GET(ask("/api/health")),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({
+      application: "control-plane",
+      status: "ok",
+    });
+  });
+
+  it("answers 200 on /api/ready when controlPlaneDb and authDb answer, and 503 with scrubbing when either fails", async () => {
+    const ok = await controlPlane.ready.GET(ask("/api/ready"));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({
+      application: "control-plane",
+      status: "ready",
+      checks: { controlPlaneDb: { ok: true }, authDb: { ok: true } },
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await controlPlane.composition.disconnectComposition();
+    const failed = await withEnv({ CONTROL_PLANE_DATABASE_URL: NOWHERE }, () =>
+      controlPlane.ready.GET(ask("/api/ready")),
+    );
+    expect(failed.status).toBe(503);
+    const body = await failed.json();
+    expect(body.checks.controlPlaneDb.ok).toBe(false);
+    expect(body.checks.authDb.ok).toBe(true);
+    expect(JSON.stringify(body)).not.toContain("a-secret-password");
+  });
+});
+
+describe("storefront", () => {
+  it("answers 200 on /api/health without touching a database", async () => {
+    const response = await withEnv({ DATABASE_URL: NOWHERE }, async () =>
+      storefront.health.GET(ask("/api/health")),
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toMatchObject({
+      application: "storefront",
+      status: "ok",
+    });
+  });
+
+  it("answers 200 on /api/ready when tenantDb answers, and 503 with scrubbing when unreachable", async () => {
+    const ok = await storefront.ready.GET(ask("/api/ready"));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({
+      application: "storefront",
+      status: "ready",
+      checks: { tenantDb: { ok: true } },
+    });
+
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await storefront.composition.disconnectComposition();
+    const failed = await withEnv({ DATABASE_URL: NOWHERE }, () =>
+      storefront.ready.GET(ask("/api/ready")),
+    );
+    expect(failed.status).toBe(503);
+    const body = await failed.json();
+    expect(body.checks.tenantDb.ok).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("a-secret-password");
   });
 });

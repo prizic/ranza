@@ -422,7 +422,9 @@ test.describe("Reservations take a booking and read one (RANZ-58)", () => {
     });
     await suggestion.click();
     await expect(dialog.getByLabel("Email")).toHaveValue(email);
-    await expect(dialog.getByLabel("Phone")).toHaveValue(`+90 ${number}`);
+    await expect(
+      dialog.getByRole("textbox", { name: "Telephone" }),
+    ).toHaveValue(`+90 ${number}`);
 
     // A number of the same Guest, typed by its digits, finds them too.
     await dialog.getByLabel("Guest name").fill(number);
@@ -475,7 +477,7 @@ test.describe("Reservations take a booking and read one (RANZ-58)", () => {
     await page.getByRole("button", { name: "New reservation" }).click();
     const dialog = page.getByRole("dialog", { name: "New reservation" });
 
-    const phone = dialog.getByLabel("Phone");
+    const phone = dialog.getByRole("textbox", { name: "Telephone" });
     await phone.fill("abc");
     expect(
       await phone.evaluate((el: HTMLInputElement) => el.validationMessage),

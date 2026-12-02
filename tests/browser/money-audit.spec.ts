@@ -180,6 +180,8 @@ test.describe("what guests owe (FINANCE-01, 05, 08, 12)", () => {
     await expect(
       page.getByRole("row").filter({ hasText: "Minibar" }),
     ).toContainText("TRY 1,250.00");
+    await expect(page.locator("#charge-description")).toHaveValue("");
+    await expect(page.locator("#charge-amount")).toHaveValue("");
 
     await page.goto(`/ar/finance?property=${propertyId}&folio=${folio}`);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");

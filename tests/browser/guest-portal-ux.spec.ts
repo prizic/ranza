@@ -143,7 +143,7 @@ test("a Guest sees the stay they are in first, read in plain words, and a finish
   await signInToThePortal(page, email);
 
   await expect(page).toHaveTitle("My stay · Ranza");
-  const sections = page.locator("section");
+  const sections = page.locator("main > section");
   await expect(sections).toHaveCount(2);
   // GP-07: where they are now comes first, and the booking after it is set apart.
   await expect(sections.first()).toContainText("Staying now");

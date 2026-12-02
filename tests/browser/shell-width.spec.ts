@@ -3,7 +3,12 @@ import path from "node:path";
 import { expect, type Page } from "@playwright/test";
 import { test } from "./hydration";
 
-import { aGuestInHouse, signIn, testProperty } from "./front-desk";
+import {
+  aGuestInHouse,
+  anArrivalToday,
+  signIn,
+  testProperty,
+} from "./front-desk";
 
 const EVIDENCE = path.resolve(
   __dirname,
@@ -27,6 +32,12 @@ async function sidebarWidth(page: Page): Promise<number> {
 
 const FOLDED = 112;
 const OPEN = 200;
+
+// Ensure the shared Property has at least one room and one booking so this
+// spec does not rely on an earlier spec when executed in an isolated shard.
+test.beforeAll(() => {
+  anArrivalToday(testProperty());
+});
 
 test("the sidebar starts folded on a tablet, opens on request and stays as chosen", async ({
   page,

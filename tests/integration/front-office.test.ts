@@ -20,6 +20,7 @@ import {
   CheckOutError,
   createReservationsModule,
   EarlyDepartureError,
+  ExistingGuestMatchError,
   ReservationEndError,
   ReservationPeriodError,
   ReservationReasonError,
@@ -1333,22 +1334,41 @@ describe("taking a booking", () => {
   });
 
   it("books the same person again rather than opening a second record", async () => {
-    const again = await reservations.createReservation(MEMBER, {
+    const startsOn = await propertyDay(30);
+    const details = {
       propertyId: PROPERTY,
       accommodationUnitId: BOOKED_AGAIN,
-      // A different spelling of the name and the same address. Blueprint 18.7
-      // forbids merging ambiguous people automatically; an exact address is not
-      // ambiguous, and the profile is left exactly as it was.
+      // A different spelling of the name with the same address pauses for
+      // confirmation (blueprint 18.7, ADR 0071), and confirming with
+      // `existingGuestId` reuses that profile untouched.
       guestName: "N. Muhiddin",
       guestEmail: "nezihe@example.test",
       guestPhone: null,
-      stayType: "resident",
+      stayType: "resident" as const,
       quotedRateMinor: null,
       quotedCurrency: null,
-      startsOn: await propertyDay(30),
+      startsOn,
       endsOn: null,
+    };
+
+    let matchedGuestId = "";
+    try {
+      await reservations.createReservation(MEMBER, details);
+      throw new Error("expected ExistingGuestMatchError");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ExistingGuestMatchError);
+      const match = (error as ExistingGuestMatchError).existingGuestMatch;
+      expect(match.fullName).toBe("Nezihe Muhiddin");
+      expect(match.differs).toEqual(["name"]);
+      matchedGuestId = match.guestId;
+    }
+
+    const again = await reservations.createReservation(MEMBER, {
+      ...details,
+      existingGuestId: matchedGuestId,
     });
     expect(again.guestCreated).toBe(false);
+    expect(again.guestId).toBe(matchedGuestId);
 
     const [guest] = await owner.$queryRawUnsafe<{ fullName: string }[]>(
       `select full_name as "fullName" from public.guests where id = $1::uuid`,

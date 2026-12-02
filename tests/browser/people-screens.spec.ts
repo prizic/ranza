@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { saveEvidence } from "./evidence";
 import path from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
+import { PERMISSION_SECTIONS } from "../../apps/operator-workspace/src/features/staff/labels";
 import { psql } from "./local-database";
 import { signIn, testProperty } from "./front-desk";
 
@@ -69,7 +71,9 @@ test("removing access asks first, names the consequence, and can be taken back",
   await expect(dialog).toContainText("Every session they hold ends at once");
   await expect(dialog).toContainText("Nothing is deleted");
   await expect(dialog).toContainText("You can undo this for 24 hours");
-  await dialog.screenshot({ path: path.join(EVIDENCE, "remove-access.png") });
+  await saveEvidence(dialog, {
+    path: path.join(EVIDENCE, "remove-access.png"),
+  });
 
   // Cancelling changes nothing.
   await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -155,7 +159,9 @@ test("a lost link is renewed, and the old one stops working", async ({
   await expect(dialog).toContainText("The old link stops working at once");
   await dialog.getByRole("button", { name: "Make new link" }).click();
   await expect(dialog.getByTestId("invitation-link")).toBeVisible();
-  await expect(dialog).toContainText("No email was sent");
+  await expect(dialog).toContainText(
+    `The link is also being emailed to ${colleague}.`,
+  );
   await dialog.getByRole("button", { name: "Done" }).click();
 
   expect(
@@ -208,7 +214,7 @@ test("on a phone the roster's actions are in reach, and Arabic mirrors", async (
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({ path: path.join(EVIDENCE, "roster-375.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "roster-375.png") });
 
   await page.goto(`/ar/people?property=${propertyId}`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
@@ -256,7 +262,10 @@ test("role ticks are saved together, after saying who is signed out", async ({
   expect(everything).toBeGreaterThan(30);
   await page.getByTestId("permission-section-filter").click();
   await page.getByRole("option", { name: "Money" }).click();
-  await expect(rows).toHaveCount(6);
+  const moneyCount = PERMISSION_SECTIONS.find(
+    (section) => section.key === "money",
+  )!.permissions.length;
+  await expect(rows).toHaveCount(moneyCount);
   await expect(page.getByTestId("permission-row").first()).toContainText(
     "Also shows revenue and balances",
   );
@@ -288,7 +297,7 @@ test("role ticks are saved together, after saying who is signed out", async ({
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(roleName);
   await expect(dialog).toContainText("1 person holds them");
-  await dialog.screenshot({
+  await saveEvidence(dialog, {
     path: path.join(EVIDENCE, "save-role-changes.png"),
   });
   await dialog.getByRole("button", { name: "Save changes" }).click();
@@ -317,7 +326,7 @@ test("role ticks are saved together, after saying who is signed out", async ({
   await expect(held.getByRole("button", { name: "Stop offering" })).toHaveCount(
     0,
   );
-  await page.screenshot({ path: path.join(EVIDENCE, "roles-grid.png") });
+  await saveEvidence(page, { path: path.join(EVIDENCE, "roles-grid.png") });
 });
 
 /**

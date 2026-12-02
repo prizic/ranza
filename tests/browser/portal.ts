@@ -121,13 +121,16 @@ export async function signInToThePortal(
 /** The Organization with no colour and no logo, which is every Organization at the start. */
 export function clearTheBrand(organizationId: string): void {
   psql(
-    `update public.organization_brands set primary_color = null
+    `update public.organization_brands
+        set primary_color = null, brand_name = null, typography_preset = 'geist',
+            email_sender_name = null, email_sender_address = null,
+            terminology_json = '{}'::jsonb
       where organization_id = '${organizationId}'`,
   );
   psql(
     `update public.organization_brand_logos
-        set content = null, content_type = null, content_hash = null,
-            size_bytes = null, width = null, height = null
+        set content = null, file_object_id = null, content_type = null,
+            content_hash = null, size_bytes = null, width = null, height = null
       where organization_id = '${organizationId}'`,
   );
 }
@@ -147,14 +150,15 @@ export function brandTheOrganization(
   psql(
     `with bytes as (select decode('${logo.toString("base64")}', 'base64') as content)
      insert into public.organization_brand_logos
-       (organization_id, content, content_type, content_hash, size_bytes,
-        width, height, updated_by)
-     select '${organizationId}', content, 'image/png',
+       (organization_id, content, file_object_id, content_type, content_hash,
+        size_bytes, width, height, updated_by)
+     select '${organizationId}', content, null, 'image/png',
             encode(sha256(content), 'hex'), octet_length(content), 320, 160,
             ${owner}
        from bytes
      on conflict (organization_id) do update
-       set content = excluded.content, content_type = excluded.content_type,
+       set content = excluded.content, file_object_id = null,
+           content_type = excluded.content_type,
            content_hash = excluded.content_hash,
            size_bytes = excluded.size_bytes, width = excluded.width,
            height = excluded.height`,

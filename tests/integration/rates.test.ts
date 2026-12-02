@@ -134,9 +134,11 @@ describe("the permission the price list needs", () => {
       // holds; a permission the database has and the list lacks — rates.manage
       // was one — cannot be put in a role from the screen (RT-S1-08).
       const rows = await owner.$queryRawUnsafe<{ key: string }[]>(
-        "select key from public.staff_permissions order by key",
+        'select key from public.staff_permissions order by key collate "C"',
       );
-      expect([...PERMISSION_CATALOGUE].sort()).toEqual(rows.map((r) => r.key));
+      expect([...PERMISSION_CATALOGUE].sort()).toEqual(
+        rows.map((r) => r.key).sort(),
+      );
     },
     DATABASE_BUDGET_MS,
   );

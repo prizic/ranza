@@ -3,7 +3,12 @@ import path from "node:path";
 import { expect } from "@playwright/test";
 import { test } from "./hydration";
 
-import { OWNER_EMAIL, signIn, testProperty } from "./front-desk";
+import {
+  anArrivalToday,
+  OWNER_EMAIL,
+  signIn,
+  testProperty,
+} from "./front-desk";
 import { psql } from "./local-database";
 import { PORTAL_URL, theOrganization } from "./portal";
 import { messages } from "../../apps/operator-workspace/src/messages";
@@ -158,21 +163,11 @@ test("WL-S3-21: the Reservations tab follows the address in both directions", as
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
-  // The seeded Property with bookings on its list: the tabs are offered only
-  // where there is something to narrow.
-  const withBookings = psql(
-    `select property.id from public.properties as property
-       join public.reservations as reservation
-         on reservation.property_id = property.id
-      where exists (
-        select 1 from public.property_assignments as assignment
-          join public.users as member on member.id = assignment.user_id
-         where assignment.property_id = property.id
-           and lower(member.email) = lower('${OWNER_EMAIL}'))
-      group by property.id
-      order by count(*) desc limit 1`,
-  );
-  const base = `/en/reservations?property=${withBookings}`;
+  // Ensure a booking exists at the tests' Property so this test does not
+  // depend on an earlier spec having created one when run in its own shard.
+  const propertyId = testProperty();
+  anArrivalToday(propertyId);
+  const base = `/en/reservations?property=${propertyId}`;
   const arriving = page.getByRole("tab", {
     name: messages.en.reservationsTab.arriving,
   });

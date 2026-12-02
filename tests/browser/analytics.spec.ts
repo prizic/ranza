@@ -435,12 +435,16 @@ test("a reader without finance.manage_folio sees the nights and no money anywher
   await expect(headline(page, words.occupancy)).toContainText(
     "9 occupied ÷ 84 available nights",
   );
-  await expect(page.getByRole("status")).toContainText(
-    messages.en.analytics.financialsMaskedNotice,
-  );
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: messages.en.analytics.financialsMaskedNotice }),
+  ).toBeVisible();
   await expect(page.locator("[data-figure]")).toHaveCount(1);
   await expect(main).not.toContainText("TRY");
-  await expect(main).not.toContainText(words.revenueCol);
+  await expect(
+    page.getByRole("columnheader", { name: words.revenueCol }),
+  ).toHaveCount(0);
   await expect(section(page, words.nights)).toContainText("Guest nights");
   await expect(section(page, words.uncharged)).toContainText(
     "Resident Stay, not charged by the night",

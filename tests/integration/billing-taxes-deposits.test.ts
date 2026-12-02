@@ -27,7 +27,7 @@ import {
 import { createReservationsModule } from "../../packages/ranza/reservations/src";
 import { forgetStayHistory } from "./stay-history";
 
-const fixture = billingFixtureIds("d7", 16);
+const fixture = billingFixtureIds("b7", 16);
 const { managerId, deskId, outsiderId, propertyId, organizationId } = fixture;
 
 const prisma = createPrismaClient(process.env.DATABASE_URL!);

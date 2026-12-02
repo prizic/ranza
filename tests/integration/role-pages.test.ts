@@ -41,6 +41,7 @@ const GATED = ALL_SCREENS.filter(
 
 const FRONT_OFFICE = [
   "reservations",
+  "guests",
   "room-calendar",
   "rooms",
   "arrivals",

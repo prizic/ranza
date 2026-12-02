@@ -75,6 +75,15 @@ function paymentsAndDistributionAt(propertyId: string): void {
 const distributionUrl = (propertyId: string, locale = "en", query = "") =>
   `/${locale}/distribution?property=${propertyId}${query}`;
 
+// Leave the shared test Property without a list price, as `rates.spec.ts`
+// expects to find it.
+test.afterAll(() => {
+  psql(
+    `update public.property_rates set amount_minor = null
+      where property_id = '${testProperty()}' and unit_type = 'room' and room_capacity is null`,
+  );
+});
+
 test("every view opens in every language, mirrors in Arabic and has its way back", async ({
   page,
 }) => {
@@ -165,9 +174,14 @@ test("a plan is made, priced by the live calculator, and a stop-sell turns the s
   ).toBeVisible();
 
   await page.goto(distributionUrl(property));
+  await page.waitForLoadState("networkidle");
   const again = page.getByRole("region", { name: words.calculator.title });
-  await again.getByLabel(words.calculator.checkIn).fill(checkInDay);
-  await again.getByLabel(words.calculator.checkOut).fill(checkOutDay);
+  const checkInInput = again.getByLabel(words.calculator.checkIn);
+  const checkOutInput = again.getByLabel(words.calculator.checkOut);
+  await checkInInput.fill(checkInDay);
+  await expect(checkInInput).toHaveValue(checkInDay);
+  await checkOutInput.fill(checkOutDay);
+  await expect(checkOutInput).toHaveValue(checkOutDay);
   await expect(again).toContainText(words.calculator.notBookable);
   await expect(again).toContainText(checkInDay);
 });

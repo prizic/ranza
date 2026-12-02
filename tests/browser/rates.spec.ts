@@ -23,6 +23,10 @@ let propertyId = "";
 
 test.beforeAll(() => {
   propertyId = testProperty();
+  psql(
+    `update public.property_rates set amount_minor = null
+      where property_id = '${propertyId}'`,
+  );
 });
 
 test.afterEach(() => {

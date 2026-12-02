@@ -35,9 +35,13 @@ const SECRET =
   process.env.BETTER_AUTH_SECRET ?? "test-secret-not-used-in-production";
 
 const owner = createPrismaClient(process.env.DIRECT_URL!);
-const controlPlaneDb = createPrismaClient(
-  process.env.CONTROL_PLANE_DATABASE_URL!,
-);
+const controlPlaneUrl = process.env.CONTROL_PLANE_DATABASE_URL;
+if (!controlPlaneUrl) {
+  throw new Error(
+    "CONTROL_PLANE_DATABASE_URL must be set to run control-plane.test.ts",
+  );
+}
+const controlPlaneDb = createPrismaClient(controlPlaneUrl);
 const tenantDb = createPrismaClient(process.env.DATABASE_URL!);
 const authDb = createPrismaClient(process.env.AUTH_DATABASE_URL!);
 const controlPlane = createControlPlaneModule({ db: controlPlaneDb });

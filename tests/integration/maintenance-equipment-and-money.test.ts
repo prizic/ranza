@@ -31,16 +31,16 @@ import { forgetStayHistory } from "./stay-history";
 // Ids of its own: today.test.ts seeds the de000000 Organization and leaves an
 // assignment and settings in it, which this suite's clean-up of that
 // Organization's Properties was refused by when the two shared it.
-const ORG = "e9000002-0000-4000-8000-000000000001";
-const PROPERTY = "e9000003-0000-4000-8000-000000000001";
-const NO_BILLING = "e9000003-0000-4000-8000-000000000002";
-const MANAGER = "e9000001-0000-4000-8000-000000000001";
-const DESK = "e9000001-0000-4000-8000-000000000002";
+const ORG = "be000002-0000-4000-8000-000000000001";
+const PROPERTY = "be000003-0000-4000-8000-000000000001";
+const NO_BILLING = "be000003-0000-4000-8000-000000000002";
+const MANAGER = "be000001-0000-4000-8000-000000000001";
+const DESK = "be000001-0000-4000-8000-000000000002";
 /** Works the board and does not keep the register: a role of the Organization's own. */
-const TECHNICIAN = "e9000001-0000-4000-8000-000000000003";
+const TECHNICIAN = "be000001-0000-4000-8000-000000000003";
 
 const unit = (n: number) =>
-  `e9000004-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
+  `be000004-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const ROOM = unit(1);
 const SHARED_ROOM = unit(2);
 const SHARED_BED = unit(3);

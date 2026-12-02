@@ -115,7 +115,9 @@ test("an administrator invites a colleague and is given the link to pass on", as
   const link = dialog.getByTestId("invitation-link");
   await expect(link).toBeVisible();
   await expect(link).toHaveValue(/\/en\/accept-invitation\?token=[\w-]{43}$/);
-  await expect(dialog).toContainText("No email was sent");
+  await expect(dialog).toContainText(
+    `The link is also being emailed to ${email}.`,
+  );
 
   await page.reload();
 

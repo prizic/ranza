@@ -279,14 +279,15 @@ test("on a phone the Guest Experience tabs share the width, and all three are wh
   await signIn(page);
   await page.goto(`/en/guest-experience?property=${propertyId}`);
 
-  const tabs = page.getByRole("tab");
+  const panel = page.getByRole("tabpanel");
+  const list = panel.getByRole("tablist");
+  const tabs = list.getByRole("tab");
   await expect(tabs).toHaveCount(3);
   for (const index of [0, 1, 2]) {
     const box = (await tabs.nth(index).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(375);
   }
-  const list = page.getByRole("tablist");
   expect(
     await list.evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true);
@@ -295,8 +296,8 @@ test("on a phone the Guest Experience tabs share the width, and all three are wh
   });
 
   await page.goto(`/ar/guest-experience?property=${propertyId}`);
-  await expect(page.getByRole("tab")).toHaveCount(3);
-  const arabic = page.getByRole("tablist");
+  const arabic = page.getByRole("tabpanel").getByRole("tablist");
+  await expect(arabic.getByRole("tab")).toHaveCount(3);
   expect(
     await arabic.evaluate((node) => node.scrollWidth <= node.clientWidth),
   ).toBe(true);

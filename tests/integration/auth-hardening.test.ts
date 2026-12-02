@@ -16,6 +16,11 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createPrismaClient } from "../../packages/db/src";
 
+// Both hosts refuse to compose without an auth secret; this suite exercises the
+// authentication policy controls, so it brings a throwaway secret when none is
+// exported (same convention as readiness.test.ts and control-plane.test.ts).
+process.env.BETTER_AUTH_SECRET ??= "auth-hardening-suite-secret-0123456789";
+
 vi.mock("../../apps/operator-workspace/node_modules/server-only", () => ({}));
 vi.mock("../../apps/guest-portal/node_modules/server-only", () => ({}));
 

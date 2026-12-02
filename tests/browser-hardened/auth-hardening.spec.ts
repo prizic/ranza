@@ -167,7 +167,7 @@ test("OA-DIFF-01, OA-NB-04: an Owner without a second factor is sent to enrol, s
   // Every page sends them to enrol, with the reason.
   await page.goto("/en/today");
   await expect(page).toHaveURL(/\/en\/security\?required=1/);
-  const alert = page.getByRole("alert");
+  const alert = page.locator("main").getByRole("alert");
   await expect(alert).toContainText(en.mfaRequiredTitle);
 
   // Every API route refuses them, and says why: 403, where a signed-out visitor

@@ -16,7 +16,7 @@
  * idempotent.
  */
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   addMonths,
   nextMonthlyDay,
@@ -64,6 +64,9 @@ const sweeper = createImportSweeper({ db: worker });
 const poster = createInstalmentPoster({ db: worker });
 
 const unreported: unknown[] = [];
+beforeEach(() => {
+  unreported.length = 0;
+});
 /** The run as the application composes it, with any part replaced. */
 const runWith = (replaced: Partial<ImportRunDeps> = {}) =>
   createImportRun({

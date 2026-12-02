@@ -1,4 +1,5 @@
 import path from "node:path";
+import { saveEvidence } from "./evidence";
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -214,7 +215,7 @@ test("a dormitory's Today answers by block, shows what is open, and draws no emp
     open.getByRole("link", { name: "1 open maintenance request" }),
   ).toBeVisible();
   await expectNoChipClipped(page, "Rooms");
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "timeline-en.png"),
     fullPage: true,
   });
@@ -227,11 +228,12 @@ test("a dormitory's Today answers by block, shows what is open, and draws no emp
         (link) => link.getAttribute("href")?.split("?")[0]?.split("/")[2],
       ),
     );
-  expect(rail.slice(0, 10)).toEqual([
+  expect(rail.slice(0, 11)).toEqual([
     "today",
     "rooms",
     "room-calendar",
     "reservations",
+    "guests",
     "arrivals",
     "departures",
     "guest-experience",
@@ -285,7 +287,7 @@ test("the dormitory's Today reads in Turkish and in Arabic, mirrored", async ({
     page.getByRole("region", { name: "Talepler ve bakım" }),
   ).toBeVisible();
   await expectNoChipClipped(page, "Odalar");
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "timeline-tr.png"),
     fullPage: true,
   });
@@ -299,7 +301,7 @@ test("the dormitory's Today reads in Turkish and in Arabic, mirrored", async ({
     page.getByRole("region", { name: "الطلبات والصيانة" }),
   ).toBeVisible();
   await expectNoChipClipped(page, "الغرف");
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "timeline-ar.png"),
     fullPage: true,
   });
@@ -315,7 +317,7 @@ test("the dormitory's Today reads in Turkish and in Arabic, mirrored", async ({
   await expect(page.getByRole("link", { name: /^Checked in\b/ })).toHaveCount(
     0,
   );
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "overview-en.png"),
     fullPage: true,
   });
@@ -375,9 +377,10 @@ test("a hotel keeps the Today and the rail it had", async ({ page }) => {
         (link) => link.getAttribute("href")?.split("?")[0]?.split("/")[2],
       ),
     );
-  expect(rail.slice(0, 7)).toEqual([
+  expect(rail.slice(0, 8)).toEqual([
     "today",
     "reservations",
+    "guests",
     "room-calendar",
     "rooms",
     "arrivals",
@@ -511,7 +514,7 @@ test("the Residents' standing: tonight's roll call and the instalments overdue, 
   });
   await expect(figure).toContainText("2 instalments");
   await expect(figure).toContainText(/8[.,]000/);
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "standing-timeline-en.png"),
     fullPage: true,
   });
@@ -571,7 +574,7 @@ test("the Residents' standing reads in Turkish and Arabic, mirrored, on the over
     page.getByRole("region", { name: "Geciken taksitler" }),
   ).toBeVisible();
   await expectNoChipClipped(page, "Odalar");
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "standing-timeline-tr.png"),
     fullPage: true,
   });
@@ -585,7 +588,7 @@ test("the Residents' standing reads in Turkish and Arabic, mirrored, on the over
     page.getByRole("region", { name: "أقساط متأخرة" }),
   ).toBeVisible();
   await expectNoChipClipped(page, "الغرف");
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "standing-timeline-ar.png"),
     fullPage: true,
   });
@@ -598,7 +601,7 @@ test("the Residents' standing reads in Turkish and Arabic, mirrored, on the over
   await expect(
     page.getByRole("region", { name: "Instalments overdue" }),
   ).toBeVisible();
-  await page.screenshot({
+  await saveEvidence(page, {
     path: path.join(EVIDENCE, "standing-overview-en.png"),
     fullPage: true,
   });

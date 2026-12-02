@@ -23,5 +23,14 @@ export async function forgetStayHistory(
     owner.$executeRawUnsafe(
       `delete from public.stay_status_history where organization_id in (${list})`,
     ),
+    // Deleting Stays and Folio lines without removing their outbox events leaves
+    // orphaned `folio.line_posted` rows behind that fail and back off forever
+    // when later outbox/ledger suites drain the shared queue.
+    owner.$executeRawUnsafe(
+      `delete from outbox.deliveries where event_id in (select id from outbox.events where organization_id in (${list}))`,
+    ),
+    owner.$executeRawUnsafe(
+      `delete from outbox.events where organization_id in (${list})`,
+    ),
   ]);
 }

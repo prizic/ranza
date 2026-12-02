@@ -1,100 +1,26 @@
 import path from "node:path";
 
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { test } from "./hydration";
 
-import { aStaffMember, signIn } from "./front-desk";
 import { psql } from "./local-database";
-import {
-  aResident,
-  PORTAL_URL,
-  signInToThePortal,
-  theOrganization,
-} from "./portal";
+import { aResident, PORTAL_URL, signInToThePortal } from "./portal";
 
 /**
- * The Portal, the sign-in pages and the placeholder screens of the 2026-10-24
- * UX audit (PORTAL-01 to PORTAL-09).
+ * The Portal and sign-in checks from the 2026-10-24 UX audit (PORTAL-04 to
+ * PORTAL-09).
  *
- * Nothing here depends on another spec's rows: the Property the Planned
- * screens are opened at, the Owner and the Resident are all made by the test
- * that uses them, and nothing reads the clock.
+ * Nothing here depends on another spec's rows: every Resident is made by the
+ * test that uses them, and nothing reads the clock. The former Planned-screen
+ * and pre-recovery forgotten-password checks were retired once every Workspace
+ * destination shipped (ADR 0077) and real password recovery landed (ADR 0069,
+ * covered by `guest-portal-ux.spec.ts` and `password-reset.spec.ts`).
  */
 
 const EVIDENCE = path.resolve(
   __dirname,
   "../../docs/evidence/ux-audit-2026-10-24/portal-placeholders",
 );
-
-/**
- * A Property with Food and Beverage and Inventory switched on. Every
- * destination is built now (Food and Beverage was the last Planned one, ADR
- * 0077), so what is asserted here is the absence of "Soon". Given only those
- * two, an Owner there reaches few enough pages to be offered chips across the
- * top; given the front office's work as well, the same Owner has a sidebar.
- */
-function aPropertyWithPlannedScreens(layout: "chips" | "sidebar"): string {
-  const name =
-    layout === "chips"
-      ? "E2E Planned Screens"
-      : "E2E Planned Screens (sidebar)";
-  const capabilities =
-    layout === "chips"
-      ? ["today", "food_and_beverage", "inventory"]
-      : [
-          "today",
-          "food_and_beverage",
-          "inventory",
-          "front_desk",
-          "housekeeping",
-          "maintenance",
-          "finance",
-          "configuration",
-        ];
-  const organizationId = theOrganization();
-  psql(
-    `insert into public.entitlements (organization_id, module_key, status)
-     select '${organizationId}', module, 'active'
-       from unnest(array['food_and_beverage', 'inventory']) as module
-     on conflict (organization_id, module_key) do nothing`,
-  );
-  const propertyId = psql(
-    `with existing as (
-       select id from public.properties
-        where organization_id = '${organizationId}' and name = '${name}'
-     ), created as (
-       insert into public.properties (organization_id, name)
-       select '${organizationId}', '${name}'
-        where not exists (select 1 from existing)
-       returning id
-     ), target as (
-       select id from existing union all select id from created
-     ), capability as (
-       insert into public.property_capabilities
-         (property_id, organization_id, capability_key, enabled)
-       select target.id, '${organizationId}', wanted.key, true
-         from target,
-              unnest(array[${capabilities.map((key) => `'${key}'`).join(", ")}]) as wanted (key)
-        where not exists (
-          select 1 from public.property_capabilities as held
-           where held.property_id = target.id and held.capability_key = wanted.key
-        )
-     )
-     select id from target`,
-  );
-  expect(propertyId).toMatch(/^[0-9a-f-]{36}$/);
-  return propertyId;
-}
-
-async function anOwnerOf(
-  page: Page,
-  request: Parameters<typeof aStaffMember>[0],
-  baseURL: string,
-  propertyId: string,
-): Promise<void> {
-  const { email } = await aStaffMember(request, baseURL, propertyId, "owner");
-  await signIn(page, email);
-}
 
 test("the Workspace sign-in says who can help with a password, in every language", async ({
   page,
@@ -122,106 +48,6 @@ test("the Workspace sign-in says who can help with a password, in every language
   await page.screenshot({
     path: path.join(EVIDENCE, "workspace-sign-in-ar.png"),
   });
-});
-
-test("Food and Beverage opens as a built screen, with a way back to Today, in every language", async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const propertyId = aPropertyWithPlannedScreens("chips");
-  await anOwnerOf(page, request, baseURL!, propertyId);
-
-  await page.goto(`/en/food-and-beverage?property=${propertyId}`);
-  const main = page.locator("main");
-  await expect(main.getByRole("tab", { name: "Orders" })).toBeVisible();
-  await expect(main).not.toContainText("Coming later");
-  await expect(main).not.toContainText("Not available yet.");
-  await expect(main.locator("a[href*='github']")).toHaveCount(0);
-  await page.screenshot({
-    path: path.join(EVIDENCE, "food-and-beverage-en.png"),
-  });
-
-  await page.getByRole("link", { name: "Back" }).first().click();
-  await expect(page).toHaveURL(
-    new RegExp(`/en/today\\?property=${propertyId}`),
-  );
-
-  const tab = { tr: "Siparişler", ar: "الطلبات" } as const;
-  for (const [locale, name] of Object.entries(tab)) {
-    await page.goto(`/${locale}/food-and-beverage?property=${propertyId}`);
-    await expect(main.getByRole("tab", { name })).toBeVisible();
-    await expect(main).not.toContainText("Henüz kullanılamıyor.");
-  }
-  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await page.screenshot({
-    path: path.join(EVIDENCE, "food-and-beverage-ar.png"),
-  });
-});
-
-test("the sidebar marks no destination as coming soon once every one is built", async ({
-  page,
-  request,
-  baseURL,
-}) => {
-  test.setTimeout(240_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-
-  const sidebar = aPropertyWithPlannedScreens("sidebar");
-  await anOwnerOf(page, request, baseURL!, sidebar);
-  await page.goto(`/en/today?property=${sidebar}`);
-  const rail = page.locator("aside nav");
-  await expect(
-    rail.getByRole("link", { name: /Food & Beverage/ }),
-    "Food and Beverage is built, so it carries no mark",
-  ).not.toContainText("Soon");
-  await expect(
-    rail.getByRole("link", { name: /Inventory/ }),
-    "Inventory is built, so it carries no mark",
-  ).not.toContainText("Soon");
-  await expect(
-    rail.getByRole("link", { name: /^Finance/ }),
-    "a built destination carries no mark",
-  ).not.toContainText("Soon");
-  await page.screenshot({ path: path.join(EVIDENCE, "rail-built-en.png") });
-
-  await page.goto(`/ar/today?property=${sidebar}`);
-  await expect(
-    page.locator("aside nav").getByRole("link", { name: /الأطعمة والمشروبات/ }),
-  ).not.toContainText("قريبًا");
-});
-
-test("the Portal sign-in answers a forgotten password where the Guest is, with no link to a page that says it again", async ({
-  page,
-}) => {
-  await page.goto(`${PORTAL_URL}/en/sign-in`);
-  await expect(
-    page.getByText(
-      "No account, or forgot your password? Ask the front desk at your property.",
-    ),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Forgot your password?" }),
-  ).toHaveCount(0);
-  await expect(page.locator("main a")).toHaveCount(0);
-
-  await page.goto(`${PORTAL_URL}/ar/sign-in`);
-  await expect(
-    page.getByText(
-      "ليس لديك حساب أو نسيت كلمة المرور؟ اطلب المساعدة من مكتب الاستقبال في منشأتك.",
-    ),
-  ).toBeVisible();
-  await expect(page.locator("main")).toHaveCSS("opacity", "1");
-  await page.screenshot({ path: path.join(EVIDENCE, "portal-sign-in-ar.png") });
-
-  // The address a bookmark or a mail would carry still lands somewhere useful.
-  const response = await page.goto(`${PORTAL_URL}/en/forgot-password`);
-  expect(response?.status()).toBe(200);
-  await expect(
-    page.getByRole("heading", { name: "Getting back in" }),
-  ).toBeVisible();
 });
 
 test("changing language on the help page keeps the page and what its address carries", async ({
