@@ -24,20 +24,29 @@ export default async function ResetPasswordPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ token?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
   if (!isSupportedLocale(locale)) notFound();
   setRequestLocale(locale);
 
-  const { token: rawToken } = await searchParams;
+  const query = await searchParams;
+  const rawToken = query.token;
   const token = typeof rawToken === "string" ? rawToken : "";
+  const preserved = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === "string") preserved.append(key, value);
+    else if (Array.isArray(value)) {
+      for (const item of value) preserved.append(key, item);
+    }
+  }
+  const suffix = preserved.size > 0 ? `?${preserved.toString()}` : "";
 
   const t = await getTranslations();
 
   return (
     <PortalAuthFrame
-      languageHref={`/{locale}/reset-password?token=${encodeURIComponent(token)}`}
+      languageHref={`/{locale}/reset-password${suffix}`}
       locale={locale}
       subtitle={t("resetSummary")}
       title={t("resetTitle")}

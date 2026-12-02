@@ -353,12 +353,13 @@ export function createImportRun(deps: ImportRunDeps) {
 
     // Set by the booking's own transaction; a closure TypeScript cannot follow.
     let settled = null as ImportStatus | null;
-    try {
-      await deps.reservations.createReservation(
+    const book = (existingGuestId?: string) =>
+      deps.reservations.createReservation(
         userId,
         {
           propertyId,
           accommodationUnitId: found.place.unitId,
+          ...(existingGuestId ? { existingGuestId } : {}),
           guestName: person.fullName,
           guestEmail: person.email,
           guestPhone: person.phone,
@@ -407,6 +408,26 @@ export function createImportRun(deps: ImportRunDeps) {
           );
         },
       );
+    try {
+      try {
+        await book();
+      } catch (error) {
+        // Guided import runs a file without a desk prompt per row (IMP-S2-02):
+        // an exact email match reuses the Guest on file without altering their
+        // profile. `createReservation` throws before any write, so retrying
+        // once with `existingGuestId` keeps the whole row atomic.
+        if (isNamed(error, "ExistingGuestMatchError")) {
+          const match = (error as { existingGuestMatch?: { guestId?: string } })
+            .existingGuestMatch;
+          if (match?.guestId) {
+            await book(match.guestId);
+          } else {
+            throw error;
+          }
+        } else {
+          throw error;
+        }
+      }
     } catch (error) {
       if (isNamed(error, "ImportStateError")) throw error;
       const refusal = refusalOf(error);

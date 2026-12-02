@@ -65,8 +65,8 @@ export function TaxCatalogueCard({
       id="taxes"
       title={b("config.title")}
     >
-      <div className="grid gap-8 p-6">
-        <section aria-labelledby="tax-rules-heading">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
+        <section aria-labelledby="tax-rules-heading" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-step-0 font-medium" id="tax-rules-heading">
               {b("config.rules")}
@@ -141,7 +141,7 @@ export function TaxCatalogueCard({
           )}
         </section>
 
-        <section aria-labelledby="charge-items-heading">
+        <section aria-labelledby="charge-items-heading" className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-step-0 font-medium" id="charge-items-heading">
               {b("config.items")}

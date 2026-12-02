@@ -87,7 +87,7 @@ export function AppPageBar({
     <>
       <header
         className={cn(
-          "flex shrink-0 items-center justify-between gap-x-4 border-b border-border pe-4 md:pe-8",
+          "flex shrink-0 items-center justify-between gap-x-2 border-b border-border pe-4 sm:gap-x-4 md:pe-8",
           chips ? "min-h-16 flex-wrap py-2 xl:flex-nowrap" : "h-16",
           back ? "ps-2 md:ps-6" : "ps-4 md:ps-8",
         )}
@@ -95,7 +95,11 @@ export function AppPageBar({
         <div
           className={cn(
             "flex min-w-0 items-center gap-2 sm:gap-3",
-            chips ? "xl:flex-1" : "flex-1",
+            chips
+              ? "xl:flex-1"
+              : back && display
+                ? "shrink-0 sm:min-w-0 sm:flex-1"
+                : "flex-1",
           )}
         >
           {back}
@@ -135,12 +139,7 @@ export function AppPageBar({
             server component, and as one item of a children array React
             validates it as a dynamic child and asks for a key it cannot have. */}
         {action ? (
-          <div
-            className={cn(
-              "ms-auto flex min-w-0 items-center gap-2 sm:gap-3",
-              chips ? "shrink" : "shrink-0",
-            )}
-          >
+          <div className="ms-auto flex min-w-0 shrink items-center gap-1.5 sm:gap-3">
             {action}
           </div>
         ) : null}

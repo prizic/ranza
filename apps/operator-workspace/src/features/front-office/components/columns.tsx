@@ -1418,27 +1418,40 @@ function reservationColumns(
         const label = unitLabel(booking.roomName, booking.unitName);
         const menu =
           booking.mayCancel || booking.mayAmend || booking.mayChangeStay;
+        const canConfirmQuote =
+          booking.mayConfirmQuote &&
+          booking.status === "requested" &&
+          !booking.holdLapsed;
         return (
           <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-            {booking.mayConfirmQuote &&
-            booking.status === "requested" &&
-            !booking.holdLapsed ? (
-              <ConfirmQuoteAction
-                locale={locale}
-                reservationId={booking.reservationId}
-              />
-            ) : null}
             {booking.mayCheckIn ? (
-              <CheckInAction
-                guestName={booking.guestName}
-                locale={locale}
-                reservationId={booking.reservationId}
-              />
+              <>
+                {canConfirmQuote ? (
+                  <ConfirmQuoteAction
+                    locale={locale}
+                    reservationId={booking.reservationId}
+                  />
+                ) : null}
+                <CheckInAction
+                  guestName={booking.guestName}
+                  locale={locale}
+                  reservationId={booking.reservationId}
+                />
+              </>
             ) : booking.checkInBlocker ? (
               // Where the button would be, what stands in its way, so nobody
               // presses a button that is certain to be refused. Shown to
               // anybody reading the row: it is information, not a control.
-              <div className="flex w-36 flex-col items-end gap-0.5 whitespace-normal text-end text-step--1">
+              // When a requested booking can also be confirmed, stack the
+              // button above the note so the pinned action cell stays compact
+              // and never overlaps the Status chip beside it (RESERVATIONS-09).
+              <div className="flex w-36 flex-col items-end gap-1 whitespace-normal text-end text-step--1">
+                {canConfirmQuote ? (
+                  <ConfirmQuoteAction
+                    locale={locale}
+                    reservationId={booking.reservationId}
+                  />
+                ) : null}
                 <span
                   className="line-clamp-3 text-muted-foreground"
                   title={t(`checkInBlocked.${booking.checkInBlocker}`)}
@@ -1454,6 +1467,11 @@ function reservationColumns(
                   unitId={booking.unitId}
                 />
               </div>
+            ) : canConfirmQuote ? (
+              <ConfirmQuoteAction
+                locale={locale}
+                reservationId={booking.reservationId}
+              />
             ) : null}
             {booking.mayUndoCheckIn && booking.stayId ? (
               // Where the button that just checked them in was: Check in has no

@@ -130,12 +130,18 @@ export function ReservationsTable({
     setTab(urlTab);
   }
   useEffect(() => {
-    if (tabOf(search.get("tab")) === tab) return;
-    const next = new URLSearchParams(search.toString());
-    if (tab === "all") next.delete("tab");
-    else next.set("tab", tab);
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
-  }, [pathname, router, search, tab]);
+    if (typeof window === "undefined") return;
+    const current = new URLSearchParams(window.location.search);
+    if (tabOf(current.get("tab")) === tab) return;
+    if (tab === "all") current.delete("tab");
+    else current.set("tab", tab);
+    const query = current.toString();
+    const target = query ? `${pathname}?${query}` : pathname;
+    // Update the address synchronously via Next.js's patched History API
+    // rather than `router.replace`, avoiding an async RSC navigation race that
+    // reverts fast tab clicks while still notifying `useSearchParams()`.
+    window.history.replaceState(null, "", target);
+  }, [pathname, tab]);
   // One group's rooms, from the select above the list; empty is every booking.
   const [groupId, setGroupId] = useState("");
   // The id, not the row: an action in the sheet changes the booking, and the

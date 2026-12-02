@@ -35,9 +35,16 @@ export function SettingsCard({
   tone?: "warning" | undefined;
 }) {
   return (
-    <section aria-labelledby={`${id}-title`} className="scroll-mt-24" id={id}>
+    <section
+      aria-labelledby={`${id}-title`}
+      className="min-w-0 scroll-mt-24"
+      id={id}
+    >
       <Card
-        className={cn("gap-0 py-0", tone === "warning" && "border-warning/40")}
+        className={cn(
+          "min-w-0 gap-0 py-0",
+          tone === "warning" && "border-warning/40",
+        )}
       >
         <CardHeader className="flex items-start gap-4 border-b py-5">
           <span

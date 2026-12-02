@@ -96,7 +96,7 @@ export function PropertySwitcher({
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <span className="min-w-0 truncate max-w-[8rem] sm:max-w-[10rem] lg:max-w-[14rem]">
+        <span className="max-w-[6rem] min-w-0 truncate sm:max-w-[10rem] lg:max-w-[14rem]">
           {active.name}
         </span>
       </p>
@@ -107,13 +107,13 @@ export function PropertySwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={label}
-        className="flex h-11 min-w-0 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-secondary md:h-9"
+        className="flex h-11 min-w-0 items-center gap-1.5 rounded-full px-2 text-sm font-medium transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-secondary sm:gap-2 sm:px-3 md:h-9"
       >
         <Building2
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <span className="min-w-0 truncate max-w-[8rem] sm:max-w-[10rem] lg:max-w-[14rem]">
+        <span className="max-w-[6rem] min-w-0 truncate sm:max-w-[10rem] lg:max-w-[14rem]">
           {active ? active.name : chooseLabel}
         </span>
         <ChevronsUpDown

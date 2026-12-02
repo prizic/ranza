@@ -274,7 +274,7 @@ export default async function ConfigurationPage({
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
         <SectionNav label={t("configuration.sections")} sections={sections} />
 
-        <div className="grid min-w-0 gap-6">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
           {/* Keyed by Property, so a draft typed for one can never be saved
               to another if the page is ever reached without a full load. */}
           <OrganizationCard

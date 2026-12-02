@@ -285,8 +285,8 @@ export default async function WorkspaceLayout({
                   <div
                     className={
                       mode === "sidebar"
-                        ? "flex items-center gap-2 md:hidden sm:gap-3"
-                        : "flex items-center gap-2 sm:gap-3"
+                        ? "flex shrink-0 items-center gap-1.5 md:hidden sm:gap-3"
+                        : "flex shrink-0 items-center gap-1.5 sm:gap-3"
                     }
                   >
                     <div

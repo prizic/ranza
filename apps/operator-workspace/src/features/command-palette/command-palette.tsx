@@ -245,7 +245,7 @@ export function CommandPalette({
       <Button
         aria-keyshortcuts="Control+K Meta+K"
         aria-label={t("open")}
-        className="gap-2 max-lg:w-9 max-lg:px-0"
+        className="shrink-0 gap-2 max-lg:w-9 max-lg:px-0"
         onClick={() => setOpen(true)}
         size="sm"
         type="button"
