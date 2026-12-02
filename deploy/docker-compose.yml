@@ -41,6 +41,24 @@ x-app-environment: &app-environment
   # exits, instead of Next ending the process under a query in flight.
   NEXT_MANUAL_SIG_HANDLE: "true"
 
+# Transactional email (ADR 0069). Empty leaves the host starting cleanly while
+# queuing messages unsent in production until a provider key is set.
+x-email-environment: &email-environment
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+
+# Object storage for uploads and data exports (ADR 0074). Empty falls back to
+# database storage until a bucket is configured.
+x-files-environment: &files-environment
+  FILES_STORAGE_DRIVER: ${FILES_STORAGE_DRIVER:-}
+  FILES_LOCAL_DIR: ${FILES_LOCAL_DIR:-}
+  FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+  FILES_S3_REGION: ${FILES_S3_REGION:-}
+  FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+  FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+  FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
+  FILES_S3_FORCE_PATH_STYLE: ${FILES_S3_FORCE_PATH_STYLE:-}
+
 services:
   db:
     # Built rather than pulled, the same image `pnpm db:up` uses locally: the
@@ -103,13 +121,21 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      <<: *app-environment
+      <<: [*app-environment, *email-environment, *files-environment]
       BETTER_AUTH_URL: https://${WORKSPACE_HOST:?}
       # The Portal is another host. The desk's invitation link names it, and
       # nothing in a request to the workspace can say what it is (RANZ-87).
       PORTAL_URL: https://${PORTAL_HOST:?}
       # The address a Property's public page is shared by (ADR 0082).
       STOREFRONT_URL: https://${STOREFRONT_HOST:?}
+      # Incoming payment provider webhooks have no signed-in user and post
+      # through the worker role scoped to the gateway's Organization (ADR 0084).
+      WORKER_DATABASE_URL: postgresql://ranza_worker:${RANZA_WORKER_PASSWORD:?}@db:5432/ranza
+      # Encrypts payment gateway credentials at rest (ADR 0084). Empty leaves
+      # the workspace starting cleanly while disabling online gateway setup.
+      PAYMENTS_ENCRYPTION_KEY_V1: ${PAYMENTS_ENCRYPTION_KEY_V1:-}
+      PAYMENTS_ENCRYPTION_KEY_V2: ${PAYMENTS_ENCRYPTION_KEY_V2:-}
+      PAYMENTS_ENCRYPTION_KEY_CURRENT: ${PAYMENTS_ENCRYPTION_KEY_CURRENT:-}
       # Encrypts the webhook signing secrets the desk registers (ADR 0085). The
       # worker that signs deliveries must be given the SAME value, or every
       # delivery of an encrypted secret fails as secret_unreadable. Empty leaves
@@ -163,7 +189,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
-      <<: *app-environment
+      <<: [*app-environment, *email-environment, *files-environment]
       BETTER_AUTH_URL: https://${PORTAL_HOST:?}
     networks:
       - web
@@ -256,8 +282,18 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      <<: [*email-environment, *files-environment]
       WORKER_DATABASE_URL: postgresql://ranza_worker:${RANZA_WORKER_PASSWORD:?}@db:5432/ranza
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Outbound SMS transport (ADR 0069): netgsm or twilio. Empty holds SMS
+      # deliveries in the queue in production until a provider is configured.
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      NETGSM_USERCODE: ${NETGSM_USERCODE:-}
+      NETGSM_PASSWORD: ${NETGSM_PASSWORD:-}
+      NETGSM_MSGHEADER: ${NETGSM_MSGHEADER:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
       # The same key as the workspace's (ADR 0085): the worker opens the secret
       # that the workspace sealed. Without it an encrypted secret is not sent.
       WEBHOOK_ENCRYPTION_KEY_V1: ${WEBHOOK_ENCRYPTION_KEY_V1:-}

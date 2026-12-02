@@ -38,6 +38,14 @@ delivery; a worker without it sends nothing for an encrypted secret and records
 `secret_unreadable`. There is no rotation yet: changing the key means
 registering each endpoint's secret again.
 
+Payment gateway credentials (ADR 0084) use `PAYMENTS_ENCRYPTION_KEY_V1` (and
+optional `V2` + `PAYMENTS_ENCRYPTION_KEY_CURRENT`) on the workspace, alongside
+`WORKER_DATABASE_URL` so incoming Stripe and iyzico webhook deliveries run
+under `ranza_worker`. Transactional email (`RESEND_API_KEY`, `EMAIL_FROM`),
+worker SMS (`SMS_PROVIDER`, `NETGSM_*` or `TWILIO_*`) and S3-compatible object
+storage (`FILES_STORAGE_DRIVER`, `FILES_S3_*`) are all forwarded as optional
+values from `/opt/apps/ranza/.env` and start cleanly when blank.
+
 The Prizic Control Plane (ADR 0070) is a sixth service and is off until the
 host's `.env` sets `COMPOSE_PROFILES=control-plane`, `CONTROL_PLANE_HOST` and
 `RANZA_CONTROL_PLANE_PASSWORD`. `apply.sh` then sets its role's password and
