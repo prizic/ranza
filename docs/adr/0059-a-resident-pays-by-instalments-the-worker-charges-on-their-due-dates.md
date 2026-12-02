@@ -2,8 +2,7 @@
 
 Date: 2026-10-31
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0015](0015-money-is-an-integer-a-balance-is-a-sum-and-a-correction-is-a-line.md),
 [ADR 0018](0018-the-worker-has-its-own-role-and-its-own-context.md),

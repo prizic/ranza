@@ -5,7 +5,7 @@ Date: 2026-10-31
 Status: Accepted — approved by Albaraa Zain on 2026-10-31 (local approver override); applied in
 `20260916013700_a_student_has_particulars`
 
-Proposed amendment: a Guest's identity document number is the one particular the table does not
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). a Guest's identity document number is the one particular the table does not
 hand to the runtime role. It is read in full only through `app.reveal_guest_identity_document`,
 which asks the same permission and whose caller records that it was shown; the table shows its
 last four characters. The reasoning is the decision's own, taken one step further: a policy bounds

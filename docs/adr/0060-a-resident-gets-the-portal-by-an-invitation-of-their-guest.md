@@ -2,7 +2,7 @@
 
 Date: 2026-10-31
 
-Status: Proposed — the owner has not accepted it. Applied provisionally in
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override); applied in
 `20260916013900_a_guest_is_invited_to_the_portal` and
 `20260916013910_a_resident_reads_their_room_and_their_balance`.
 

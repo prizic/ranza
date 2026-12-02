@@ -2,8 +2,7 @@
 
 Date: 2026-11-21
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0006](0006-modules-take-dependencies-by-injection.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md) and
 [ADR 0057](0057-a-propertys-operating-model-sets-its-defaults-and-its-words-never-its-rules.md).

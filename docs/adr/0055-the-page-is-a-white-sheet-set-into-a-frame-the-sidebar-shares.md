@@ -2,8 +2,7 @@
 
 Date: 2026-10-19
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Amends [ADR 0013](0013-an-interface-is-shadcn-a-feature-folder-and-a-shared-kit.md).
 Touches [ADR 0046](0046-an-organization-brands-the-portal-with-one-colour-and-one-logo.md).
 

@@ -2,9 +2,8 @@
 
 Date: 2026-10-19
 
-Status: Proposed
-
-Proposed amendment to the approved rows named under "What this reverses". Builds
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
+Amended (2026-12-02, approved by Albaraa Zain on 2026-12-02 (local approver override)) the previously approved rows named under "What this reverses". Builds
 on [ADR 0031](0031-an-audit-record-carries-its-location-and-is-read-by-permission.md)
 and [ADR 0047](0047-a-destination-has-one-gate-and-the-proxy-tells-a-page-where-it-was-going.md).
 

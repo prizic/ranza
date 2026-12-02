@@ -2,9 +2,8 @@
 
 Date: 2026-10-09
 
-Status: Proposed
-
-Proposed amendment: a request may also name a first and a last day, which the
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). a request may also name a first and a last day, which the
 readers of dated rows (reservations and stays, folio lines, the audit log)
 honour on the clock of the Property it was made from, and a ready file is named
 for the Organization, what it holds, the range and the day it was made (RANZ-74,

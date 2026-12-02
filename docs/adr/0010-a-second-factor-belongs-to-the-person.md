@@ -4,9 +4,9 @@ Status: Accepted
 Date: 2026-09-16
 Amended: 2026-09-16
 
-Proposed amendment: 2026-11-30 — the "nothing requires it" gap against blueprint 7.6 closes for the `owner` role, and the rate limit is stated by each host; see [ADR 0067](0067-mandatory-mfa-closed-signup-and-org-switching.md). Not accepted until the owner says so.
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). 2026-11-30 — the "nothing requires it" gap against blueprint 7.6 closes for the `owner` role, and the rate limit is stated by each host; see [ADR 0067](0067-mandatory-mfa-closed-signup-and-org-switching.md).
 
-Proposed amendment: 2026-11-30 — a person who lost both the authenticator and the backup codes is reset by a Prizic operator through an audited function, after the operator confirms who they are outside the system; see [ADR 0070](0070-prizic-control-plane-and-audited-support-actions.md). Not accepted until the owner says so.
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). 2026-11-30 — a person who lost both the authenticator and the backup codes is reset by a Prizic operator through an audited function, after the operator confirms who they are outside the system; see [ADR 0070](0070-prizic-control-plane-and-audited-support-actions.md).
 
 ## Context
 

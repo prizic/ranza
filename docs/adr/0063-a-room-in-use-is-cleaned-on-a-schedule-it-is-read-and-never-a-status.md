@@ -2,8 +2,7 @@
 
 Date: 2026-10-31
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0029](0029-housekeeping-status-is-a-room-s-own-row.md) and
 [ADR 0057](0057-a-propertys-operating-model-sets-its-defaults-and-its-words-never-its-rules.md).
 The rows are `HK-S4-01` to `HK-S4-21` in

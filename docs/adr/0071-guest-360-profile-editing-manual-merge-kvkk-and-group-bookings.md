@@ -2,8 +2,7 @@
 
 Date: 2026-11-30
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0024](0024-a-guest-belongs-to-an-organization-and-a-reservation-holds-its-nights.md)
 and [ADR 0039](0039-a-booking-is-amended-through-commands-that-check-their-caller.md).

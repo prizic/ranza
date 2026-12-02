@@ -6,7 +6,7 @@ Status: Accepted — approved by Albaraa Zain, 2026-10-26 ([PR 107, approval com
 
 Amended: 2026-10-26 — the amendment proposed 2026-10-09 (RANZ-41) is accepted with it, on Albaraa Zain's approval of "ADR 0042" in the comment linked above, read to include the amendment; Seif can revert it. Decision 2 (a TypeScript
 adapter maps Folio lines) and the "synchronous posting" sentence of decision 3 are
-replaced by the section "Proposed amendment: who reads, who posts" below; decision 1
+replaced by the section "Amendment: who reads, who posts" below; decision 1
 stands. The original text is left as written so the owner can see what changes.
 
 Builds on [ADR 0008](0008-a-module-owns-a-schema-not-a-migration-history.md),
@@ -76,7 +76,7 @@ Synchronous posting is also supported via `postFolioLineToLedgerWithin`.
   system.
 - Re-running the posting function is strictly idempotent.
 
-## Proposed amendment: who reads, who posts
+## Amendment: who reads, who posts (accepted 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override))
 
 Status: Accepted — approved by Albaraa Zain, 2026-10-26 (see the status above). Applied in
 `20260916010600_the_ledger_is_read_by_permission_and_posted_by_the_worker`.

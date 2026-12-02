@@ -2,8 +2,7 @@
 
 Date: 2026-11-30
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0005](0005-better-auth-with-provider-indirection.md),
 [ADR 0006](0006-modules-take-dependencies-by-injection.md) and
 [ADR 0010](0010-a-second-factor-belongs-to-the-person.md).
@@ -99,7 +98,7 @@ Against the brief, and for the owner to confirm:
 Every local server and the browser harness run with all three relaxations on,
 and a separate Playwright configuration runs the hardened specs with none.
 
-## Proposed amendment
+## Amendment to ADR 0010
 
-ADR 0010 now carries a `Proposed amendment:` line pointing here. Nothing above
+ADR 0010 now carries an `Amended:` line pointing here (2026-12-02, approved by Albaraa Zain on 2026-12-02 (local approver override)). Nothing above
 is accepted until the owner says so on the pull request.

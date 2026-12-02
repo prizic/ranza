@@ -11,7 +11,7 @@ built: only a booking still to come moved to another kind of Unit takes that
 kind's price; dates alone never re-price, and a Guest moved in house keeps
 theirs ([ADR 0039](0039-a-booking-is-amended-through-commands-that-check-their-caller.md)).
 
-Proposed amendment: 2026-10-31 — a bed is priced by its room's size as well as its
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). 2026-10-31 — a bed is priced by its room's size as well as its
 kind. `property_rates` gains a nullable `room_capacity`, meaningful for beds only: a
 bed takes the price for its room's size when that size has an amount, and the price
 for any room otherwise. A price for a size is a price like any other: set with

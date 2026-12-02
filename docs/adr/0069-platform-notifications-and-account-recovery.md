@@ -2,8 +2,7 @@
 
 Date: 2026-11-30
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0016](0016-a-long-running-process-is-a-worker-not-a-second-backend.md),
 [ADR 0017](0017-cross-module-facts-travel-through-a-transactional-outbox.md),

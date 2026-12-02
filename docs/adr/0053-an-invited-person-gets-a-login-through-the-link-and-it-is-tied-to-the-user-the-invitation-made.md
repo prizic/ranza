@@ -2,7 +2,7 @@
 
 Date: 2026-10-18
 
-Status: Proposed — the owner has not accepted it. Applied provisionally in
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override); applied in
 `20260916011900_an_invitation_can_be_looked_at_before_it_is_accepted`.
 
 Builds on [ADR 0005](0005-better-auth-with-provider-indirection.md) and

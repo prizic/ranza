@@ -2,8 +2,7 @@
 
 Date: 2026-11-30
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0009](0009-a-resident-reaches-their-own-stay-not-an-organization.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0018](0018-the-worker-has-its-own-role-and-its-own-context.md),

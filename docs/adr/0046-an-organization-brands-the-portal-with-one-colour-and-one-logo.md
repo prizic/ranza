@@ -2,8 +2,7 @@
 
 Date: 2026-10-11
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0009](0009-a-resident-reaches-their-own-stay-not-an-organization.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0026](0026-a-role-is-a-named-set-of-permissions-and-reach-is-taken-away-for-free.md),

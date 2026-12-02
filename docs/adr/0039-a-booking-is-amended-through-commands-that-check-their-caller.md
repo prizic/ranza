@@ -7,7 +7,7 @@ Status: Accepted — applied in `20260916009000_a_booking_is_amended`,
 `20260916009200_a_guest_moves_room` and
 `20260916009300_a_lower_price_is_a_pricing_decision`
 
-Proposed amendment: 2026-10-10 (RANZ-23), pending the owner. A booking may carry
+Amended: 2026-12-02 — approved by Albaraa Zain on 2026-12-02 (local approver override). 2026-10-10 (RANZ-23). A booking may carry
 the time its Guest expects to arrive (`reservations.expected_arrival_time`, migration
 `20260916011000`). It is set when the booking is taken, by whoever may book (an insert
 grant on the column), and changed afterwards only by `app.change_expected_arrival()`, a

@@ -2,8 +2,7 @@
 
 Date: 2026-12-01
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0009](0009-a-resident-reaches-their-own-stay-not-an-organization.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0013](0013-an-interface-is-shadcn-a-feature-folder-and-a-shared-kit.md),

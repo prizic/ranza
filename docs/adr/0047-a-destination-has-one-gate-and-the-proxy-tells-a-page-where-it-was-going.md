@@ -2,8 +2,7 @@
 
 Date: 2026-10-18
 
-Status: Proposed
-
+Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
 Builds on [ADR 0007](0007-a-session-becomes-a-request-context.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0019](0019-a-live-screen-uses-tanstack-query-scoped-to-the-tenant.md),
