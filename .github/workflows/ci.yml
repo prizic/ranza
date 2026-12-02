@@ -131,6 +131,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:up
       - run: pnpm db:setup
+      - run: pnpm --filter @ranza/db generate
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test --shard=${{ matrix.shard }}/8 --output=test-results/shard-${{ matrix.shard }}
       - if: failure()
@@ -158,6 +159,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:up
       - run: pnpm db:setup
+      - run: pnpm --filter @ranza/db generate
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser:hardened
         env:
