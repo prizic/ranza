@@ -14,7 +14,7 @@
 //
 // Playwright's `--shard` cuts the suite into consecutive, ordered parts (its
 // default "partition" mode), and each invocation starts the servers
-// `playwright.config.ts` names afresh, so no server serves more than a quarter
+// `playwright.config.ts` names afresh, so no server serves more than an eighth
 // of the suite. The database is shared and the order is unchanged, so the
 // parts see exactly what one run would. The seed project runs at the head of
 // every part and is safe to repeat.
@@ -31,7 +31,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const PARTS = 4;
+const PARTS = 8;
 
 const forwarded = process.argv.slice(2);
 const invocations =

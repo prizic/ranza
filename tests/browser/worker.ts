@@ -20,15 +20,20 @@ export interface RunningWorker {
   stop(): void;
 }
 
+let workerBuilt = false;
+
 export function startWorker(
   extraEnv: Readonly<Record<string, string>> = {},
 ): RunningWorker {
-  const built = spawnSync("pnpm", ["--filter", "@ranza/worker", "build"], {
-    cwd: ROOT,
-    encoding: "utf8",
-  });
-  if (built.status !== 0) {
-    throw new Error(`building the worker failed:\n${built.stderr}`);
+  if (!workerBuilt) {
+    const built = spawnSync("pnpm", ["--filter", "@ranza/worker", "build"], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    if (built.status !== 0) {
+      throw new Error(`building the worker failed:\n${built.stderr}`);
+    }
+    workerBuilt = true;
   }
 
   const chunks: string[] = [];

@@ -18,11 +18,20 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LOG = path.join(root, "dev-smoke.log");
-const URL_UNDER_TEST = "http://localhost:3000/en/sign-in";
-// A cold `next dev` on a runner with no cache compiles the route before it
+// Every web host `pnpm dev` starts: the workspace sign-in page plus readiness
+// on all four Next servers so a missing variable or broken role on any host —
+// not only the workspace — fails here instead of reaching developers.
+const URLS_UNDER_TEST = [
+  "http://localhost:3000/en/sign-in",
+  "http://localhost:3000/api/ready",
+  "http://localhost:3001/api/ready",
+  "http://localhost:3002/api/ready",
+  "http://localhost:3003/api/ready",
+];
+// A cold `next dev` on a runner with no cache compiles routes before it
 // answers. Measured at about 20 seconds locally warm; this is the CI headroom.
 const DEADLINE_MS = 240_000;
-const COMPLAINTS = ["must be set", "must not be"];
+const COMPLAINTS = ["must be set", "must not be", "startup.refused"];
 
 writeFileSync(LOG, "");
 
@@ -64,42 +73,56 @@ function complaints() {
 }
 
 const startedAt = Date.now();
-let status = 0;
+const statuses = new Map(URLS_UNDER_TEST.map((url) => [url, 0]));
 
 while (Date.now() - startedAt < DEADLINE_MS) {
   // Checked on every pass, not only at the end. A missing WORKER_DATABASE_URL
-  // ends the worker, turbo takes the rest down with it, and waiting the full
-  // deadline for a server that has already exited wastes four minutes to
-  // report something the log said in the first second.
+  // or CONTROL_PLANE_DATABASE_URL ends that process, turbo takes the rest down
+  // with it, and waiting the full deadline for a server that has already exited
+  // wastes four minutes to report something the log said in the first second.
   const said = complaints();
   if (said.length > 0) {
     finish(1, `pnpm dev could not start:\n  ${said.join("\n  ")}`);
   }
-
-  try {
-    status = (await fetch(URL_UNDER_TEST, { redirect: "manual" })).status;
-    if (status === 200) break;
-  } catch {
-    // Not up yet. The deadline is what decides, not the first refusal.
+  if (dev.exitCode !== null) {
+    finish(1, `pnpm dev exited early with code ${dev.exitCode}.`);
   }
+
+  for (const url of URLS_UNDER_TEST) {
+    if (statuses.get(url) === 200) continue;
+    try {
+      statuses.set(url, (await fetch(url, { redirect: "manual" })).status);
+    } catch {
+      // Not up yet. The deadline is what decides, not the first refusal.
+    }
+  }
+  if ([...statuses.values()].every((code) => code === 200)) break;
   await new Promise((resolve) => setTimeout(resolve, 2000));
 }
 
-if (status !== 200) {
-  finish(1, `${URL_UNDER_TEST} answered ${status || "nothing"}, expected 200.`);
+const unready = [...statuses.entries()].filter(([, code]) => code !== 200);
+if (unready.length > 0) {
+  finish(
+    1,
+    unready
+      .map(
+        ([url, code]) => `${url} answered ${code || "nothing"}, expected 200.`,
+      )
+      .join("\n"),
+  );
 }
 
-// Again after it answered: the workspace composes per request, so a variable it
-// wanted can be reported by the first real request rather than at startup.
+// Again after all hosts answered: each app composes per request, so a variable
+// it wanted can be reported by the first real request rather than at startup.
 const said = complaints();
 if (said.length > 0) {
   finish(
     1,
-    `${URL_UNDER_TEST} answered 200, but the log says:\n  ${said.join("\n  ")}`,
+    `Every host answered 200, but the log says:\n  ${said.join("\n  ")}`,
   );
 }
 
 finish(
   0,
-  `pnpm dev served ${URL_UNDER_TEST} with 200 and complained about nothing.`,
+  `pnpm dev served all ${URLS_UNDER_TEST.length} endpoints with 200 and complained about nothing.`,
 );

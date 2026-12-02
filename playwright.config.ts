@@ -124,10 +124,10 @@ export default defineConfig({
         PAYMENTS_ENCRYPTION_KEY_V1: "0".repeat(32) + "1".repeat(32),
         PAYMENTS_TRANSPORT: "sandbox",
         WORKER_DATABASE_URL,
-        // Files on this machine's disk, so a work order takes a photograph and
-        // the attachment specs have something to attach it to (ADR 0074). Not
-        // set for the Portal: it reads a logo that is in the row, and one that
-        // is stored is read through this directory by whoever is configured.
+        // Files on this machine's disk, so a work order takes a photograph,
+        // attachment specs have something to attach it to, and uploaded brand
+        // logos stored in object storage are readable from both the Workspace
+        // and the Portal (ADR 0074).
         FILES_STORAGE_DRIVER: "local",
         FILES_LOCAL_DIR: path.join(os.tmpdir(), "ranza-browser-files"),
         // The desk's invitation link names the Portal, which is a server of its
@@ -158,6 +158,11 @@ export default defineConfig({
           process.env.BETTER_AUTH_SECRET ??
           "browser-tests-only-and-never-a-real-secret",
         BETTER_AUTH_URL: PORTAL,
+        // Same local object store as the Workspace so brand logos uploaded
+        // through the Workspace (stored as file_objects, ADR 0074) are served
+        // by the Portal's logo endpoint.
+        FILES_STORAGE_DRIVER: "local",
+        FILES_LOCAL_DIR: path.join(os.tmpdir(), "ranza-browser-files"),
         // The harness makes its accounts through the public sign-up route and
         // signs them in over and over, and none of them enrols a second factor.
         // Each of these defaults to the safe answer and each is refused at

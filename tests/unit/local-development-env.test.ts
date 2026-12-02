@@ -104,6 +104,7 @@ describe("the committed local development defaults", () => {
     // that is not listed in `turbo.json` never reaches `pnpm dev` tasks — which
     // broke `pnpm dev:smoke` on CI when CONTROL_PLANE_DATABASE_URL was added.
     const declared = keysIn(readFileSync(FILE, "utf8"));
+    expect(declared.length).toBeGreaterThanOrEqual(5);
     const turbo = JSON.parse(readFileSync(TURBO, "utf8")) as {
       globalPassThroughEnv?: string[];
     };

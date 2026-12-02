@@ -86,13 +86,12 @@ jobs:
       - run: pnpm db:test
 
       # The integration suites: tenant isolation under a pooled connection, the
-      # auth flow, the outbox and its dead letters, the worker's start-up
-      # refusals, and `/api/ready` against a real database. They were only ever
-      # run by hand, which is how a fault that exists only in a real
-      # environment passes every check CI makes. All four runtime URLs are this
-      # runner's own database; the suites refuse any that is not local
-      # (tests/integration/local-database.ts), so a wrong value fails before a
-      # test runs rather than writing somewhere it should not.
+      # auth flow, the control plane, the outbox and its dead letters, the
+      # worker's and hosts' start-up refusals, and `/api/ready` against a real
+      # database. All runtime URLs are this runner's own database; the suites
+      # refuse any that is not local (tests/integration/local-database.ts), so a
+      # wrong value fails before a test runs rather than writing somewhere it
+      # should not.
       - run: pnpm test:integration
         env:
           DATABASE_URL: postgresql://ranza_app:ranza_app@localhost:54322/ranza
@@ -100,6 +99,7 @@ jobs:
           WORKER_DATABASE_URL: postgresql://ranza_worker:ranza_worker@localhost:54322/ranza
           CONTROL_PLANE_DATABASE_URL: postgresql://ranza_control_plane:ranza_control_plane@localhost:54322/ranza
           DIRECT_URL: postgresql://ranza:ranza@localhost:54322/ranza
+          BETTER_AUTH_SECRET: ci-integration-only-and-never-a-real-secret
 
       # Do the migrations and schema.prisma still say the same thing? They
       # drifted once: three partial indexes lived only in migration SQL, so
@@ -109,39 +109,63 @@ jobs:
       # the schema says — not two files that happen to be edited together.
       - run: pnpm db:drift
 
-      # The workspace in a browser: sign in, press Check in, see the row say the
-      # Guest arrived. Last, because it seeds a demo Organization and leaves a
-      # Stay behind, and the suites above are entitled to a database nobody has
-      # been working in. `pnpm test:browser` starts the application itself and
-      # refuses any database that is not this runner's own.
-      # Prisma Client is generated rather than committed, and `pnpm test:browser`
-      # generates it as part of starting the server — so there is nothing to do
-      # here but bring a browser.
-      #
-      # In four consecutive parts, each with a development server of its own:
-      # one server that lives through all 360 tests passes 80% of its heap
-      # limit around the 300th and restarts itself, which fails whatever page
-      # is loading at that moment and skips the specs that follow
-      # (scripts/test-browser.mjs).
+  # The workspace, portal and storefront in a real browser, split across
+  # parallel shards so each runner has its own fresh PostgreSQL and its own
+  # development servers well below the ~300-test heap ceiling, keeping wall
+  # clock around 15-20 minutes instead of ~3 hours serially.
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:up
+      - run: pnpm db:setup
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - run: pnpm exec playwright test --shard=${{ matrix.shard }}/8 --output=test-results/shard-${{ matrix.shard }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-traces-shard-${{ matrix.shard }}
+          path: test-results/shard-${{ matrix.shard }}/
+          retention-days: 7
 
-      # The same two applications with no authentication control relaxed
-      # (ADR 0067): the run above opens sign-up, skips the second factor and
-      # turns the rate limit off, so it cannot say whether the Owner gate, the
-      # closed sign-up or the Organization switcher hold. Addresses of their own,
-      # and servers that are never reused, so it cannot meet the previous run's.
+  # The Workspace and Portal with no authentication control relaxed (ADR 0067):
+  # the sharded browser run above opens sign-up, skips the second factor and
+  # turns the rate limit off, so it cannot say whether the Owner gate, the
+  # closed sign-up or the Organization switcher hold.
+  browser-hardened:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:up
+      - run: pnpm db:setup
+      - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:browser:hardened
         env:
           WORKSPACE_URL: http://localhost:3012
           PORTAL_URL: http://localhost:3022
-
-      # A failure that happens only here — housekeeping.spec's ERR_ABORTED never
-      # reproduced on a developer's machine — is diagnosed from its trace, and
-      # the trace is on this runner and nowhere else.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-traces
+          name: browser-hardened-traces
           path: test-results/
           retention-days: 7
