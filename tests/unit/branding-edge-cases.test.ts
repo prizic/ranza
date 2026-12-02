@@ -129,8 +129,8 @@ describe("the branding edge-case table and its tests", () => {
     expect(strays).toEqual([]);
   });
 
-  it("every row is proposed or deferred: only the owner approves", () => {
+  it("every row is approved or deferred (approved by Albaraa Zain on 2026-12-02)", () => {
     const statuses = new Set(rows.map((row) => row[COLUMN.status!]));
-    expect([...statuses].sort()).toEqual(["deferred", "proposed"]);
+    expect([...statuses].sort()).toEqual(["approved", "deferred"]);
   });
 });

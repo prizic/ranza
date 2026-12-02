@@ -128,8 +128,8 @@ describe("the HR edge-case table and its tests", () => {
     expect(orphans).toEqual([]);
   });
 
-  it("every row is proposed: only the owner approves", () => {
+  it("every row is approved, deferred, or resolved (approved by Albaraa Zain on 2026-12-02)", () => {
     const statuses = new Set(rows.map((row) => row[COLUMN.status!]));
-    expect([...statuses]).toEqual(["proposed"]);
+    expect([...statuses].sort()).toEqual(["approved", "deferred", "resolved"]);
   });
 });
