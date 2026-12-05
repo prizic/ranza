@@ -4916,7 +4916,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     undoCheckOutFor: "{guest} için çıkışı geri al",
     undoCheckOutTitle: "Bu çıkış geri alınsın mı?",
     undoCheckOutSummary:
-      "Misafir yeniden konaklıyor sayılır ve planlanan çıkış gününe döner. Çıkışta kapanan folyo yeniden açılır; hiçbir satır silinmez. Geri alma ve gerekçesi kayıtta kalır.",
+      "Misafir yeniden konaklıyor sayılır ve planlanan çıkış gününe döner. Çıkışta kapanan folyo yeniden açılır; hiçbir satır silinmez. Geri alma ve gerekçesi kayıtta kalır. Çıkışta geri çekilen ödeme planı taksitleri varsa geri gelmez; plan, Misafir yeniden konaklıyorken bir kişinin kararıyla kurulur.",
     keepCheckOut: "Çıkışı koru",
     undoCheckOutWhy: "Çıkış neden geri alınıyor?",
     undoCheckOutReasonExample: "Örneğin: Yanlış misafirin çıkışı yapıldı",
@@ -10334,7 +10334,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     undoCheckOutFor: "Undo check-out for {guest}",
     undoCheckOutTitle: "Undo this check-out?",
     undoCheckOutSummary:
-      "The Guest is in house again, due out on their planned day. The Folio the check-out closed is opened again; no line is removed. The reversal and its reason stay on the record.",
+      "The Guest is in house again, due out on their planned day. The Folio the check-out closed is opened again; no line is removed. The reversal and its reason stay on the record. Any payment-plan instalments the check-out withdrew do not come back; a plan is set up again by a person, once the Guest is in house.",
     keepCheckOut: "Keep check-out",
     undoCheckOutWhy: "Why is the check-out being undone?",
     undoCheckOutReasonExample: "For example: Checked out the wrong Guest",
@@ -15754,7 +15754,7 @@ export const messages: Record<SupportedLocale, Messages> = {
     undoCheckOutFor: "التراجع عن مغادرة {guest}",
     undoCheckOutTitle: "هل تريد التراجع عن هذه المغادرة؟",
     undoCheckOutSummary:
-      "يعود الضيف مقيمًا ويستحق المغادرة في يومه المخطط. يُعاد فتح الفوليو الذي أُغلق عند المغادرة، ولا يُحذف أي سطر. يبقى التراجع وسببه في السجل.",
+      "يعود الضيف مقيمًا ويستحق المغادرة في يومه المخطط. يُعاد فتح الفوليو الذي أُغلق عند المغادرة، ولا يُحذف أي سطر. يبقى التراجع وسببه في السجل. أقساط خطة الدفع التي سُحبت عند المغادرة، إن وُجدت، لا تعود؛ تُنشأ الخطة من جديد بقرار شخص، بعد عودة الضيف مقيمًا.",
     keepCheckOut: "إبقاء المغادرة",
     undoCheckOutWhy: "لماذا يُتراجع عن المغادرة؟",
     undoCheckOutReasonExample: "مثال: سُجّلت مغادرة الضيف الخطأ",

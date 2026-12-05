@@ -137,6 +137,23 @@ describe("the dialog", () => {
     }
   });
 
+  it("CO-S1-42: says, before the reason is asked, that withdrawn instalments do not come back", async () => {
+    for (const locale of ["tr", "en", "ar"] as const) {
+      open(locale).click();
+      const notice = await screen.findAllByText(
+        messages[locale].undoCheckOutSummary,
+      );
+      // The same sentence is the dialog's description and its visible notice.
+      expect(notice.length).toBeGreaterThan(0);
+    }
+    open("en").click();
+    expect(
+      await screen.findAllByText(
+        /payment-plan instalments the check-out withdrew do not come back/,
+      ),
+    ).not.toHaveLength(0);
+  });
+
   it("stops typing where the module stops accepting", async () => {
     open("en").click();
     const reason = await screen.findByLabelText(
