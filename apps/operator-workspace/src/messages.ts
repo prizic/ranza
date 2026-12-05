@@ -3908,7 +3908,7 @@ export interface Messages {
       | "order_voided",
       string
     >;
-    time_entry: Record<"approved", string>;
+    time_entry: Record<"approved" | "recorded" | "corrected", string>;
     branding: Record<
       | "changed"
       | "reset"
@@ -9161,6 +9161,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       time_entry: {
         approved: "Mesai kaydı onaylandı",
+        recorded: "Mesai kaydı girildi",
+        corrected: "Mesai kaydı düzeltildi",
       },
       branding: {
         changed: "Marka değiştirildi",
@@ -14585,6 +14587,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       time_entry: {
         approved: "Time entry approved",
+        recorded: "Time entry recorded",
+        corrected: "Time entry corrected",
       },
       branding: {
         changed: "Brand changed",
@@ -19895,6 +19899,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       time_entry: {
         approved: "اعتُمد سجل حضور",
+        recorded: "سُجّل سجل حضور",
+        corrected: "صُحّح سجل حضور",
       },
       branding: {
         changed: "تغيّرت الهوية البصرية",

@@ -42,6 +42,13 @@ import { hourStepFor } from "../../apps/operator-workspace/src/features/today/la
 import { mergeSummary } from "../../apps/operator-workspace/src/features/today/merge";
 import { todayKeys } from "../../apps/operator-workspace/src/features/today/query-keys";
 
+vi.mock("../../apps/operator-workspace/src/server/hr", () => ({
+  clockInAction: vi.fn(),
+  clockOutAction: vi.fn(),
+}));
+vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 vi.mock("../../apps/operator-workspace/src/server/housekeeping", () => ({
   markRooms: vi.fn(),
 }));

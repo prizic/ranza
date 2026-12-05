@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { withOrganizationContext } from "@ranza/db";
 import { recordWithin } from "@ranza/platform-audit";
 import type { MyTimeClock, TimeEntryRecord } from "./contracts";
@@ -46,6 +47,58 @@ function toEntry(row: EntryRow, viewerId: string): TimeEntryRecord {
     isOwn: row.userId === viewerId,
     workedMinutes: worked,
   };
+}
+
+const NOTE_MAX = 500;
+
+/** What a manager enters or corrects: when it ended, the break, and why. */
+export interface TimeEntryHours {
+  readonly clockOutAt: Date;
+  readonly breakMinutes: number;
+  readonly note?: string | null | undefined;
+}
+
+/** Hours a manager records for somebody who did not clock them. */
+export interface RecordedHours extends TimeEntryHours {
+  readonly employeeId: string;
+  readonly clockInAt: Date;
+}
+
+function validDate(value: Date): boolean {
+  return value instanceof Date && !Number.isNaN(value.getTime());
+}
+
+/**
+ * The shape a form can get wrong, said before the database is asked: the entry
+ * ends after it began and not in the future, and the break fits inside it. The
+ * span and break checks the table holds remain behind these.
+ */
+function assertHours(
+  clockInAt: Date,
+  hours: TimeEntryHours,
+  now: Date,
+): string | null {
+  if (!validDate(clockInAt) || !validDate(hours.clockOutAt)) {
+    throw new HrInputError("dates");
+  }
+  if (
+    hours.clockOutAt.getTime() <= clockInAt.getTime() ||
+    hours.clockOutAt.getTime() > now.getTime()
+  ) {
+    throw new HrInputError("dates");
+  }
+  if (!Number.isInteger(hours.breakMinutes) || hours.breakMinutes < 0) {
+    throw new HrInputError("breakMinutes");
+  }
+  const spanMinutes = Math.floor(
+    (hours.clockOutAt.getTime() - clockInAt.getTime()) / 60_000,
+  );
+  if (hours.breakMinutes > spanMinutes) {
+    throw new HrRefusedError("clock_break_too_long");
+  }
+  const note = hours.note?.trim() ?? "";
+  if ([...note].length > NOTE_MAX) throw new HrInputError("reason");
+  return note === "" ? null : note;
 }
 
 const WITH_EMPLOYEE = {
@@ -196,11 +249,131 @@ export function createTimeClock(deps: HrDeps) {
     });
   }
 
+  /**
+   * A manager records hours somebody did not clock (HP-DEF-02): a closed
+   * entry, marked as a manager's and naming them, for an employee they may
+   * manage. It carries the employee's own login when they have one, so the
+   * person sees it among their hours and cannot approve it themselves.
+   */
+  async function recordTimeEntry(
+    userId: string,
+    organizationId: string,
+    hours: RecordedHours,
+  ): Promise<string> {
+    const note = assertHours(hours.clockInAt, hours, new Date());
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const employee = await tx.hrEmployee.findFirst({
+        where: { id: hours.employeeId, organizationId },
+        select: { propertyId: true, userId: true, status: true },
+      });
+      if (!employee) throw new HrRefusedError("not_permitted");
+      if (employee.status !== "active") {
+        throw new HrRefusedError("employee_terminated");
+      }
+      if (employee.propertyId === null) {
+        throw new HrRefusedError("clock_no_property");
+      }
+      const id = randomUUID();
+      try {
+        await tx.hrTimeEntry.createMany({
+          data: [
+            {
+              id,
+              organizationId,
+              propertyId: employee.propertyId,
+              employeeId: hours.employeeId,
+              userId: employee.userId,
+              clockInAt: hours.clockInAt,
+              clockOutAt: hours.clockOutAt,
+              breakMinutes: hours.breakMinutes,
+              source: "manager",
+              recordedBy: userId,
+              note,
+            },
+          ],
+        });
+        await recordWithin(tx, {
+          organizationId,
+          locationId: employee.propertyId,
+          actorId: userId,
+          action: "time_entry.recorded",
+          subjectType: "time_entry",
+          subjectId: id,
+          context: {
+            employeeId: hours.employeeId,
+            workedMinutes:
+              Math.floor(
+                (hours.clockOutAt.getTime() - hours.clockInAt.getTime()) /
+                  60_000,
+              ) - hours.breakMinutes,
+          },
+        });
+      } catch (error: unknown) {
+        throw refusal(error);
+      }
+      return id;
+    });
+  }
+
+  /**
+   * A manager corrects an entry that is not approved yet: when it ended, the
+   * break and the note, never when it began (HP-S1-35). An entry still open
+   * is closed this way, for the person who forgot to clock out.
+   */
+  async function correctTimeEntry(
+    userId: string,
+    organizationId: string,
+    entryId: string,
+    hours: TimeEntryHours,
+  ): Promise<void> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const entry = await tx.hrTimeEntry.findFirst({
+        where: { id: entryId, organizationId },
+        select: { clockInAt: true, approvedAt: true, propertyId: true },
+      });
+      if (!entry || entry.approvedAt !== null) {
+        throw new HrRefusedError("not_permitted");
+      }
+      const note = assertHours(entry.clockInAt, hours, new Date());
+      try {
+        const updated = await tx.hrTimeEntry.updateMany({
+          where: { id: entryId, organizationId, approvedAt: null },
+          data: {
+            clockOutAt: hours.clockOutAt,
+            breakMinutes: hours.breakMinutes,
+            note,
+            updatedAt: new Date(),
+          },
+        });
+        if (updated.count !== 1) throw new HrRefusedError("not_permitted");
+        await recordWithin(tx, {
+          organizationId,
+          locationId: entry.propertyId,
+          actorId: userId,
+          action: "time_entry.corrected",
+          subjectType: "time_entry",
+          subjectId: entryId,
+          context: {
+            workedMinutes:
+              Math.floor(
+                (hours.clockOutAt.getTime() - entry.clockInAt.getTime()) /
+                  60_000,
+              ) - hours.breakMinutes,
+          },
+        });
+      } catch (error: unknown) {
+        throw refusal(error);
+      }
+    });
+  }
+
   return {
     myTimeClock,
     clockIn,
     clockOut,
     timeEntries,
     approveTimeEntry,
+    recordTimeEntry,
+    correctTimeEntry,
   };
 }

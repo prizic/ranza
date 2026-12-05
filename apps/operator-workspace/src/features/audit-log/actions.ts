@@ -147,6 +147,8 @@ export const KNOWN_ACTIONS = [
   "fnb.order_voided",
   "deduction_rule.revised",
   "time_entry.approved",
+  "time_entry.recorded",
+  "time_entry.corrected",
   "branding.changed",
   "branding.reset",
   "branding.domain_added",

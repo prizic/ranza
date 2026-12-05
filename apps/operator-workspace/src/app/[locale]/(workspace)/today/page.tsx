@@ -19,6 +19,7 @@ import {
 import { todayKeys } from "../../../../features/today/query-keys";
 import { frontOfficeKeys } from "../../../../features/front-office/query-keys";
 import { frontDeskProperty } from "../../../../server/front-desk";
+import { todaySelfClock } from "../../../../server/today-self-clock";
 import { Hydrated, requestQueryClient } from "../../../providers/hydrate";
 
 /** The greeting for an hour of the Property's own day. */
@@ -91,6 +92,11 @@ export default async function TodayPage({
     propertyId: property.propertyId,
     userId: viewer.userId,
   };
+  const selfClock = await todaySelfClock(
+    property,
+    summary.day.timezone,
+    viewer.userId,
+  );
   const client = requestQueryClient();
   client.setQueryData(todayKeys.summary(scope), summary);
   // The bills a Check out button reviews are the departures just read, so the
@@ -129,6 +135,7 @@ export default async function TodayPage({
             propertyName: other.propertyName,
           }))}
         scope={scope}
+        selfClock={selfClock}
       />
     </Hydrated>
   );

@@ -42,6 +42,14 @@ vi.mock("../../apps/operator-workspace/src/server/front-office", () => ({
   checkOutStay: vi.fn(),
 }));
 
+vi.mock("../../apps/operator-workspace/src/server/hr", () => ({
+  clockInAction: vi.fn(),
+  clockOutAction: vi.fn(),
+}));
+vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 const PROPERTY = "d0000003-0000-4000-8000-000000000001";
 const SCOPE = { userId: "u", organizationId: "o", propertyId: PROPERTY };
 
@@ -197,7 +205,11 @@ function housekeeping(): TodaySummary {
  * client and handed over through `Hydrated`, under the workspace's own
  * provider, so the retry policy and the stale time are the real ones.
  */
-function view(summary: TodaySummary, locale: SupportedLocale = "tr") {
+function view(
+  summary: TodaySummary,
+  locale: SupportedLocale = "tr",
+  selfClock: React.ComponentProps<typeof TodayDashboard>["selfClock"] = null,
+) {
   const prefetched = requestQueryClient();
   prefetched.setQueryData(todayKeys.summary(SCOPE), summary);
   return render(
@@ -213,6 +225,7 @@ function view(summary: TodaySummary, locale: SupportedLocale = "tr") {
             nowMs={0}
             properties={[]}
             scope={SCOPE}
+            selfClock={selfClock}
           />
         </NextIntlClientProvider>
       </Hydrated>
@@ -276,6 +289,21 @@ describe("the front desk", () => {
     view(frontDesk());
     fireEvent.click(screen.getByRole("tab", { name: /Çıkışlar/ }));
     expect(screen.getByText(/1\.840/)).toBeInTheDocument();
+  });
+});
+
+describe("the clock for somebody with no HR screen (HP-DEF-04)", () => {
+  const mine = { open: null, recent: [] };
+
+  it("HP-DEF-04: offers the compact clock, the day's first thing after the greeting", () => {
+    view(frontDesk(), "en", { mine, timeZone: "Europe/Istanbul" });
+    expect(screen.getByTestId("my-time-clock")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Clock in" })).toBeVisible();
+  });
+
+  it("HP-DEF-04: offers nothing where the server offered nothing", () => {
+    view(frontDesk(), "en");
+    expect(screen.queryByTestId("my-time-clock")).toBeNull();
   });
 });
 

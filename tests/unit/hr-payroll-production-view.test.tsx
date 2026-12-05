@@ -16,6 +16,7 @@ import { messages } from "../../apps/operator-workspace/src/messages";
 import { DeductionRulesCard } from "../../apps/operator-workspace/src/features/hr/components/deduction-rules-card";
 import { PayrollCard } from "../../apps/operator-workspace/src/features/hr/components/payroll-card";
 import { PayslipDrawer } from "../../apps/operator-workspace/src/features/hr/components/payslip-drawer";
+import { MyClock } from "../../apps/operator-workspace/src/features/hr/components/my-clock";
 import { TimeClockCard } from "../../apps/operator-workspace/src/features/hr/components/time-clock-card";
 import {
   percentOf,
@@ -33,6 +34,8 @@ const reversePayrollAction = vi.fn();
 const reviseDeductionRuleAction = vi.fn();
 const clockInAction = vi.fn();
 const approveTimeEntryAction = vi.fn();
+const recordTimeEntryAction = vi.fn();
+const correctTimeEntryAction = vi.fn();
 const recordPayoutsAction = vi.fn();
 
 vi.mock("../../apps/operator-workspace/src/server/hr", () => ({
@@ -48,6 +51,12 @@ vi.mock("../../apps/operator-workspace/src/server/hr", () => ({
   clockOutAction: vi.fn(),
   approveTimeEntryAction: (...args: unknown[]) =>
     approveTimeEntryAction(...args),
+  recordTimeEntryAction: (...args: unknown[]) => recordTimeEntryAction(...args),
+  correctTimeEntryAction: (...args: unknown[]) =>
+    correctTimeEntryAction(...args),
+}));
+vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 afterEach(() => {
@@ -539,11 +548,13 @@ describe("the time clock", () => {
       "en",
       <TimeClockCard
         canManage
+        employees={[{ id: "emp-1", name: "Mert Polat" }]}
         entries={[]}
         locale="en"
         mine={{ open: null, recent: [] }}
         propertyId="prop-1"
         timeZone="Europe/Istanbul"
+        today="2026-11-10"
         {...props}
       />,
     );
@@ -611,10 +622,139 @@ describe("the time clock", () => {
     );
   });
 
+  it("HP-S1-51: an approval the database refuses is worded under the table", async () => {
+    approveTimeEntryAction.mockResolvedValue({
+      status: "refused",
+      reason: "time_entry_own_hours",
+    });
+    clock({ entries: [entry()] });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Approve hours of Mert Polat" }),
+    );
+    expect(
+      await screen.findByText(
+        messages.en.hr.outcomes.refused.time_entry_own_hours,
+      ),
+    ).toBeVisible();
+  });
+
   it("HP-S1-51: a person who cannot manage sees their own clock and no approval table", () => {
     clock({ canManage: false, entries: [entry()] });
     expect(screen.queryByTestId("time-approval")).toBeNull();
     expect(screen.getByTestId("my-time-clock")).toBeVisible();
+  });
+
+  it("HP-DEF-02: a manager adds hours from the table, on the Property's clock, prefilled with its own today", async () => {
+    recordTimeEntryAction.mockResolvedValue({ status: "done" });
+    clock({});
+    fireEvent.click(screen.getByRole("button", { name: "Add hours" }));
+    expect(screen.getByLabelText("Start")).toHaveValue("2026-11-10");
+    expect(screen.getByLabelText("End")).toHaveValue("2026-11-10");
+    fireEvent.change(screen.getByLabelText("Break (minutes)"), {
+      target: { value: "45" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() =>
+      expect(recordTimeEntryAction).toHaveBeenCalledWith(
+        "en",
+        "prop-1",
+        "emp-1",
+        {
+          startDay: "2026-11-10",
+          startTime: "09:00",
+          endDay: "2026-11-10",
+          endTime: "17:00",
+          breakMinutes: 45,
+          note: "",
+        },
+      ),
+    );
+  });
+
+  it("HP-DEF-02: a refusal is worded, and keeps what was typed", async () => {
+    recordTimeEntryAction.mockResolvedValue({
+      status: "invalid",
+      field: "dates",
+    });
+    clock({});
+    fireEvent.click(screen.getByRole("button", { name: "Add hours" }));
+    fireEvent.change(screen.getByLabelText("Break (minutes)"), {
+      target: { value: "20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(
+      await screen.findByText(messages.en.hr.outcomes.invalid.dates),
+    ).toBeVisible();
+    expect(screen.getByLabelText("Break (minutes)")).toHaveValue("20");
+  });
+
+  it("HP-DEF-02: with nobody to enter hours for, the dialog says so and cannot be saved", () => {
+    clock({ employees: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Add hours" }));
+    expect(
+      screen.getByText(
+        "No active employee at this Property to enter hours for.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
+
+  it("HP-DEF-02: correcting opens on the entry's own times, offers it only while it is not approved, and cannot move the start", async () => {
+    correctTimeEntryAction.mockResolvedValue({ status: "done" });
+    clock({
+      entries: [
+        entry(),
+        entry({
+          id: "55555555-5555-4555-8555-555555555555",
+          approvedAt: new Date("2026-11-10T09:00:00Z"),
+        }),
+      ],
+    });
+    expect(
+      screen.getAllByRole("button", { name: /Correct the hours of/ }),
+    ).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Correct the hours of Mert Polat" }),
+    );
+    // 06:00Z is 09:00 on the Property's clock, and 14:30Z is 17:30.
+    expect(screen.getByLabelText("Start")).toBeDisabled();
+    expect(screen.getByLabelText("Start")).toHaveValue("2026-11-09");
+    expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
+    expect(screen.getByLabelText("End time")).toHaveValue("17:30");
+    expect(screen.getByLabelText("Break (minutes)")).toHaveValue("30");
+
+    fireEvent.change(screen.getByLabelText("End time"), {
+      target: { value: "18:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() =>
+      expect(correctTimeEntryAction).toHaveBeenCalledWith(
+        "en",
+        "prop-1",
+        "33333333-3333-4333-8333-333333333333",
+        expect.objectContaining({
+          startTime: "09:00",
+          endDay: "2026-11-09",
+          endTime: "18:00",
+          breakMinutes: 30,
+        }),
+      ),
+    );
+  });
+
+  it("HP-DEF-04: the compact clock is the same card without the history", () => {
+    inLocale(
+      "en",
+      <MyClock
+        compact
+        locale="en"
+        mine={{ open: null, recent: [entry({ isOwn: true })] }}
+        propertyId="prop-1"
+        timeZone="Europe/Istanbul"
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Clock in" })).toBeVisible();
+    expect(screen.queryByText("Recent")).toBeNull();
   });
 });
 

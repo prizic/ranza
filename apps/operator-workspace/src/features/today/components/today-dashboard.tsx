@@ -44,6 +44,8 @@ import { TodayHeader, type Greeting } from "./today-header";
 import { DeskLayout } from "../layouts/desk-layout";
 import { LayoutSwitcher } from "../layouts/layout-switcher";
 import { layoutCookieName, type TodayLayout } from "../layouts/model";
+import { MyClock } from "../../hr/components/my-clock";
+import type { TodaySelfClock } from "../../../server/today-self-clock";
 
 /** Once a minute, and on focus: a front desk leaves this open for a shift. */
 export const REFRESH_MS = 60_000;
@@ -109,6 +111,7 @@ export function TodayDashboard({
   nowMs,
   properties,
   scope,
+  selfClock = null,
 }: {
   clock: string;
   greeting: Greeting;
@@ -121,6 +124,8 @@ export function TodayDashboard({
   /** The Organization's Properties with Today, for the strip; one or none is no strip. */
   properties: readonly { propertyId: string; propertyName: string }[];
   scope: TodayScope;
+  /** The viewer's own clock where they have no HR screen to find it on (HP-DEF-04). */
+  selfClock?: TodaySelfClock | null;
 }) {
   const t = useTranslations("dashboard");
   const client = useQueryClient();
@@ -206,6 +211,16 @@ export function TodayDashboard({
         name={name}
         stale={query.isError || partlyStale || paused}
       />
+
+      {selfClock ? (
+        <MyClock
+          compact
+          locale={locale}
+          mine={selfClock.mine}
+          propertyId={propertyId}
+          timeZone={selfClock.timeZone}
+        />
+      ) : null}
 
       {summary.desk && layout !== "overview" ? (
         summary.desk.status === "ok" ? (

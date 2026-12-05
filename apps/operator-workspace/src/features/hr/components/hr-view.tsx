@@ -226,9 +226,20 @@ export function HrView({
             mine={data.myTimeClock}
             entries={data.timeEntries}
             canManage={data.canManage}
+            employees={data.employees
+              .filter(
+                (employee) =>
+                  employee.status === "active" &&
+                  employee.propertyId === propertyId,
+              )
+              .map((employee) => ({
+                id: employee.id,
+                name: employee.fullName,
+              }))}
             locale={locale}
             propertyId={propertyId}
             timeZone={data.timeZone}
+            today={data.today}
           />
         </TabsContent>
       </Tabs>

@@ -16,6 +16,7 @@ import {
   statutoryCsv,
 } from "@ranza/hr";
 import { toMinorUnits } from "../lib/amount";
+import { instantAt } from "../lib/zoned-instant";
 import { getComposition } from "./composition";
 import { currentViewer, entitledProperties, HR_CAPABILITY } from "./viewer";
 
@@ -668,6 +669,98 @@ export async function approveTimeEntryAction(
         scope.userId,
         scope.organizationId,
         entryId,
+      );
+    },
+  );
+}
+
+/** The hours a manager types, as days and times on the Property's own clock. */
+export interface TimeEntryForm {
+  startDay: string;
+  startTime: string;
+  endDay: string;
+  endTime: string;
+  breakMinutes: number;
+  note: string;
+}
+
+/**
+ * The instants a form's days and times mean at this Property. They are read
+ * on its clock, not the server's or the browser's, and one that is not a time
+ * is `dates`, which is what the person typed wrong.
+ */
+async function hoursOf(
+  scope: Scope,
+  propertyId: string,
+  form: TimeEntryForm,
+): Promise<{ clockInAt: Date; clockOutAt: Date }> {
+  const workplace = await getComposition().hr.workplace(
+    scope.userId,
+    propertyId,
+  );
+  if (!workplace) throw new HrRefusedError("not_permitted");
+  const clockInAt = instantAt(
+    form.startDay,
+    form.startTime,
+    workplace.timeZone,
+  );
+  const clockOutAt = instantAt(form.endDay, form.endTime, workplace.timeZone);
+  if (!clockInAt || !clockOutAt) throw new HrInputError("dates");
+  return { clockInAt, clockOutAt };
+}
+
+/** A manager records hours somebody did not clock (HP-DEF-02). */
+export async function recordTimeEntryAction(
+  locale: string,
+  propertyId: string,
+  employeeId: string,
+  form: TimeEntryForm,
+): Promise<HrOutcome> {
+  return run(
+    "record_time_entry",
+    locale,
+    propertyId,
+    [employeeId],
+    async (scope) => {
+      const { clockInAt, clockOutAt } = await hoursOf(scope, propertyId, form);
+      await getComposition().hr.recordTimeEntry(
+        scope.userId,
+        scope.organizationId,
+        {
+          employeeId,
+          clockInAt,
+          clockOutAt,
+          breakMinutes: form.breakMinutes,
+          note: form.note,
+        },
+      );
+    },
+  );
+}
+
+/**
+ * A manager corrects when an entry ended, its break and its note. The start
+ * day and time come back with the form only so the end can be read as a day
+ * and a time on the same clock; the entry's start never changes (HP-S1-35).
+ */
+export async function correctTimeEntryAction(
+  locale: string,
+  propertyId: string,
+  entryId: string,
+  form: TimeEntryForm,
+): Promise<HrOutcome> {
+  return run(
+    "correct_time_entry",
+    locale,
+    propertyId,
+    [entryId],
+    async (scope) => {
+      const { clockOutAt } = await hoursOf(scope, propertyId, form);
+      await getComposition().hr.correctTimeEntry(
+        scope.userId,
+        scope.organizationId,
+        entryId,
+        { clockOutAt, breakMinutes: form.breakMinutes, note: form.note },
       );
     },
   );
