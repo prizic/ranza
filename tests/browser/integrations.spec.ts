@@ -816,10 +816,14 @@ test("INT-S1-07: someone who may only view sees the endpoints and the failures a
 
   await expect(page.getByTestId("webhook-endpoint")).toHaveCount(1);
   await expect(
-    page.getByText(/Adding, testing and removing them needs/),
+    page.getByText(
+      /Adding, editing, rotating the secret of, testing and removing them needs/,
+    ),
   ).toBeVisible();
   for (const name of [
     "Add endpoint",
+    "Edit",
+    "Rotate secret",
     "Send test event",
     "Remove",
     "Retry",
