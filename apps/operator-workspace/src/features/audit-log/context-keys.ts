@@ -55,6 +55,7 @@ export const CONTEXT_KEYS = [
   "grossPayMinor",
   "fromAmountMinor",
   "employeeId",
+  "workedMinutes",
   "leaveFrom",
   "leaveTo",
   "contractType",

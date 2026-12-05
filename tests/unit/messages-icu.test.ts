@@ -304,6 +304,7 @@ describe("every catalogue parses", () => {
                 unit: "x",
                 until: "14:00",
                 value: "x",
+                was: "₺3.000,00",
                 what: "x",
                 when: "16 Sep",
                 who: "x",
