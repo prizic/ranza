@@ -34,6 +34,8 @@ const ALL: SubjectReach = {
   foodAndBeverage: true,
   loyalty: true,
   resources: true,
+  distribution: true,
+  payments: true,
 };
 const NONE = Object.fromEntries(
   Object.keys(ALL).map((key) => [key, false]),
@@ -108,6 +110,14 @@ const OPENS: Record<string, string> = {
   bookable_resource: "/en/resources?property=p1",
   resource_booking: "/en/resources?property=p1",
   public_api_key: "/en/integrations?property=p1",
+  rate_plan: "/en/distribution?property=p1",
+  rate_rule: "/en/distribution?property=p1",
+  rate_restriction: "/en/distribution?property=p1&tab=restrictions",
+  channel_connection: "/en/distribution?property=p1&tab=channels",
+  channel_booking_import: "/en/distribution?property=p1&tab=channels",
+  payment_gateway_config: "/en/configuration?property=p1#payments",
+  payment_webhook_event: "/en/configuration?property=p1#payments",
+  payment_intent: "/en/finance?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [
@@ -120,14 +130,6 @@ const OPENS_NOWHERE = [
   "task",
   "shift_handover",
   "crm_interaction",
-  "payment_gateway_config",
-  "payment_intent",
-  "payment_webhook_event",
-  "rate_plan",
-  "rate_rule",
-  "rate_restriction",
-  "channel_connection",
-  "channel_booking_import",
 ];
 
 describe("a record's subject opens where it lives", () => {
@@ -150,6 +152,51 @@ describe("a record's subject opens where it lives", () => {
       expect(subjectHref("en", PROPERTY, type, ID, NONE)).toBeNull();
     },
   );
+
+  it("PG-S10-10: the payments and distribution subjects follow their own reach, not a neighbour's", () => {
+    const onlyConfiguration = { ...NONE, configuration: true };
+    expect(
+      subjectHref(
+        "en",
+        PROPERTY,
+        "payment_gateway_config",
+        ID,
+        onlyConfiguration,
+      ),
+    ).toBeNull();
+    expect(
+      subjectHref("en", PROPERTY, "payment_webhook_event", ID, {
+        ...NONE,
+        payments: true,
+      }),
+    ).toBe("/en/configuration?property=p1#payments");
+    expect(
+      subjectHref("en", PROPERTY, "rate_plan", ID, {
+        ...ALL,
+        distribution: false,
+      }),
+    ).toBeNull();
+    expect(
+      subjectHref("en", PROPERTY, "payment_intent", ID, {
+        ...ALL,
+        finance: false,
+      }),
+    ).toBeNull();
+  });
+
+  it("PG-S10-10: a link keeps the active Property, whichever Property it is", () => {
+    for (const type of [
+      "rate_plan",
+      "rate_restriction",
+      "channel_connection",
+      "payment_gateway_config",
+      "payment_intent",
+    ]) {
+      expect(subjectHref("tr", "prop-9", type, ID, ALL)).toContain(
+        "property=prop-9",
+      );
+    }
+  });
 
   it.each(OPENS_NOWHERE)("%s opens nowhere from the log", (type) => {
     expect(subjectHref("en", PROPERTY, type, ID, ALL)).toBeNull();

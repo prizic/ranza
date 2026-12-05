@@ -13,6 +13,7 @@ export { createTurkeyPackModule, type TurkeyPackModule } from "./module";
 export type { TurkeyPackDeps, TurkeyPackTransaction } from "./ports";
 export {
   createHttpTransport,
+  fullJitterBackoffMs,
   type HttpTransport,
   type HttpTransportConfig,
   type TransportRequest,

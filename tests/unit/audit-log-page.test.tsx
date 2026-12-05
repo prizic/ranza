@@ -65,6 +65,12 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
   }),
 }));
 
+// Whether the viewer may manage payments is a read of its own (ADR 0084); what
+// the page does with the answer is tests/unit/audit-subject-links.test.ts's.
+vi.mock("../../apps/operator-workspace/src/server/payments", () => ({
+  paymentAbilities: async () => ({ manage: false, charge: false }),
+}));
+
 const { default: AuditLogPage } =
   await import("../../apps/operator-workspace/src/app/[locale]/(workspace)/audit-log/page");
 

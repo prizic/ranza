@@ -5,7 +5,7 @@ export { createIyzicoGateway, decimalToMinor, minorToDecimal } from "./iyzico";
 export * from "./module";
 export * from "./ports";
 export { refusal } from "./refusals";
-export { createResilientFetch } from "./resilience";
+export { createResilientFetch, fullJitterBackoffMs } from "./resilience";
 export type { FetchLike, ResilienceOptions } from "./resilience";
 export { createSandboxFetch } from "./sandbox";
 export * from "./signatures";

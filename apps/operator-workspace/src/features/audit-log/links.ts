@@ -6,7 +6,11 @@ import { localizeHref, type SupportedLocale } from "@ranza/i18n";
  * A booking opens on Reservations by its id, and a folio, a room or bed, a
  * Property, an Organization, a Guest, a data export and an import each have a screen
  * that shows one by id (an adjusting entry on the ledger too). The rest of the subjects have a screen of their own but none that
- * shows one alone, so they open the screen (audit 2026-11-07, C-02, C-03). A
+ * shows one alone, so they open the screen (audit 2026-11-07, C-02, C-03). The
+ * payments and distribution subjects are among these (PG-S10-10): a rate plan,
+ * rule or restriction opens Distribution on its tab, a gateway or a provider's
+ * delivery opens Configuration at the payments card, and an intent opens
+ * Finance, where it is collected. A
  * stay is shown alone nowhere, so for it the log itself is the destination:
  * every record about it, and about the folios that belong with it (AUDIT-02).
  */
@@ -33,6 +37,14 @@ export interface SubjectReach {
   foodAndBeverage: boolean;
   loyalty: boolean;
   resources: boolean;
+  /** Rate plans, restrictions, channels and the forecast (`distribution.view`). */
+  distribution: boolean;
+  /**
+   * Gateways and the provider's deliveries, which Configuration shows only to
+   * whoever holds `payments.manage` there, so the Configuration screen alone is
+   * not enough.
+   */
+  payments: boolean;
 }
 
 export function subjectHref(
@@ -113,6 +125,21 @@ export function subjectHref(
     case "bookable_resource":
     case "resource_booking":
       return reach.resources ? here("resources") : null;
+    case "rate_plan":
+    case "rate_rule":
+      return reach.distribution ? here("distribution") : null;
+    case "rate_restriction":
+      return reach.distribution
+        ? here("distribution", "&tab=restrictions")
+        : null;
+    case "channel_connection":
+    case "channel_booking_import":
+      return reach.distribution ? here("distribution", "&tab=channels") : null;
+    case "payment_gateway_config":
+    case "payment_webhook_event":
+      return reach.payments ? here("configuration", "#payments") : null;
+    case "payment_intent":
+      return reach.finance ? here("finance") : null;
     case "webhook_endpoint":
     case "failed_operation":
     case "public_api_key":

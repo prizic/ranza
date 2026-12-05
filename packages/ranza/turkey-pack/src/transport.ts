@@ -39,6 +39,27 @@ export interface HttpTransportConfig {
   readonly breakerCooldownMs?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** First backoff ceiling; it doubles on every retry up to `maxBackoffMs`. */
+  readonly baseBackoffMs?: number;
+  readonly maxBackoffMs?: number;
+  /** A number in [0, 1). Injected so a test is deterministic; `Math.random` otherwise. */
+  readonly random?: () => number;
+}
+
+/**
+ * How long to wait before the next try: a random point between nothing and the
+ * retry's ceiling (full jitter), so exchanges that failed together do not come
+ * back together.
+ */
+export function fullJitterBackoffMs(
+  retry: number,
+  baseBackoffMs: number,
+  maxBackoffMs: number,
+  random: () => number,
+): number {
+  return Math.floor(
+    random() * Math.min(maxBackoffMs, baseBackoffMs * 2 ** retry),
+  );
 }
 
 const unavailable = (message: string): TransportResult => ({
@@ -57,6 +78,9 @@ export function createHttpTransport(
   const sleep =
     config.sleep ??
     ((ms: number) => new Promise((done) => setTimeout(done, ms)));
+  const baseBackoffMs = config.baseBackoffMs ?? 250;
+  const maxBackoffMs = config.maxBackoffMs ?? 10_000;
+  const random = config.random ?? Math.random;
   let failures = 0;
   let openedAt: number | null = null;
 
@@ -131,7 +155,9 @@ export function createHttpTransport(
         retry < retries && result.outcome === "unavailable";
         retry += 1
       ) {
-        await sleep(2 ** retry * 250);
+        await sleep(
+          fullJitterBackoffMs(retry, baseBackoffMs, maxBackoffMs, random),
+        );
         result = await attempt(request);
       }
       if (result.outcome === "unavailable") {

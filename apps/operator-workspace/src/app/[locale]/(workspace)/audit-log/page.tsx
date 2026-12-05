@@ -25,6 +25,7 @@ import {
   SEARCH_MATCH_LIMIT,
 } from "../../../../server/viewer";
 import { frontDeskProperty } from "../../../../server/front-desk";
+import { paymentAbilities } from "../../../../server/payments";
 import { ScreenRefusal } from "../screen-denied";
 
 type Search = Record<string, string | string[] | undefined>;
@@ -129,7 +130,10 @@ export default async function AuditLogPage({
   }
 
   const route = localizeHref(locale, "audit-log");
-  const reach = await subjectReach(property.propertyId);
+  const reach = await subjectReach(
+    property.organizationId,
+    property.propertyId,
+  );
 
   const recordId = one(search, "record");
   if (recordId) {
@@ -296,7 +300,10 @@ export default async function AuditLogPage({
 }
 
 /** Which of the screens a record's subject opens in the viewer may open at this Property. */
-async function subjectReach(propertyId: string): Promise<SubjectReach> {
+async function subjectReach(
+  organizationId: string,
+  propertyId: string,
+): Promise<SubjectReach> {
   const [
     finance,
     rooms,
@@ -319,6 +326,7 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
     foodAndBeverage,
     loyalty,
     resources,
+    distribution,
   ] = await Promise.all(
     [
       "finance",
@@ -342,8 +350,12 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
       "food-and-beverage",
       "loyalty",
       "resources",
+      "distribution",
     ].map((segment) => screenProperties(gateOf(segment))),
   );
+  // A gateway and a provider's delivery are shown on Configuration to whoever
+  // holds `payments.manage` there, which the screen's own gate does not say.
+  const payments = await paymentAbilities(organizationId, propertyId);
   const opensHere = (list: readonly { propertyId: string }[] | undefined) =>
     list?.some((candidate) => candidate.propertyId === propertyId) ?? false;
   return {
@@ -368,5 +380,7 @@ async function subjectReach(propertyId: string): Promise<SubjectReach> {
     foodAndBeverage: opensHere(foodAndBeverage),
     loyalty: opensHere(loyalty),
     resources: opensHere(resources),
+    distribution: opensHere(distribution),
+    payments: opensHere(configuration) && payments.manage,
   };
 }

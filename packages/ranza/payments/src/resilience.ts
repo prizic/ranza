@@ -24,6 +24,11 @@ export interface ResilienceOptions {
   readonly cooldownMs?: number;
   readonly now?: () => number;
   readonly sleep?: (ms: number) => Promise<void>;
+  /** First backoff ceiling; it doubles on every attempt up to `maxBackoffMs`. */
+  readonly baseBackoffMs?: number;
+  readonly maxBackoffMs?: number;
+  /** A number in [0, 1). Injected so a test is deterministic; `Math.random` otherwise. */
+  readonly random?: () => number;
   /** Told of every failed attempt, so the host can report it (never swallowed). */
   readonly onFailure?: (failure: {
     url: string;
@@ -31,6 +36,23 @@ export interface ResilienceOptions {
     status: number | null;
     error?: unknown;
   }) => void;
+}
+
+/**
+ * How long to wait before the next try: a random point between nothing and the
+ * attempt's ceiling (full jitter). A fixed schedule would have every request
+ * that failed together come back together, which is the load a provider that
+ * is recovering is least able to take.
+ */
+export function fullJitterBackoffMs(
+  attempt: number,
+  baseBackoffMs: number,
+  maxBackoffMs: number,
+  random: () => number,
+): number {
+  return Math.floor(
+    random() * Math.min(maxBackoffMs, baseBackoffMs * 2 ** attempt),
+  );
 }
 
 /**
@@ -50,6 +72,9 @@ export function createResilientFetch(options: ResilienceOptions): FetchLike {
   const sleep =
     options.sleep ??
     ((ms: number) => new Promise((done) => setTimeout(done, ms)));
+  const baseBackoffMs = options.baseBackoffMs ?? 200;
+  const maxBackoffMs = options.maxBackoffMs ?? 5_000;
+  const random = options.random ?? Math.random;
   let consecutiveFailures = 0;
   let openedAt: number | null = null;
 
@@ -82,7 +107,11 @@ export function createResilientFetch(options: ResilienceOptions): FetchLike {
       } finally {
         clearTimeout(timer);
       }
-      if (attempt < retries) await sleep(200 * 2 ** attempt);
+      if (attempt < retries) {
+        await sleep(
+          fullJitterBackoffMs(attempt, baseBackoffMs, maxBackoffMs, random),
+        );
+      }
     }
     consecutiveFailures += 1;
     if (consecutiveFailures >= threshold) openedAt = now();
