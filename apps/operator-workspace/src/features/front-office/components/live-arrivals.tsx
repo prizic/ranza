@@ -5,9 +5,10 @@ import { useTranslations } from "next-intl";
 import type { SupportedLocale } from "@ranza/i18n";
 import { ListFilterNotice } from "../../today/components/list-filter-notice";
 import { inArrivalFilter, type ArrivalFilter } from "../../today/views";
-import { fetchArrivals } from "../queries";
+import { fetchArrivals, fetchEarlyArrivals } from "../queries";
 import { frontOfficeKeys, type Scope } from "../query-keys";
 import { ArrivalsTable } from "./arrivals-table";
+import { EarlyArrivals } from "./early-arrivals";
 import type { FrontDeskReach } from "../reach";
 import { ListFreshness } from "./list-freshness";
 
@@ -55,6 +56,15 @@ export function LiveArrivals({
     refetchInterval: 30_000,
   });
 
+  // The bookings the cutoff has not reached yet (CI-S1-21). Read beside the
+  // arrivals and kept apart from them, so no count or filter above can take
+  // one for a booking that is due.
+  const early = useQuery({
+    queryKey: frontOfficeKeys.earlyArrivals(scope),
+    queryFn: () => fetchEarlyArrivals(scope.propertyId),
+    refetchInterval: 30_000,
+  });
+
   // `data` is present on first paint because the route prefetched it and
   // `Hydrated` handed it over. A 401 or a refusal leaves the last good rows on
   // screen rather than blanking a working list.
@@ -96,6 +106,12 @@ export function LiveArrivals({
         locale={locale}
         propertyId={scope.propertyId}
         reach={reach}
+      />
+      <EarlyArrivals
+        arrivals={early.data ?? []}
+        locale={locale}
+        mayOpenReservations={reach.reservations}
+        propertyId={scope.propertyId}
       />
     </>
   );

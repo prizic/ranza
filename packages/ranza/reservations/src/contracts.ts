@@ -65,6 +65,28 @@ export type ReservationStatus =
   | "checked_out";
 
 /**
+ * A booking that starts on the calendar day while the Property's business date
+ * is still the day before (CI-S1-21): a Guest at 02:00 with a 06:00 cutoff.
+ *
+ * Arrivals does not list it, and check-in refuses it until the cutoff passes
+ * (CI-S1-07), so it is shown apart, as work for the next business day, with the
+ * one thing a desk can do about it now: change it to start today.
+ */
+export interface EarlyArrival {
+  reservationId: string;
+  reference: string;
+  guestName: string;
+  status: ReservationStatus;
+  /** Calendar date as `YYYY-MM-DD`: the Property's own current calendar day. */
+  startsOn: string;
+  endsOn: string | null;
+  unitName: string;
+  roomName: string | null;
+  /** Whether the viewer may change the booking, which is the action offered. */
+  mayAmend: boolean;
+}
+
+/**
  * A Reservation arriving today, as the front desk sees it.
  *
  * Flat, and only what the arrivals list shows. `canCheckIn` is presentation

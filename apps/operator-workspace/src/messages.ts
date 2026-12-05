@@ -442,6 +442,11 @@ export interface Messages {
   departuresChipOverdueOwing: string;
   viewOnlyDepartures: string;
   viewOnlyArrivals: string;
+  /** Bookings dated for the calendar day before the cutoff has passed (CI-S1-21). */
+  earlyArrivalsTitle: string;
+  earlyArrivalsHint: string;
+  earlyArrivalsChange: string;
+  earlyArrivalsChangeFor: string;
   listUpdatedAt: string;
   listStale: string;
   roomDirty: string;
@@ -5105,6 +5110,12 @@ export const messages: Record<SupportedLocale, Messages> = {
       "Kimin ayrılacağını görebilirsiniz. Çıkış yapmak için Ön büro, Yönetici ya da Sahip rolü gerekir.",
     viewOnlyArrivals:
       "Beklenen misafirleri görebilirsiniz. Giriş yapmak için Ön büro, Yönetici ya da Sahip rolü gerekir.",
+    earlyArrivalsTitle: "Sonraki iş gününde gelenler",
+    earlyArrivalsHint:
+      "Bu rezervasyonlar bugünün takvim gününde başlıyor, ama iş günü henüz değişmedi; bu yüzden giriş açık değil. Misafiri şimdi almak için rezervasyonu bugün başlayacak şekilde değiştirin.",
+    earlyArrivalsChange: "Bugün başlasın",
+    earlyArrivalsChangeFor:
+      "{guest} rezervasyonunu bugün başlayacak şekilde değiştir",
     listUpdatedAt: "Güncelleme: {time}",
     listStale: "Liste yenilenemedi; gördükleriniz güncel olmayabilir.",
     roomDirty: "Kirli",
@@ -10524,6 +10535,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       "You can see who is leaving. Checking out needs the Front desk, Manager or Owner role.",
     viewOnlyArrivals:
       "You can see who is expected. Checking in needs the Front desk, Manager or Owner role.",
+    earlyArrivalsTitle: "Arriving next business day",
+    earlyArrivalsHint:
+      "These bookings start on today's calendar date, but the business day has not turned over yet, so check-in is not open for them. To take the Guest in now, change the booking to start today.",
+    earlyArrivalsChange: "Change to start today",
+    earlyArrivalsChangeFor: "Change the booking of {guest} to start today",
     listUpdatedAt: "Updated {time}",
     listStale:
       "The list could not be refreshed, so what you see may be out of date.",
@@ -15933,6 +15949,11 @@ export const messages: Record<SupportedLocale, Messages> = {
       "يمكنك رؤية من سيغادر. تسجيل المغادرة يتطلب دور مكتب الاستقبال أو المدير أو المالك.",
     viewOnlyArrivals:
       "يمكنك رؤية من هو متوقع. تسجيل الوصول يتطلب دور مكتب الاستقبال أو المدير أو المالك.",
+    earlyArrivalsTitle: "الوصول في يوم العمل التالي",
+    earlyArrivalsHint:
+      "تبدأ هذه الحجوزات في تاريخ اليوم، لكن يوم العمل لم ينقلب بعد، لذلك لا يُفتح تسجيل الوصول لها. لاستقبال الضيف الآن، غيّر الحجز ليبدأ اليوم.",
+    earlyArrivalsChange: "ليبدأ اليوم",
+    earlyArrivalsChangeFor: "تغيير حجز {guest} ليبدأ اليوم",
     listUpdatedAt: "آخر تحديث {time}",
     listStale: "تعذّر تحديث القائمة، فقد لا يكون ما تراه محدّثًا.",
     roomDirty: "متسخة",

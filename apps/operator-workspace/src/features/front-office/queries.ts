@@ -1,3 +1,4 @@
+import type { EarlyArrival } from "@ranza/reservations";
 import type { Departure, DepartureView } from "@ranza/reservations";
 import type { ArrivalRow } from "../../server/viewer";
 
@@ -48,4 +49,21 @@ export async function fetchArrivals(
   }
   const body = (await response.json()) as { arrivals: readonly ArrivalRow[] };
   return body.arrivals;
+}
+
+/** Bookings dated for the calendar day that the cutoff has not yet reached. */
+export async function fetchEarlyArrivals(
+  propertyId: string,
+): Promise<readonly EarlyArrival[]> {
+  const response = await fetch(
+    `/api/front-office/early-arrivals?property=${encodeURIComponent(propertyId)}`,
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw Object.assign(new Error("early arrivals could not be read"), {
+      status: response.status,
+    });
+  }
+  const body = (await response.json()) as { early: readonly EarlyArrival[] };
+  return body.early;
 }

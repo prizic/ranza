@@ -9,6 +9,7 @@ import { frontOfficeKeys } from "../../../../features/front-office/query-keys";
 import { Hydrated, requestQueryClient } from "../../../providers/hydrate";
 import {
   arrivals,
+  earlyArrivals,
   requireViewer,
   screenProperties,
   whyDenied,
@@ -100,6 +101,11 @@ export default async function ArrivalsPage({
   await client.prefetchQuery({
     queryKey: frontOfficeKeys.arrivals(scope),
     queryFn: () => arrivals(property.propertyId, { withMissed: true }),
+  });
+
+  await client.prefetchQuery({
+    queryKey: frontOfficeKeys.earlyArrivals(scope),
+    queryFn: () => earlyArrivals(property.propertyId),
   });
 
   const [reach, links, mayBook] = await Promise.all([

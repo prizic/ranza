@@ -115,6 +115,7 @@ import {
 } from "@ranza/reservations";
 import type {
   Arrival,
+  EarlyArrival,
   BookableUnit,
   ChangePreview,
   DepartedStay,
@@ -591,6 +592,22 @@ export async function arrivals(
       ? { ...row, hold }
       : row;
   });
+}
+
+/**
+ * Bookings that start on the calendar day while the business date is still
+ * yesterday's (CI-S1-21): shown apart from today's arrivals, because check-in
+ * refuses them until the cutoff passes. Empty the rest of the day.
+ */
+export async function earlyArrivals(
+  propertyId: string,
+): Promise<readonly EarlyArrival[]> {
+  const viewer = await currentViewer();
+  if (!viewer) return [];
+  return getComposition().reservations.listEarlyArrivals(
+    viewer.userId,
+    propertyId,
+  );
 }
 
 /**

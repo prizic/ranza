@@ -60,6 +60,7 @@ import {
   UnitUnavailableError,
   type AmendedBooking,
   type Arrival,
+  type EarlyArrival,
   type BookableUnit,
   BOOKING_GROUP_MAX_ROOMS,
   BOOKING_GROUP_NAME,
@@ -521,6 +522,60 @@ interface MovedReservation {
 }
 
 export function createReservationsModule(deps: ReservationsDeps) {
+  /**
+   * Bookings that start on the calendar day while the business date is still
+   * the day before (CI-S1-21).
+   *
+   * Empty except between midnight and the Property's cutoff, which is the only
+   * time the two days differ. A booking is "early" when it starts on the
+   * Property's own calendar day and that is later than `app.property_today()`,
+   * so the same answer the arrivals list and the check-in command read the day
+   * from decides it; nothing here counts the cutoff a second time.
+   */
+  async function listEarlyArrivals(
+    userId: string,
+    propertyId: string,
+  ): Promise<EarlyArrival[]> {
+    return withOrganizationContext(
+      deps.db,
+      { userId },
+      (tx) =>
+        tx.$queryRaw<EarlyArrival[]>`
+        select
+          reservation.id                              as "reservationId",
+          reservation.reference                       as "reference",
+          guest.full_name                             as "guestName",
+          reservation.status                          as "status",
+          to_char(reservation.starts_on, 'YYYY-MM-DD') as "startsOn",
+          to_char(reservation.ends_on, 'YYYY-MM-DD')  as "endsOn",
+          unit.name                                   as "unitName",
+          room.name                                   as "roomName",
+          app.has_organization_permission(
+            reservation.organization_id, 'front_desk.amend') as "mayAmend"
+        from public.reservations as reservation
+        join public.properties as property
+          on property.id = reservation.property_id
+        join public.guests as guest
+          on guest.id = reservation.guest_id
+        join public.accommodation_units as unit
+          on unit.id = reservation.accommodation_unit_id
+        left join public.accommodation_units as room
+          on room.id = unit.parent_id
+        where reservation.property_id = ${propertyId}::uuid
+          and reservation.status in ('requested', 'confirmed')
+          and reservation.starts_on
+                = (now() at time zone property.timezone)::date
+          and reservation.starts_on > app.property_today(${propertyId}::uuid)
+          and app.can_use_capability(
+            reservation.property_id,
+            ${FRONT_DESK_CAPABILITY.moduleKey},
+            ${FRONT_DESK_CAPABILITY.capabilityKey}
+          )
+        order by coalesce(room.name, unit.name), unit.name, guest.full_name
+      `,
+    );
+  }
+
   /**
    * The Reservations arriving today at one Property.
    *
@@ -4369,6 +4424,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
     guestParticulars,
     revealIdentityDocument,
     listArrivals,
+    listEarlyArrivals,
     bookingDay,
     listBookableUnits,
     listUnavailableUnits,

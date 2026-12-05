@@ -62,6 +62,7 @@ export type {
   AmendedBooking,
   Arrival,
   BookableUnit,
+  EarlyArrival,
   BookingDetailField,
   BookingSource,
   DeskBookingSource,

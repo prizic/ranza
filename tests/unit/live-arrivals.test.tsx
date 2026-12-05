@@ -41,7 +41,9 @@ let fetched: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
-  fetched = vi.fn(async () => new Response(JSON.stringify({ arrivals: [] })));
+  fetched = vi.fn(
+    async () => new Response(JSON.stringify({ arrivals: [], early: [] })),
+  );
   vi.stubGlobal("fetch", fetched);
 });
 
@@ -54,6 +56,7 @@ afterEach(() => {
 function renderArrivals(): void {
   const prefetched = requestQueryClient();
   prefetched.setQueryData(frontOfficeKeys.arrivals(scope), []);
+  prefetched.setQueryData(frontOfficeKeys.earlyArrivals(scope), []);
   render(
     <NextIntlClientProvider locale="en" messages={messages.en}>
       <QueryProvider scope={scope.userId}>
@@ -62,6 +65,7 @@ function renderArrivals(): void {
             allHref=""
             filter={null}
             locale="en"
+            reach={{} as never}
             scope={scope}
             timeZone="Europe/Istanbul"
           />
@@ -78,10 +82,13 @@ describe("the arrivals screen", () => {
     await act(() => vi.advanceTimersByTimeAsync(29_000));
     expect(fetched).not.toHaveBeenCalled();
     await act(() => vi.advanceTimersByTimeAsync(2_000));
-    expect(fetched).toHaveBeenCalledTimes(1);
-    expect(String(fetched.mock.calls[0]?.[0])).toContain(
+    // The arrivals, and beside them the bookings the cutoff has not reached
+    // (CI-S1-21): two reads on the one interval, each from its own route.
+    expect(fetched).toHaveBeenCalledTimes(2);
+    expect(fetched.mock.calls.map((call) => String(call[0])).sort()).toEqual([
       `/api/front-office/arrivals?property=${scope.propertyId}`,
-    );
+      `/api/front-office/early-arrivals?property=${scope.propertyId}`,
+    ]);
   });
 
   it("arrivals_are_not_polled_while_the_tab_is_hidden", async () => {
