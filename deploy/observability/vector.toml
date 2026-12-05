@@ -133,6 +133,13 @@ when_full = "block"
 type = "prometheus_exporter"
 inputs = ["log_metrics"]
 address = "127.0.0.1:9598"
+# A series that has not been updated for this long is dropped from the output.
+# The default (60 seconds) is the worker's own heartbeat interval, so a healthy
+# worker's series could expire between two lines and the "heartbeat missing"
+# rule would fire on it. Ten minutes outlasts every window in alerts.yml. The
+# price: a stopped worker's last dead-letter value is shown for up to ten
+# minutes, during which RanzaWorkerHeartbeatMissing is the alert that fires.
+flush_period_secs = 600
 
 # ---- tests: `vector test deploy/observability/vector.toml` -------------------
 

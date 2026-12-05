@@ -6,6 +6,7 @@
 # it. Uncommitted work is therefore ignored, and the script says so.
 set -euo pipefail
 
+# The default is the staging host. Production is always named explicitly.
 host=${RANZA_DEPLOY_HOST:-root@46.225.168.54}
 root=/opt/apps/ranza
 revision=$(git rev-parse --short HEAD)
@@ -23,5 +24,14 @@ git archive --format=tar --prefix=src.new/ HEAD |
     rm -rf src.new && tar -xf -
     rm -rf src && mv src.new src
     echo $revision > src/.revision"
+
+# The production host is rolled out by deploy/rollout.sh, not by apply.sh, which
+# recreates every replica together and, run without COMPOSE_FILE, would apply the
+# STAGING file to the same compose project and remove PgBouncer as an orphan.
+# RANZA_SHIP_ONLY=1 therefore stops after the tree is in place.
+if [ -n "${RANZA_SHIP_ONLY:-}" ]; then
+  echo "shipped $revision to $host:$root/src; not applied (RANZA_SHIP_ONLY)"
+  exit 0
+fi
 
 ssh "$host" "RANZA_REVISION=$revision $root/src/deploy/apply.sh"

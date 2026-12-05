@@ -14,10 +14,10 @@ EnvironmentFile=/opt/apps/ranza/sre.env
 ExecStart=/opt/apps/ranza/src/deploy/backup-offhost.sh
 # A large dump to a slow target; the script's own checks decide success.
 TimeoutStartSec=4h
+# Deliberately little sandboxing: ProtectSystem and ReadWritePaths= name paths
+# that must already exist or the unit fails before the script can send its alert,
+# and docker may write under its config directory. The script's own checks are the guard.
 NoNewPrivileges=yes
 PrivateTmp=yes
-ProtectHome=yes
-ProtectSystem=strict
-ReadWritePaths=/opt/apps/ranza/backups /var/lib/node_exporter/textfile_collector
 Nice=10
 IOSchedulingClass=idle

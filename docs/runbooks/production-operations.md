@@ -332,11 +332,30 @@ period. Only `db`, `pgbouncer`,
 `migrate`, and the `worker` have container names; the replicated services do not,
 so a second replica can exist.
 
+**Shipping the new source.** From a developer's machine, naming the production
+host explicitly, and stopping after the tree is in place:
+
+```sh
+RANZA_DEPLOY_HOST=root@<production-host> RANZA_SHIP_ONLY=1 deploy/push.sh
+```
+
+**Do not run `push.sh` without `RANZA_SHIP_ONLY=1` against this host, and do not
+run `apply.sh` there without `COMPOSE_FILE` exported.** `push.sh` ends by running
+`apply.sh`, which uses `docker-compose.yml` unless told otherwise: that would
+apply the staging file to the same compose project (`ranza`) and
+`--remove-orphans` would stop PgBouncer, which the staging file does not know.
+Without `RANZA_DEPLOY_HOST` `push.sh` targets the staging host.
+
+The rest runs **on the production host**, in `/opt/apps/ranza/src/deploy`, after
+`export COMPOSE_FILE=docker-compose.prod.yml`. Create the two environment files
+first (`.env` and `sre.env`, above); a missing `sre.env` makes the timers' units
+fail before their scripts can send an alert.
+
 **First deploy, and after rotating a role password**
 
 ```sh
-deploy/pgbouncer/render-userlist.sh     # the userlist PgBouncer logs in with
-deploy/apply.sh                         # builds, migrates, sets role passwords, starts, verifies
+./pgbouncer/render-userlist.sh          # the userlist PgBouncer logs in with
+./apply.sh                              # builds, migrates, sets role passwords, starts, verifies
 ```
 
 then, once, the role statement timeouts in
@@ -349,14 +368,15 @@ the compose file was checked with `docker compose config` and a dummy environmen
 **Every later deploy (rolling)**
 
 ```sh
-deploy/backup.sh                                              # always, before a deploy with a migration
+./backup.sh                                                   # always, before a deploy with a migration
 export RANZA_REVISION=$(cat ../.revision)
-docker compose --env-file /opt/apps/ranza/.env build
-docker compose --env-file /opt/apps/ranza/.env up -d --wait db pgbouncer
-docker compose --env-file /opt/apps/ranza/.env up -d migrate && docker compose --env-file /opt/apps/ranza/.env wait migrate
-deploy/rollout.sh                                             # workspace portal storefront, one generation at a time
-docker compose --env-file /opt/apps/ranza/.env up -d --no-deps worker control-plane
-deploy/post-deploy-verify.sh
+compose="docker compose --env-file /opt/apps/ranza/.env"
+$compose build
+$compose up -d --wait db pgbouncer
+$compose up -d migrate && $compose wait migrate
+./rollout.sh                                                  # workspace portal storefront, one generation at a time
+$compose up -d --no-deps worker control-plane
+./post-deploy-verify.sh
 ```
 
 `rollout.sh` starts a full set of new replicas beside the old ones, waits until

@@ -1,0 +1,201 @@
+# Unit tests for alerts.yml, run by promtool against synthetic series:
+#
+#   promtool test rules deploy/observability/alerts.test.yml
+#
+# Each case states the series a running system produces, and whether the alert
+# is firing at a given minute. "Quiet" cases matter as much as "fires" ones: an
+# alert that fires on a healthy worker is the one that gets muted.
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+
+tests:
+  # --- worker heartbeat -------------------------------------------------------
+  - name: a worker that heartbeats every minute is quiet
+    interval: 1m
+    input_series:
+      - series: 'ranza_worker_heartbeat_total{service="worker"}'
+        values: "0+1x20"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing"}
+        eval_time: 15m
+        exp_samples: []
+
+  - name: a worker that stops heartbeating fires after three quiet minutes
+    interval: 1m
+    input_series:
+      - series: 'ranza_worker_heartbeat_total{service="worker"}'
+        values: "0+1x5 5x15"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing"}
+        eval_time: 7m
+        exp_samples: []
+      - expr: ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing"}
+        eval_time: 12m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: no heartbeat series at all fires
+    interval: 1m
+    input_series:
+      - series: 'unrelated_metric{a="b"}'
+        values: "1x10"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing"}
+        eval_time: 5m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaWorkerHeartbeatMissing", alertstate="firing", severity="critical"}'
+            value: 1
+
+  # --- dead letters -----------------------------------------------------------
+  - name: dead letters fire only after five minutes above zero
+    interval: 1m
+    input_series:
+      - series: 'ranza_worker_dead_letters{service="worker"}'
+        values: "0x4 2x15"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaDeadLetters", alertstate="firing"}
+        eval_time: 7m
+        exp_samples: []
+      - expr: ALERTS{alertname="RanzaDeadLetters", alertstate="firing"}
+        eval_time: 12m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaDeadLetters", alertstate="firing", severity="warning"}'
+            value: 1
+
+  - name: zero dead letters is quiet
+    interval: 1m
+    input_series:
+      - series: 'ranza_worker_dead_letters{service="worker"}'
+        values: "0x20"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaDeadLetters"}
+        eval_time: 15m
+        exp_samples: []
+
+  # --- webhook deliveries -----------------------------------------------------
+  - name: a burst of failed deliveries fires
+    interval: 1m
+    input_series:
+      - series: 'ranza_webhook_delivery_failed_total{service="worker"}'
+        values: "0x3 0+2x12"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWebhookDeliveryFailures", alertstate="firing"}
+        eval_time: 12m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaWebhookDeliveryFailures", alertstate="firing", severity="warning"}'
+            value: 1
+
+  - name: one stray failure is quiet
+    interval: 1m
+    input_series:
+      - series: 'ranza_webhook_delivery_failed_total{service="worker"}'
+        values: "0x5 1x10"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWebhookDeliveryFailures"}
+        eval_time: 12m
+        exp_samples: []
+
+  # A Prometheus counter that first appears already at N has no earlier sample to
+  # take an increase from, so the failures it arrived with are not counted. Vector
+  # creates the series on the first failure, so the first burst after a quiet
+  # period is under-counted by that first event. This pins the behaviour so
+  # nobody tunes the threshold believing otherwise.
+  - name: a series that first appears above the threshold does not fire on its own
+    interval: 1m
+    input_series:
+      - series: 'ranza_webhook_delivery_failed_total{service="worker"}'
+        values: "_x3 9x10"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaWebhookDeliveryFailures"}
+        eval_time: 8m
+        exp_samples: []
+
+  # --- readiness and the log shipper ---------------------------------------------
+  - name: a host that stops answering readiness fires after two minutes
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="ranza-ready", instance="https://workspace.example.com/api/ready"}'
+        values: "1x3 0x10"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaNotReady", alertstate="firing"}
+        eval_time: 4m
+        exp_samples: []
+      - expr: ALERTS{alertname="RanzaNotReady", alertstate="firing"}
+        eval_time: 8m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaNotReady", alertstate="firing", severity="critical", job="ranza-ready", instance="https://workspace.example.com/api/ready"}'
+            value: 1
+
+  - name: an unscraped Vector fires, a scraped one does not
+    interval: 1m
+    input_series:
+      - series: 'up{job="vector", instance="host:9598"}'
+        values: "1x3 0x10"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaLogShipperDown", alertstate="firing"}
+        eval_time: 2m
+        exp_samples: []
+      - expr: ALERTS{alertname="RanzaLogShipperDown", alertstate="firing"}
+        eval_time: 9m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaLogShipperDown", alertstate="firing", severity="critical", job="vector", instance="host:9598"}'
+            value: 1
+
+  # --- backups ----------------------------------------------------------------
+  - name: a backup an hour old is quiet
+    interval: 1h
+    input_series:
+      - series: "ranza_backup_offhost_last_success_timestamp_seconds"
+        values: "0 3600 7200 10800"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaOffhostBackupStale"}
+        eval_time: 3h
+        exp_samples: []
+
+  - name: a backup that stopped 27 hours ago fires
+    interval: 1h
+    input_series:
+      - series: "ranza_backup_offhost_last_success_timestamp_seconds"
+        values: "0x30"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaOffhostBackupStale", alertstate="firing"}
+        eval_time: 27h
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaOffhostBackupStale", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: no backup metric at all fires
+    interval: 1h
+    input_series:
+      - series: 'unrelated_metric{a="b"}'
+        values: "1x30"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaOffhostBackupStale", alertstate="firing"}
+        eval_time: 2h
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaOffhostBackupStale", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: a failed restore drill fires
+    interval: 1m
+    input_series:
+      - series: "ranza_restore_verify_last_run_success"
+        values: "1x3 0x15"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaRestoreVerifyFailed", alertstate="firing"}
+        eval_time: 12m
+        exp_samples:
+          - labels: 'ALERTS{alertname="RanzaRestoreVerifyFailed", alertstate="firing", severity="critical"}'
+            value: 1
+
+  - name: a passing restore drill is quiet
+    interval: 1m
+    input_series:
+      - series: "ranza_restore_verify_last_run_success"
+        values: "1x20"
+    promql_expr_test:
+      - expr: ALERTS{alertname="RanzaRestoreVerifyFailed"}
+        eval_time: 15m
+        exp_samples: []

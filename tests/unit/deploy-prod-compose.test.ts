@@ -82,11 +82,19 @@ describe("production compose: replicas and zero-downtime shape", () => {
   it.each([...WEB_APPS, "worker", "pgbouncer", "db"])(
     "%s cannot gain privileges",
     (name) => {
-      expect(
-        `${serviceBlock(name)}${COMPOSE.slice(0, COMPOSE.indexOf("\nservices:"))}`,
-      ).toContain("no-new-privileges:true");
+      // The block alone: the file header defines the anchor, so searching the
+      // header too would pass for a service that never uses it.
+      expect(serviceBlock(name)).toMatch(
+        /<<: \*hardening|no-new-privileges:true/,
+      );
     },
   );
+
+  it("defines the hardening anchor with no-new-privileges", () => {
+    expect(COMPOSE.slice(0, COMPOSE.indexOf("\nservices:"))).toContain(
+      "no-new-privileges:true",
+    );
+  });
 
   it("never hands the worker a port or a route", () => {
     const worker = serviceBlock("worker");
@@ -300,10 +308,13 @@ describe("production compose: every production variable is wired and documented"
 
   it("gives the proxy count to every public application", () => {
     for (const name of WEB_APPS) {
-      expect(
-        `${serviceBlock(name)}${COMPOSE.slice(0, COMPOSE.indexOf("\nservices:"))}`,
-      ).toContain("TRUSTED_PROXY_COUNT");
+      expect(serviceBlock(name)).toMatch(
+        /<<:\s*\[\s*\*app-environment|TRUSTED_PROXY_COUNT/,
+      );
     }
+    expect(COMPOSE.slice(0, COMPOSE.indexOf("\nservices:"))).toContain(
+      "TRUSTED_PROXY_COUNT",
+    );
   });
 
   it("leaves a placeholder value for no secret in the example", () => {

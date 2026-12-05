@@ -4,14 +4,24 @@ Logs out, metrics derived from them, and the alert rules that read both. Nothing
 here runs inside the compose project: it is what an external monitoring host (or
 the same host's own agents) is pointed at.
 
-| File          | What it is                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `vector.toml` | Ships the containers' JSON logs to Loki or VictoriaLogs after scrubbing credentials, and exposes four log-derived metrics |
-| `alerts.yml`  | Prometheus / vmalert rules: availability, worker, dead letters, webhooks, backups, restore drill                          |
+| File              | What it is                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `vector.toml`     | Ships the containers' JSON logs to Loki or VictoriaLogs after scrubbing credentials, and exposes four log-derived metrics |
+| `alerts.yml`      | Prometheus / vmalert rules: availability, worker, dead letters, webhooks, backups, restore drill                          |
+| `alerts.test.yml` | `promtool test rules` cases for those rules: a healthy series stays quiet, a stopped, absent or failing one fires         |
 
-Checked while writing them: `promtool check rules` (10 rules), `vector validate`
-and `vector test` (three unit tests, one of which fails when a pattern is
-removed from the scrub). Not checked: a live Loki or Prometheus receiving them.
+Checked while writing them: `promtool check rules` (10 rules), `promtool test rules`
+(15 cases; changing two thresholds makes them fail), `vector validate` and
+`vector test` (three unit tests, one of which fails when a pattern is removed
+from the scrub). Not checked: a live Loki, Prometheus or vmalert receiving them.
+
+Vector's exporter drops a series that has not been updated for
+`flush_period_secs`. Its default, 60 seconds, equals the worker's heartbeat
+interval, so `vector.toml` sets ten minutes; leave it above the longest window in
+`alerts.yml`. One limit that cannot be fixed in the rules: a counter that first
+appears already at N has no earlier sample, so `increase()` does not count the
+failures it arrived with. The first burst after a quiet period is under-counted
+by one event (`alerts.test.yml` pins this).
 
 ## Where every alert gets its signal
 
