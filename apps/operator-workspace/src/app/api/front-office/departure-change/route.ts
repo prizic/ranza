@@ -1,3 +1,4 @@
+import { departurePlanNotice } from "../../../../server/departure-plan-notice";
 import {
   currentViewer,
   departureChangePreview,
@@ -22,9 +23,15 @@ export async function GET(request: Request): Promise<Response> {
   if (!UUID.test(stay)) return Response.json({ kind: "refused" });
 
   try {
-    return Response.json(
-      await departureChangePreview(stay, search.get("to") || null),
-    );
+    const answer = await departureChangePreview(stay, search.get("to") || null);
+    // Only a Resident's booking has a plan to point at (RT-S3-05).
+    if (answer.kind !== "preview" || answer.preview.stayType !== "resident") {
+      return Response.json(answer);
+    }
+    return Response.json({
+      ...answer,
+      paymentPlan: await departurePlanNotice(stay, search.get("locale") ?? ""),
+    });
   } catch (error: unknown) {
     console.error("departure_change.preview_failed", {
       stayId: stay,

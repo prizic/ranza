@@ -7,8 +7,9 @@ import {
   useRef,
   useState,
 } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { AlarmClock, CircleAlert } from "lucide-react";
+import { AlarmClock, CalendarClock, CircleAlert } from "lucide-react";
 import { formatDate, formatMoney, type SupportedLocale } from "@ranza/i18n";
 import type { DeparturePreview } from "@ranza/reservations";
 import {
@@ -83,8 +84,20 @@ export interface ChangeableStay {
   resident?: boolean;
 }
 
+/**
+ * That the Stay's booking has a payment plan, and where to open it: null where
+ * the viewer cannot open Reservations at this Property (PP-DEF-03).
+ */
+interface PlanNotice {
+  reviewHref: string | null;
+}
+
 type PreviewAnswer =
-  | { kind: "preview"; preview: DeparturePreview }
+  | {
+      kind: "preview";
+      preview: DeparturePreview;
+      paymentPlan?: PlanNotice | null;
+    }
   | { kind: "refused" }
   | { kind: "invalidPeriod" };
 
@@ -98,9 +111,10 @@ type Read =
 async function fetchPreview(
   stayId: string,
   to: string | undefined,
+  locale: SupportedLocale,
   signal: AbortSignal,
 ): Promise<PreviewAnswer> {
-  const params = new URLSearchParams({ stay: stayId });
+  const params = new URLSearchParams({ stay: stayId, locale });
   if (to) params.set("to", to);
   const response = await fetch(`/api/front-office/departure-change?${params}`, {
     cache: "no-store",
@@ -154,6 +168,7 @@ export function ChangeDepartureDialog({
   const [touched, setTouched] = useState(false);
   const [read, setRead] = useState<Read>({ state: "loading" });
   const [generation, setGeneration] = useState(0);
+  const [planNotice, setPlanNotice] = useState<PlanNotice | null>(null);
   const proposed = move !== undefined;
   const resetFromPreview = useRef(!proposed);
   const pinnedRef = useRef<number | null>(null);
@@ -209,7 +224,7 @@ export function ChangeDepartureDialog({
     if (!open || needsEnd) return;
     const controller = new AbortController();
     setRead({ state: "loading" });
-    fetchPreview(stay.stayId, endsOn, controller.signal)
+    fetchPreview(stay.stayId, endsOn, locale, controller.signal)
       .then((answer) => {
         if (answer.kind !== "preview") {
           setRead({ state: answer.kind });
@@ -217,6 +232,7 @@ export function ChangeDepartureDialog({
         }
         const fresh = answer.preview;
         setStayType(fresh.stayType);
+        setPlanNotice(answer.paymentPlan ?? null);
         const stale =
           pinnedRef.current === null
             ? fresh.endsOn !== stay.endsOn
@@ -277,6 +293,7 @@ export function ChangeDepartureDialog({
     stay.endsOn,
     endsOn,
     generation,
+    locale,
     proposed,
     drawFieldAgain,
   ]);
@@ -506,6 +523,25 @@ export function ChangeDepartureDialog({
                     ],
                   ]}
                 />
+              </div>
+            ) : null}
+
+            {planNotice && !unchanged && !readMessage ? (
+              <div className="py-4">
+                <DialogNotice icon={CalendarClock}>
+                  {t("paymentPlan.revise.departureNotice")}{" "}
+                  {planNotice.reviewHref ? (
+                    <Link
+                      className="font-medium underline underline-offset-4"
+                      href={`${planNotice.reviewHref}`}
+                      prefetch={false}
+                      rel="noopener"
+                      target="_blank"
+                    >
+                      {t("paymentPlan.revise.departureReview")}
+                    </Link>
+                  ) : null}
+                </DialogNotice>
               </div>
             ) : null}
 

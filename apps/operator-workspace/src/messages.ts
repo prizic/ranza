@@ -945,6 +945,26 @@ export interface Messages {
     readFailed: string;
     /** A Folio line made from an instalment, in the reader's language. */
     folioLine: string;
+    /** Revising what has not been charged (PP-S3-03, PP-S3-04) and a changed departure (PP-DEF-03). */
+    revise: {
+      action: string;
+      title: string;
+      lead: string;
+      charged: string;
+      notCharged: string;
+      allCharged: string;
+      reason: string;
+      reasonHint: string;
+      newTotal: string;
+      hint: string;
+      submit: string;
+      submitting: string;
+      removeRow: string;
+      reasonInvalid: string;
+      notAllowed: string;
+      departureNotice: string;
+      departureReview: string;
+    };
   };
   /**
    * A Guest's date of birth, studies, guardian and emergency contact, in the
@@ -5686,6 +5706,29 @@ export const messages: Record<SupportedLocale, Messages> = {
       readFailed:
         "Ödeme planı okunamadı. Kaydı kapatıp yeniden açmayı deneyin.",
       folioLine: "Taksit {number} / {count}",
+      revise: {
+        action: "Planı gözden geçir",
+        title: "Ödeme planını değiştir",
+        lead: "Folyoya işlenmiş taksitler olduğu gibi kalır. Henüz işlenmemiş olanlar aşağıda; burada belirlediğiniz taksitlerle değiştirilir.",
+        charged: "Folyoya işlendi",
+        notCharged: "Henüz işlenmedi",
+        allCharged:
+          "Tüm taksitler işlendi. Kalan tutarı bölmek için taksit ekleyin.",
+        reason: "Plan neden değişiyor?",
+        reasonHint:
+          "Ödeme planını kimin, neden değiştirdiği denetim kaydında saklanır.",
+        newTotal: "Yeni toplam {sum} (önceki {was})",
+        hint: "Her taksit için tutar, vade günü ve bir gerekçe yazın",
+        submit: "Değişikliği kaydet",
+        submitting: "Kaydediliyor…",
+        removeRow: "{number}. taksiti kaldır",
+        reasonInvalid: "3 ila 2000 karakterlik bir gerekçe yazın.",
+        notAllowed:
+          "Bu rezervasyonun planı artık değiştirilemez: rezervasyon sona ermiş olabilir.",
+        departureNotice:
+          "Bu rezervasyonun bir ödeme planı var. Yeni ayrılış tarihinden sonra vadesi gelen taksitler çıkışta geri çekilir; kaydettikten sonra planı gözden geçirin.",
+        departureReview: "Ödeme planını aç",
+      },
     },
     particulars: {
       title: "Kişisel bilgiler",
@@ -11077,6 +11120,29 @@ export const messages: Record<SupportedLocale, Messages> = {
       readFailed:
         "The payment plan could not be read. Try closing the booking and opening it again.",
       folioLine: "Instalment {number} of {count}",
+      revise: {
+        action: "Revise the plan",
+        title: "Revise the payment plan",
+        lead: "Instalments already charged to the Folio stay as they are. The ones not charged yet are below; they are replaced by the instalments you set here.",
+        charged: "Charged to the Folio",
+        notCharged: "Not charged yet",
+        allCharged:
+          "Every instalment has been charged. Add instalments to schedule more.",
+        reason: "Why is the plan changing?",
+        reasonHint:
+          "Who changed the payment plan, and why, is kept in the audit record.",
+        newTotal: "New total {sum} (was {was})",
+        hint: "Give each instalment an amount and a due day, and a reason",
+        submit: "Save the revision",
+        submitting: "Saving…",
+        removeRow: "Remove instalment {number}",
+        reasonInvalid: "Give a reason of 3 to 2000 characters.",
+        notAllowed:
+          "This booking's plan can no longer be revised: the booking may have ended.",
+        departureNotice:
+          "This booking has a payment plan. Instalments due after the new departure are withdrawn at check-out; review the plan after saving.",
+        departureReview: "Open the payment plan",
+      },
     },
     particulars: {
       title: "Personal details",
@@ -16441,6 +16507,26 @@ export const messages: Record<SupportedLocale, Messages> = {
       alreadyPlanned: "لهذا الحجز خطة دفع بالفعل.",
       readFailed: "تعذّرت قراءة خطة الدفع. أغلق الحجز ثم افتحه من جديد.",
       folioLine: "القسط {number} من {count}",
+      revise: {
+        action: "مراجعة الخطة",
+        title: "تعديل خطة الدفع",
+        lead: "الأقساط التي قُيّدت على الحساب تبقى كما هي. الأقساط التي لم تُقيَّد بعد أدناه، وسيُستبدل بها ما تحدده هنا.",
+        charged: "قُيّد على الحساب",
+        notCharged: "لم يُقيَّد بعد",
+        allCharged: "قُيّدت كل الأقساط. أضف أقساطًا لجدولة المزيد.",
+        reason: "لماذا تتغير الخطة؟",
+        reasonHint: "يُحفظ في سجل التدقيق من عدّل خطة الدفع ولماذا.",
+        newTotal: "الإجمالي الجديد {sum} (كان {was})",
+        hint: "أدخل لكل قسط مبلغًا وتاريخ استحقاق، مع سبب",
+        submit: "حفظ التعديل",
+        submitting: "جارٍ الحفظ…",
+        removeRow: "إزالة القسط {number}",
+        reasonInvalid: "اكتب سببًا من ٣ إلى ٢٠٠٠ حرف.",
+        notAllowed: "لم يعد تعديل خطة هذا الحجز ممكنًا، فقد يكون الحجز انتهى.",
+        departureNotice:
+          "لهذا الحجز خطة دفع. تُسحب الأقساط المستحقة بعد تاريخ المغادرة الجديد عند المغادرة، فراجع الخطة بعد الحفظ.",
+        departureReview: "فتح خطة الدفع",
+      },
     },
     particulars: {
       title: "البيانات الشخصية",

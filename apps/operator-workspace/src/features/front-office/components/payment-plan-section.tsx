@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { Button, DialogSection } from "@ranza/ui";
 import type { SupportedLocale } from "@ranza/i18n";
 import type { PaymentPlanView } from "../../../server/payment-plan";
 import { AddPaymentPlanDialog } from "./add-payment-plan-dialog";
 import { PaymentPlanSchedule } from "./payment-plan-schedule";
+import { RevisePaymentPlanDialog } from "./revise-payment-plan-dialog";
 
 type Read =
   | { kind: "loading" }
@@ -54,6 +55,7 @@ export function PaymentPlanSection({
   const t = useTranslations("paymentPlan");
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [adding, setAdding] = useState(false);
+  const [revising, setRevising] = useState(false);
 
   const load = useCallback(
     async (signal?: AbortSignal): Promise<void> => {
@@ -90,6 +92,7 @@ export function PaymentPlanSection({
     const controller = new AbortController();
     setRead({ kind: "loading" });
     setAdding(false);
+    setRevising(false);
     void load(controller.signal);
     return () => controller.abort();
   }, [load]);
@@ -112,12 +115,40 @@ export function PaymentPlanSection({
   }
 
   if (view.plan !== null) {
+    // Finance revises, and only while the booking has not ended: the front
+    // desk that makes the plan is never offered a revise the database would
+    // refuse (PP-S3-04).
+    const mayRevise = view.mayRevise && LIVE_STATUSES.has(status);
     return (
       <DialogSection
         hint={t("count", { count: view.plan.instalments.length })}
         title={t("title")}
       >
         <PaymentPlanSchedule locale={locale} plan={view.plan} />
+        {mayRevise ? (
+          <>
+            <div>
+              <Button
+                onClick={() => setRevising(true)}
+                size="sm"
+                type="button"
+                variant="outline"
+              >
+                <Pencil aria-hidden="true" className="size-4" />
+                {t("revise.action")}
+              </Button>
+            </div>
+            <RevisePaymentPlanDialog
+              endsOn={endsOn}
+              key={view.plan.revision}
+              locale={locale}
+              onOpenChange={setRevising}
+              onRevised={() => void load()}
+              open={revising}
+              plan={view.plan}
+            />
+          </>
+        ) : null}
       </DialogSection>
     );
   }

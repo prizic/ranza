@@ -333,6 +333,31 @@ export function createPaymentPlansModule(deps: PaymentPlansDeps) {
     });
   }
 
+  /**
+   * The booking behind a Stay and whether it has a payment plan, or null when
+   * it has none or it is out of the viewer's reach. Read through the viewer's
+   * policies, so a plan the viewer may not see is no plan here, and it is what
+   * lets the Change departure dialog point at the plan (PP-DEF-03).
+   */
+  async function planOfStay(
+    userId: string,
+    stayId: string,
+  ): Promise<{ reservationId: string; propertyId: string } | null> {
+    return withOrganizationContext(deps.db, { userId }, async (tx) => {
+      const [row] = await tx.$queryRaw<
+        { reservationId: string; propertyId: string }[]
+      >`
+        select plan.reservation_id as "reservationId",
+               plan.property_id    as "propertyId"
+          from public.payment_plans as plan
+          join public.stays as stay
+            on stay.reservation_id = plan.reservation_id
+         where stay.id = ${stayId}::uuid
+      `;
+      return row ?? null;
+    });
+  }
+
   /** A booking's plan with where each instalment stands, or null: none, or out of reach. */
   async function readPaymentPlan(
     userId: string,
@@ -468,6 +493,7 @@ export function createPaymentPlansModule(deps: PaymentPlansDeps) {
     createPaymentPlan,
     createPaymentPlanWithin,
     revisePaymentPlan,
+    planOfStay,
     planOffer,
     readPaymentPlan,
     overdueFigure,
