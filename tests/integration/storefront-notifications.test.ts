@@ -223,17 +223,25 @@ async function queuedFor(f: Fixture): Promise<Queued[]> {
   );
 }
 
-/** Delivers this Organization's pending events, however many passes it takes. */
+/**
+ * Delivers until this Organization's events are settled. Other suites leave
+ * events of their own in the shared outbox, so a fixed number of passes can end
+ * before the dispatcher reaches these.
+ */
 async function deliver(f: Fixture): Promise<void> {
-  for (let pass = 0; pass < 5; pass += 1) {
-    const { claimed } = await dispatcher.dispatch(subscriptions);
+  for (let pass = 0; pass < 200; pass += 1) {
     const [row] = await owner.$queryRawUnsafe<{ n: bigint }[]>(
       `select count(*) as n from outbox.events
-        where organization_id = $1::uuid and published_at is null`,
+        where organization_id = $1::uuid
+          and published_at is null and dead_at is null`,
       f.organization,
     );
-    if (claimed === 0 || Number(row?.n ?? 0) === 0) return;
+    if (Number(row?.n ?? 0) === 0) return;
+    await dispatcher.dispatch(subscriptions);
   }
+  throw new Error(
+    "this Organization's events were not delivered in 200 passes",
+  );
 }
 
 describe("a storefront booking is written to, through the outbox", () => {
