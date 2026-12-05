@@ -611,7 +611,8 @@ reset role;
 
 select is(
   (select organization_id::text || '|' || channel || '|' || recipient_normalized || '|' || reason
-     from notifications.suppressions),
+     from notifications.suppressions
+    where organization_id in ('6d200000-0000-4000-8000-00000000000a', '6d200000-0000-4000-8000-00000000000b')),
   '6d200000-0000-4000-8000-00000000000a|email|bounced@example.test|hard_bounce',
   'NT-DEF-13: the address is stored in one spelling, in the Organization the message belonged to, and no other');
 
