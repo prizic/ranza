@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requireEnrolingViewer } from "../../../../server/viewer";
+import { ChangePasswordPanel } from "./change-password-panel";
 import { TwoFactorPanel } from "./two-factor-panel";
 
 /**
@@ -54,7 +55,9 @@ export default async function SecurityPage({
 
       <TwoFactorPanel enabled={viewer.twoFactorEnabled} />
 
-      <p className="text-sm text-muted-foreground">{t("securityMissing")}</p>
+      <ChangePasswordPanel />
+
+      <p className="text-sm text-muted-foreground">{t("securityForgotten")}</p>
     </>
   );
 }

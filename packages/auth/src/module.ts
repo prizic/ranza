@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { twoFactor } from "better-auth/plugins";
 import {
@@ -10,6 +11,13 @@ import {
   type LinkRanzaUserInput,
 } from "./contracts";
 import type { AuthDeps, AuthEvent } from "./ports";
+
+/**
+ * `suspended` covers every status that is not active — suspended and archived
+ * alike — because to the person the answer is the same: this account cannot
+ * be used, and somebody at Prizic or the Organization can say why.
+ */
+export type AccountStatus = "active" | "suspended";
 
 /**
  * Authentication only. Better Auth owns sessions, credentials and MFA.
@@ -32,6 +40,7 @@ export function createAuthModule(deps: AuthDeps) {
         { userId: event.userId, reason: event.reason },
       ));
   const { sendResetPassword } = deps;
+  const sessionPolicy = deps.session ?? {};
 
   const auth = betterAuth({
     database: prismaAdapter(deps.db, { provider: "postgresql" }),
@@ -99,9 +108,31 @@ export function createAuthModule(deps: AuthDeps) {
       customRules: { "/request-password-reset": { window: 600, max: 3 } },
     },
     user: { modelName: "authUser" },
-    session: { modelName: "authSession" },
+    session: {
+      modelName: "authSession",
+      ...(sessionPolicy.expiresInSeconds === undefined
+        ? {}
+        : { expiresIn: sessionPolicy.expiresInSeconds }),
+      ...(sessionPolicy.updateAgeSeconds === undefined
+        ? {}
+        : { updateAge: sessionPolicy.updateAgeSeconds }),
+    },
+    ...(sessionPolicy.cookiePrefix === undefined
+      ? {}
+      : { advanced: { cookiePrefix: sessionPolicy.cookiePrefix } }),
     account: { modelName: "authAccount" },
     verification: { modelName: "authVerification" },
+    // A changed password is recorded, as a reset is: it is what somebody does
+    // when they think another person knows the old one. Ids only.
+    hooks: {
+      after: createAuthMiddleware((ctx) => {
+        if (ctx.path === "/change-password") {
+          const userId = changedPasswordOf(ctx.context.returned);
+          if (userId) report({ name: "auth.password_changed", userId });
+        }
+        return Promise.resolve();
+      }),
+    },
     plugins: [
       twoFactor({
         // Shown in the authenticator app beside the code, so it has to be the
@@ -223,7 +254,45 @@ export function createAuthModule(deps: AuthDeps) {
     }
   }
 
-  return { auth, resolveRanzaUserId, linkRanzaUser, linkInvitedUser };
+  /**
+   * Whether the Ranza user may use an application at all (OA-S1-24). The
+   * database already publishes a suspended or archived person as nobody, so
+   * every read they make is empty; this is what lets a host say why instead
+   * of showing them an empty shell. Null when there is no such user.
+   *
+   * Read through this module's client because ranza_auth is the role that
+   * resolves a session to a user, and the tenant role cannot see the row of
+   * somebody the database publishes as nobody.
+   */
+  async function accountStatus(userId: string): Promise<AccountStatus | null> {
+    const user = await deps.db.user.findUnique({
+      where: { id: userId },
+      select: { status: true },
+    });
+    if (!user) return null;
+    return user.status === "active" ? "active" : "suspended";
+  }
+
+  return {
+    auth,
+    resolveRanzaUserId,
+    linkRanzaUser,
+    linkInvitedUser,
+    accountStatus,
+  };
+}
+
+/** The account whose password changed, or null when the change was refused. */
+function changedPasswordOf(returned: unknown): string | null {
+  if (
+    isAPIError(returned) ||
+    typeof returned !== "object" ||
+    returned === null
+  ) {
+    return null;
+  }
+  const user = (returned as { user?: { id?: unknown } }).user;
+  return typeof user?.id === "string" ? user.id : null;
 }
 
 /** A unique violation as Prisma reports one: P2002, raised from Postgres' 23505. */

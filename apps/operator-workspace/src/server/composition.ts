@@ -239,21 +239,31 @@ function compose() {
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
 
   const policy = authPolicy();
-  const { auth, linkRanzaUser, linkInvitedUser } = createAuthModule({
-    db: authDb,
-    secret: required("BETTER_AUTH_SECRET"),
-    rateLimit: policy.rateLimit,
-    sendResetPassword: passwordResetSender(),
-    ...(process.env.BETTER_AUTH_URL
-      ? { baseURL: process.env.BETTER_AUTH_URL }
-      : {}),
-  });
+  const { auth, linkRanzaUser, linkInvitedUser, accountStatus } =
+    createAuthModule({
+      db: authDb,
+      secret: required("BETTER_AUTH_SECRET"),
+      rateLimit: policy.rateLimit,
+      // A desk is shared: a session lasts a shift, and half an hour of use
+      // keeps it going (OA-NB-03). Its own cookie name, so the Control Plane
+      // on the same host never reads it (CP-NB-05).
+      session: {
+        cookiePrefix: "ranza_ws",
+        expiresInSeconds: 60 * 60 * 12,
+        updateAgeSeconds: 60 * 30,
+      },
+      sendResetPassword: passwordResetSender(),
+      ...(process.env.BETTER_AUTH_URL
+        ? { baseURL: process.env.BETTER_AUTH_URL }
+        : {}),
+    });
 
   return {
     auth,
     authPolicy: policy,
     linkRanzaUser,
     linkInvitedUser,
+    accountStatus,
     // What readiness asks, as closures and not as clients: the probe needs to
     // know a role answers, and handing it the raw client would be handing the
     // route a way past the modules.

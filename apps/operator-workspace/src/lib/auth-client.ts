@@ -5,7 +5,13 @@
  * the panel decided "that password did not match" for a dropped connection.
  */
 
-export type Failure = "mismatch" | "throttled" | "expired" | "unavailable";
+export type Failure =
+  | "mismatch"
+  | "throttled"
+  | "expired"
+  | "too_short"
+  | "too_long"
+  | "unavailable";
 
 /** Why a request did not succeed, and how long to wait when that is the answer. */
 export interface Refusal {
@@ -36,6 +42,12 @@ const EXPIRED = new Set([
   "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE",
   "INVALID_TWO_FACTOR_COOKIE",
 ]);
+
+/** A new password Better Auth would not take, by its length. */
+const LENGTH: Readonly<Record<string, Failure>> = {
+  PASSWORD_TOO_SHORT: "too_short",
+  PASSWORD_TOO_LONG: "too_long",
+};
 
 function codeOf(body: unknown): string | undefined {
   return typeof body === "object" &&
@@ -73,6 +85,8 @@ export async function refusalOf(
     return { failure: "expired", retryAfter: null };
   if (code && MISMATCH.has(code))
     return { failure: "mismatch", retryAfter: null };
+  const length = code ? LENGTH[code] : undefined;
+  if (length) return { failure: length, retryAfter: null };
   console.error(`${what} refused unexpectedly`, response.status, code ?? body);
   return { failure: "unavailable", retryAfter: null };
 }

@@ -33,6 +33,27 @@ export interface AuthDeps extends AuthRecoveryDeps {
    * process memory would make this a per-instance limit.
    */
   rateLimit?: boolean;
+
+  /**
+   * How long a session lasts and what its cookie is called (OA-NB-03,
+   * CP-NB-05). Each host says so, because a shared desk, a Guest's phone and a
+   * Prizic operator want different answers, and Better Auth's default of a
+   * week extended on every visit suits none of them.
+   *
+   * The prefix is what separates two applications on one host name: cookies
+   * are keyed by host and not by port, so on localhost the Workspace and the
+   * Control Plane would otherwise read each other's session cookie.
+   */
+  session?: AuthSessionPolicy;
+}
+
+export interface AuthSessionPolicy {
+  /** Seconds from the last refresh until the session ends. */
+  expiresInSeconds?: number;
+  /** Seconds of use after which the session's expiry is pushed forward. */
+  updateAgeSeconds?: number;
+  /** Replaces `better-auth` in every cookie name: `<prefix>.session_token`. */
+  cookiePrefix?: string;
 }
 
 /**
@@ -52,7 +73,10 @@ export interface PasswordResetRequest {
 
 /** What the auth module says happened, for the host to record. Ids only. */
 export interface AuthEvent {
-  name: "auth.password_reset_email_failed" | "auth.password_reset_completed";
+  name:
+    | "auth.password_reset_email_failed"
+    | "auth.password_reset_completed"
+    | "auth.password_changed";
   userId: string;
   /** The error's class and nothing else: a message can quote an address. */
   reason?: string;

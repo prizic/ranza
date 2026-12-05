@@ -113,6 +113,14 @@ function compose() {
     db: authDb,
     secret: required("BETTER_AUTH_SECRET"),
     rateLimit: policy.rateLimit,
+    // Prizic personnel acting across every Organization: the shortest life,
+    // refreshed every quarter hour of use (OA-NB-03), under a cookie name the
+    // Workspace on the same host never reads (CP-NB-05).
+    session: {
+      cookiePrefix: "ranza_cp",
+      expiresInSeconds: 60 * 60 * 8,
+      updateAgeSeconds: 60 * 15,
+    },
     ...(process.env.BETTER_AUTH_URL
       ? { baseURL: process.env.BETTER_AUTH_URL }
       : {}),

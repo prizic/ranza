@@ -402,10 +402,13 @@ test.describe("Configuration", () => {
   });
 });
 
-test("CONFIGURATION-18: the Security page says what it does not hold yet", async ({
+test("CONFIGURATION-18: the Security page changes a password and says where a forgotten one is reset", async ({
   page,
 }) => {
   await signIn(page, OWNER_EMAIL);
   await page.goto("/en/security");
-  await expect(page.getByText(messages.en.securityMissing)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: messages.en.changePasswordSubmit }),
+  ).toBeVisible();
+  await expect(page.getByText(messages.en.securityForgotten)).toBeVisible();
 });

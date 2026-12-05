@@ -24,6 +24,10 @@ const ERROR =
 const FAILURE = {
   expired: "challengeExpired",
   unavailable: "signInUnavailable",
+  // Signing in sets no password, so Better Auth never answers these here; if
+  // it ever did, it would be the service misbehaving, and is said as that.
+  too_short: "signInUnavailable",
+  too_long: "signInUnavailable",
 } as const;
 
 /**

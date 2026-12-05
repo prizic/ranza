@@ -187,8 +187,17 @@ export interface Messages {
   twoFactorOn: string;
   twoFactorOff: string;
   twoFactorSummary: string;
-  /** What this page does not hold yet, and whom to ask. */
-  securityMissing: string;
+  /** Where a forgotten password is reset, since this page changes a known one. */
+  securityForgotten: string;
+  changePassword: string;
+  changePasswordSummary: string;
+  currentPassword: string;
+  changePasswordSubmit: string;
+  changePasswordSubmitting: string;
+  /** Said once it worked: what happened to the person's other devices. */
+  passwordChanged: string;
+  currentPasswordWrong: string;
+  passwordTooLong: string;
   enable: string;
   disable: string;
   confirmWithPassword: string;
@@ -4743,8 +4752,18 @@ export const messages: Record<SupportedLocale, Messages> = {
     twoFactorOff: "Kapalı",
     twoFactorSummary:
       "Açıkken parolanızın yanında kimlik doğrulama uygulamanızdan bir kod istenir.",
-    securityMissing:
-      "Parola değiştirme ve diğer cihazlardaki oturumları kapatma henüz kullanılamıyor. Parolanızı sıfırlatmak için Prizic desteğiyle iletişime geçin.",
+    securityForgotten:
+      "Parolanızı unuttuysanız oturumu kapatın ve giriş sayfasındaki “Parolamı unuttum” bağlantısını kullanın.",
+    changePassword: "Parola",
+    changePasswordSummary:
+      "Parolanızı değiştirdiğinizde bu cihaz dışındaki tüm cihazlarda oturum kapanır.",
+    currentPassword: "Şu anki parola",
+    changePasswordSubmit: "Parolayı değiştir",
+    changePasswordSubmitting: "Değiştiriliyor…",
+    passwordChanged:
+      "Parolanız değiştirildi. Diğer cihazlarınızda oturum kapatıldı.",
+    currentPasswordWrong: "Şu anki parola doğru değil.",
+    passwordTooLong: "En fazla {max} karakter kullanın.",
     enable: "Aç",
     disable: "Kapat",
     confirmWithPassword: "Parolanızla onaylayın",
@@ -10098,8 +10117,18 @@ export const messages: Record<SupportedLocale, Messages> = {
     twoFactorOff: "Off",
     twoFactorSummary:
       "When on, signing in asks for a code from your authenticator app as well as your password.",
-    securityMissing:
-      "Changing your password and signing out other devices are not available yet. To have a password reset, contact Prizic support.",
+    securityForgotten:
+      "Forgotten your password? Sign out and use “Forgot password?” on the sign-in page.",
+    changePassword: "Password",
+    changePasswordSummary:
+      "Changing your password signs you out on every device except this one.",
+    currentPassword: "Current password",
+    changePasswordSubmit: "Change password",
+    changePasswordSubmitting: "Changing…",
+    passwordChanged:
+      "Your password was changed. Your other devices were signed out.",
+    currentPasswordWrong: "The current password is not right.",
+    passwordTooLong: "Use at most {max} characters.",
     enable: "Turn on",
     disable: "Turn off",
     confirmWithPassword: "Confirm with your password",
@@ -15460,8 +15489,17 @@ export const messages: Record<SupportedLocale, Messages> = {
     twoFactorOff: "غير مفعّل",
     twoFactorSummary:
       "عند تفعيله يُطلب رمز من تطبيق المصادقة إلى جانب كلمة المرور.",
-    securityMissing:
-      "تغيير كلمة المرور وإنهاء الجلسات على الأجهزة الأخرى غير متاحين بعد. لإعادة تعيين كلمة المرور تواصل مع دعم Prizic.",
+    securityForgotten:
+      "نسيت كلمة المرور؟ سجّل الخروج واستخدم «نسيت كلمة المرور؟» في صفحة تسجيل الدخول.",
+    changePassword: "كلمة المرور",
+    changePasswordSummary:
+      "تغيير كلمة المرور يُنهي جلساتك على كل الأجهزة عدا هذا الجهاز.",
+    currentPassword: "كلمة المرور الحالية",
+    changePasswordSubmit: "تغيير كلمة المرور",
+    changePasswordSubmitting: "جارٍ التغيير…",
+    passwordChanged: "تم تغيير كلمة المرور. أُنهيت جلساتك على الأجهزة الأخرى.",
+    currentPasswordWrong: "كلمة المرور الحالية غير صحيحة.",
+    passwordTooLong: "استخدم {max} حرفًا على الأكثر.",
     enable: "تفعيل",
     disable: "إيقاف",
     confirmWithPassword: "أكّد بكلمة المرور",

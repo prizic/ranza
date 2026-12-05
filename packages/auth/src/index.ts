@@ -1,6 +1,11 @@
 export { createAuthModule } from "./module";
-export type { AuthModule } from "./module";
-export type { AuthDeps, AuthEvent, PasswordResetRequest } from "./ports";
+export type { AccountStatus, AuthModule } from "./module";
+export type {
+  AuthDeps,
+  AuthEvent,
+  AuthSessionPolicy,
+  PasswordResetRequest,
+} from "./ports";
 export {
   AUTH_ISSUER,
   InvitedUserLinkError,
