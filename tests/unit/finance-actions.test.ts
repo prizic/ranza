@@ -36,7 +36,7 @@ const LINE = "de000008-0000-4000-8000-000000000001";
 
 const finance =
   await import("../../apps/operator-workspace/src/server/finance");
-const { FolioAmountError, FolioWriteError } =
+const { FolioAmountError, FolioRuleError, FolioWriteError } =
   await import("../../packages/ranza/folios/src");
 
 function form(fields: Record<string, string>): FormData {
@@ -286,6 +286,19 @@ describe("what a failed action says (FO-S9-04)", () => {
       );
     });
   }
+
+  it("a reversal refused for a tax or discount still on the line says so (TX-S14-03)", async () => {
+    reverseLine.mockRejectedValue(
+      new FolioRuleError("dependants", "dependent"),
+    );
+    await expect(
+      finance.reverseLine(
+        "idle",
+        form({ locale: "en", line: LINE, reason: "Charged in error" }),
+      ),
+    ).resolves.toBe("hasDependents");
+    expect(logged).not.toHaveBeenCalled();
+  });
 
   it.each([
     ["x", "reasonTooShort"],

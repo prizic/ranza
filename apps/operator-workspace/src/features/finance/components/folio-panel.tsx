@@ -30,7 +30,12 @@ import {
   isolate,
   type SupportedLocale,
 } from "@ranza/i18n";
-import { cancelledLine, folioOverdueDays, nightsNote } from "../derive";
+import {
+  cancelledLine,
+  folioOverdueDays,
+  mayReverseLine,
+  nightsNote,
+} from "../derive";
 import {
   AdjustmentDialog,
   CatalogueChargeDialog,
@@ -414,11 +419,10 @@ export function FolioPanel({
                   <TableCell className="text-end">
                     {open &&
                     !line.reversed &&
-                    ((["charge", "discount", "credit"].includes(
-                      line.lineType,
-                    ) &&
-                      canReverseCharge) ||
-                      (line.lineType === "payment" && canReversePayment)) ? (
+                    mayReverseLine(line.lineType, {
+                      charges: canReverseCharge,
+                      payments: canReversePayment,
+                    }) ? (
                       <ReverseDialog
                         describe={described(line)}
                         folio={subject}

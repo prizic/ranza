@@ -1525,6 +1525,9 @@ export interface Messages {
     reverseChargeSummary: string;
     reversePaymentEffect: string;
     reverseChargeEffect: string;
+    reverseRefundTitle: string;
+    reverseRefundSummary: string;
+    reverseRefundEffect: string;
     closeTitle: string;
     closeSummary: string;
     closeSettled: string;
@@ -6266,18 +6269,19 @@ export const messages: Record<SupportedLocale, Messages> = {
         reasonTooShort:
           "En az 3 karakterlik bir gerekçe yazın. Ters kayıtla birlikte saklanır.",
         reasonTooLong: "Gerekçe en fazla 200 karakter olabilir.",
-        overCap: "That is more than can be taken.",
-        unavailable: "That item or tax rule is not available here.",
-        alreadyDone: "That was already done.",
+        overCap: "Bu, alınabilecek tutardan fazla.",
+        unavailable: "Bu kalem veya vergi kuralı burada kullanılamıyor.",
+        alreadyDone: "Bu zaten yapılmış.",
         hasDependents:
-          "Something still depends on this, so it cannot be changed that way.",
-        shiftState: "There is no open shift to close, or one is already open.",
-        labelRequired: "Give the bill a name.",
-        partyRequired: "Say who the bill is for.",
+          "Bu satıra bağlı vergi, indirim veya aktarım var. Önce onları ters kaydedin, sonra bu satırı.",
+        shiftState:
+          "Kapatılacak açık vardiya yok ya da zaten bir vardiya açık.",
+        labelRequired: "Hesaba bir ad verin.",
+        partyRequired: "Hesabın kime fatura edileceğini yazın.",
         codeFormat:
           "Yalnızca harf, rakam ve alt çizgi kullanın (2–32 karakter).",
-        nameRequired: "Give it a name.",
-        kindRequired: "Choose which kind.",
+        nameRequired: "Bir ad verin.",
+        kindRequired: "Türünü seçin.",
       },
       paymentFor: "{who}, {unit} için alınan parayı kaydedin.",
       owesNow: "Bu misafirin şu an {amount} borcu var.",
@@ -6306,6 +6310,11 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Ödeme folyoda ters kaydedildi olarak işaretli kalır ve {amount} tutarında bir satır eklenir: bakiye {amount} artar. Geri alınamaz.",
       reverseChargeEffect:
         "Ücret folyoda ters kaydedildi olarak işaretli kalır ve −{amount} tutarında bir satır eklenir: bakiye {amount} azalır. Geri alınamaz.",
+      reverseRefundTitle: "Bu iade ters kaydedilsin mi?",
+      reverseRefundSummary:
+        "{who}, {unit} için {method} ile iade edilen {amount}.",
+      reverseRefundEffect:
+        "İade folyoda ters kaydedildi olarak işaretli kalır ve −{amount} tutarında bir satır eklenir: bakiye {amount} azalır. Geri alınamaz.",
       closeTitle: "Bu folyo kapatılsın mı?",
       closeSummary: "{who}, {unit}.",
       closeSettled: "Bakiye sıfır.",
@@ -11642,19 +11651,18 @@ export const messages: Record<SupportedLocale, Messages> = {
         reasonTooShort:
           "Give a reason of at least 3 characters. It is kept with the reversal.",
         reasonTooLong: "Keep the reason to 200 characters or fewer.",
-        overCap: "Bu, alınabilecek tutardan fazla.",
-        unavailable: "Bu kalem veya vergi kuralı burada kullanılamıyor.",
-        alreadyDone: "Bu zaten yapılmış.",
+        overCap: "That is more than can be taken.",
+        unavailable: "That item or tax rule is not available here.",
+        alreadyDone: "That was already done.",
         hasDependents:
-          "Buna bağlı başka kayıtlar var, bu yüzden bu şekilde değiştirilemez.",
-        shiftState:
-          "Kapatılacak açık vardiya yok ya da zaten bir vardiya açık.",
-        labelRequired: "Hesaba bir ad verin.",
-        partyRequired: "Hesabın kime fatura edileceğini yazın.",
+          "A tax, discount or transfer still hangs off this line. Reverse that first, then this line.",
+        shiftState: "There is no open shift to close, or one is already open.",
+        labelRequired: "Give the bill a name.",
+        partyRequired: "Say who the bill is for.",
         codeFormat:
           "Use letters, digits and underscores only (2–32 characters).",
-        nameRequired: "Bir ad verin.",
-        kindRequired: "Türünü seçin.",
+        nameRequired: "Give it a name.",
+        kindRequired: "Choose which kind.",
       },
       paymentFor: "Record money received from {who}, {unit}.",
       owesNow: "This Guest owes {amount} now.",
@@ -11682,6 +11690,10 @@ export const messages: Record<SupportedLocale, Messages> = {
         "The payment stays on the folio, marked reversed, and a line of {amount} is added: the balance goes up by {amount}. This cannot be undone.",
       reverseChargeEffect:
         "The charge stays on the folio, marked reversed, and a line of −{amount} is added: the balance goes down by {amount}. This cannot be undone.",
+      reverseRefundTitle: "Reverse this refund?",
+      reverseRefundSummary: "{amount} refunded by {method} for {who}, {unit}.",
+      reverseRefundEffect:
+        "The refund stays on the folio, marked reversed, and a line of −{amount} is added: the balance goes down by {amount}. This cannot be undone.",
       closeTitle: "Close this folio?",
       closeSummary: "{who}, {unit}.",
       closeSettled: "The balance is zero.",
@@ -16970,7 +16982,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         unavailable: "هذا البند أو قاعدة الضريبة غير متاح هنا.",
         alreadyDone: "تم ذلك من قبل.",
         hasDependents:
-          "هناك ما يعتمد على هذا، لذا لا يمكن تغييره بهذه الطريقة.",
+          "ما زالت ضريبة أو خصم أو تحويل مرتبط بهذا البند. اعكسه أولًا ثم اعكس هذا البند.",
         shiftState:
           "لا توجد وردية مفتوحة لإغلاقها، أو توجد وردية مفتوحة بالفعل.",
         labelRequired: "أعطِ الفاتورة اسمًا.",
@@ -17006,6 +17018,11 @@ export const messages: Record<SupportedLocale, Messages> = {
         "تبقى الدفعة على الحساب معلَّمة بأنها معكوسة، ويُضاف بند بمبلغ {amount}: يزيد الرصيد بمقدار {amount}. لا يمكن التراجع عن هذا.",
       reverseChargeEffect:
         "يبقى الرسم على الحساب معلَّمًا بأنه معكوس، ويُضاف بند بمبلغ −{amount}: ينقص الرصيد بمقدار {amount}. لا يمكن التراجع عن هذا.",
+      reverseRefundTitle: "عكس هذا الاسترداد؟",
+      reverseRefundSummary:
+        "{amount} مُسترد من {who}، {unit} (طريقة الدفع: {method}).",
+      reverseRefundEffect:
+        "يبقى الاسترداد على الحساب معلَّمًا بأنه معكوس، ويُضاف بند بمبلغ −{amount}: ينقص الرصيد بمقدار {amount}. لا يمكن التراجع عن هذا.",
       closeTitle: "إغلاق هذا الحساب؟",
       closeSummary: "{who}، {unit}.",
       closeSettled: "الرصيد صفر.",

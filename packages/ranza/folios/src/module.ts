@@ -3,6 +3,7 @@ import { recordWithin } from "@ranza/platform-audit";
 import {
   FOLIO_CAPABILITY,
   FolioAmountError,
+  FolioRuleError,
   FolioWriteError,
   type Charge,
   type ChargesPosted,
@@ -667,6 +668,15 @@ export function createFoliosModule(deps: FoliosDeps) {
             join public.folios as folio on folio.id = reversed.folio_id
         `;
       } catch (error: unknown) {
+        // A tax, discount or credit still hangs off the line, or its money was
+        // transferred: the screen says to reverse that first (RZT07, TX-S14-03).
+        if (raisedOneOf(error, ["RZT07"])) {
+          throw new FolioRuleError(
+            "reverse the tax, discount or transfer on that line first",
+            "dependent",
+            { cause: error },
+          );
+        }
         // Already reversed, the Folio is closed, or no permission to reverse.
         // Anything else is a defect and travels on as itself (FO-S9-04).
         if (!raisedOneOf(error, REVERSAL_REFUSED)) throw error;

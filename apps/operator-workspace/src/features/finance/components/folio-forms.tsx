@@ -518,6 +518,7 @@ export function ReverseDialog({
   }, [last, run]);
 
   const isPayment = line.lineType === "payment";
+  const isRefund = line.lineType === "refund";
   const amount = formatMoney(
     Math.abs(line.amountMinor),
     folio.currency,
@@ -544,7 +545,11 @@ export function ReverseDialog({
           <DialogMasthead
             art="/illustrations/dialogs/reverse.svg"
             eyebrow={
-              isPayment ? f("reversePaymentTitle") : f("reverseChargeTitle")
+              isPayment
+                ? f("reversePaymentTitle")
+                : isRefund
+                  ? f("reverseRefundTitle")
+                  : f("reverseChargeTitle")
             }
             heading={amount}
           />
@@ -553,15 +558,20 @@ export function ReverseDialog({
 
           <DialogBody>
             <DialogDescription className="m-0 py-5 text-sm">
-              {isPayment
-                ? f("reversePaymentSummary", {
-                    amount,
-                    method: line.paymentMethod
-                      ? t(`paymentMethods.${line.paymentMethod}`)
-                      : "",
-                    who: isolate(folio.who),
-                    unit: isolate(folio.unit),
-                  })
+              {isPayment || isRefund
+                ? f(
+                    isPayment
+                      ? "reversePaymentSummary"
+                      : "reverseRefundSummary",
+                    {
+                      amount,
+                      method: line.paymentMethod
+                        ? t(`paymentMethods.${line.paymentMethod}`)
+                        : "",
+                      who: isolate(folio.who),
+                      unit: isolate(folio.unit),
+                    },
+                  )
                 : f("reverseChargeSummary", {
                     amount,
                     description: isolate(describe),
@@ -574,7 +584,9 @@ export function ReverseDialog({
               <DialogNotice>
                 {isPayment
                   ? f("reversePaymentEffect", { amount })
-                  : f("reverseChargeEffect", { amount })}
+                  : isRefund
+                    ? f("reverseRefundEffect", { amount })
+                    : f("reverseChargeEffect", { amount })}
               </DialogNotice>
             </DialogSection>
 

@@ -18,6 +18,34 @@ export function parseFolioTab(raw: string | undefined): FolioTab {
   return raw === "owing" || raw === "open" || raw === "closed" ? raw : "all";
 }
 
+/**
+ * Whether the Folio offers Reverse on a line, for a Staff Member who may reverse
+ * charges, payments, both or neither.
+ *
+ * A tax line is reversed with the charge it hangs off, and Postgres refuses the
+ * charge until its tax is gone (RZT07), so a taxed charge cannot be corrected
+ * from the screen unless the tax line offers Reverse too. A refund moves money
+ * like a payment does and is gated like one (finance.reverse_payment); a
+ * mistaken refund is corrected by reversing it (TX-S14-03).
+ */
+export function mayReverseLine(
+  lineType: FolioLine["lineType"],
+  allowed: { charges: boolean; payments: boolean },
+): boolean {
+  switch (lineType) {
+    case "charge":
+    case "discount":
+    case "credit":
+    case "tax":
+      return allowed.charges;
+    case "payment":
+    case "refund":
+      return allowed.payments;
+    default:
+      return false;
+  }
+}
+
 /** Whole days an in-house Guest is past their planned departure; 0 otherwise. */
 export function folioOverdueDays(
   folio: Pick<FolioSummary, "stayInHouse" | "endsOn" | "today">,
