@@ -633,6 +633,16 @@ select set_eq(
 -- the sweep counts it as a definer and not as a writer, which is why the writers
 -- number rises by eighteen and not nineteen. It is asserted in
 -- platform_procurement.test.sql instead (PR-S1, PR-S3).
+-- Webhook keyring rotation (20260916025300, ADR 0086) brought eight, three of
+-- which write. update_webhook_endpoint() and rotate_webhook_endpoint_secret()
+-- are Staff commands that ask webhook_endpoints_are_managed_by_caller() before
+-- they touch a row; reencrypt_webhook_secrets() is the worker's and names
+-- worker_organization_id() first. webhook_dispatch_is_allowed() is a gate read
+-- by the worker's functions, webhook_endpoint_grace() hands a manager the end of
+-- a grace window and never a secret, webhook_delivery_previous_secret() hands
+-- the worker the previous secret of a delivery it holds the lease on, and
+-- webhook_organizations_to_reencrypt() and webhook_secrets_to_reencrypt() are
+-- the worker's two lists; none of the five writes.
 -- Payments and distribution (20260916024000 to 024300, ADR 0084) brought
 -- sixteen, and thirteen write. Every Staff command names current_user_id() and
 -- asks app.payments_reaches() or app.distribution_reaches() before anything
@@ -648,8 +658,8 @@ select set_eq(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  320,
-  'the definer sweep looked at 320 functions; change this number deliberately');
+  328,
+  'the definer sweep looked at 328 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -660,8 +670,8 @@ select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef
       and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~* '(insert|update|delete)\s'),
-  197,
-  'one hundred and ninety-seven of them write, which is what makes the assertion above a test');
+  200,
+  'two hundred of them write, which is what makes the assertion above a test');
 
 -- CRM (20260916022000 to 022200) brought nineteen, sixteen of which write, and
 -- every writer asks its caller first, through app.crm_reaches() or the
@@ -1122,8 +1132,12 @@ select set_eq(
         'authenticate_public_api_key', 'public_api_properties',
         'public_api_availability', 'public_api_reservations',
         'public_api_folios', 'public_api_resources',
-        'public_api_create_reservation'],
-  'and they are exactly the three hundred and twenty the design gives a reason for');
+        'public_api_create_reservation',
+        'webhook_dispatch_is_allowed', 'webhook_delivery_previous_secret',
+        'update_webhook_endpoint', 'rotate_webhook_endpoint_secret',
+        'webhook_endpoint_grace', 'webhook_organizations_to_reencrypt',
+        'webhook_secrets_to_reencrypt', 'reencrypt_webhook_secrets'],
+  'and they are exactly the three hundred and twenty-eight the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)

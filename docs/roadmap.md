@@ -220,9 +220,15 @@ breaks in its [`sabotage.md`](features/loyalty-resources-api/sabotage.md)). Webh
 `WEBHOOK_ENCRYPTION_KEY_V1` (AES-256-GCM); the workspace and the worker must be
 given the same key, and a secret that cannot be opened is never sent with. This
 replaces the plaintext storage INT-S1-60 and INT-DEF-03 describe,
-in any deployment that sets the key. **Missing:** Guest merge does not move points
+in any deployment that sets the key. Keys now rotate (`WEBHOOK_ENCRYPTION_KEY_V<n>`
+with `_CURRENT`; the worker rewrites what is stored under an older one), an
+endpoint is edited, its secret rotates with a day of two signatures, it may
+report for one Property, and a lapsed Subscription stops it sending
+([ADR 0086](adr/0086-webhook-keys-rotate-endpoints-are-edited-and-a-provider-outage-stays-its-own.md),
+`INT-DEF-01`, `02`, `04`, `06`, `LY-DEF-05`, breaks in
+[`features/integrations/sabotage.md`](features/integrations/sabotage.md)). **Missing:** Guest merge does not move points
 (LY-DEF-01), an accepted add-on has no Portal reversal (LY-DEF-02), loyalty is
-organization-wide (LY-DEF-03), key rotation (LY-DEF-05), per-key rate limits
+organization-wide (LY-DEF-03), per-key rate limits
 (LY-DEF-06) and recurring resource bookings (LY-DEF-07).
 
 Not started: Live OTA channel adapters (Booking.com, Expedia, Airbnb, Hotels.com; iCal feed is built) · Live GİB/KBS integrator transport · Door locks and

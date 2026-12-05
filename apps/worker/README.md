@@ -138,7 +138,10 @@ src/
                                  how: that is @ranza/integrations. Logs every
                                  delivery that reached a final state, with ids
                                  and a code and never an address or a body
-    tokens.ts                    injection token
+    webhook-key-rotation.service.ts  every five minutes: rewrites secrets stored
+                                 under an older key. Logs counts only, never a
+                                 secret, a key or a ciphertext
+    tokens.ts                    injection tokens
 ```
 
 `subscriptions.ts` landed empty on purpose: the lease, the idempotency and the

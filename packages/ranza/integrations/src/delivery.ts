@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@ranza/db";
 import { SecretUnreadableError, decryptWebhookSecret } from "./encryption";
 import type { WebhookDeliveryDeps } from "./ports";
-import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signDelivery } from "./signing";
+import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signatureHeader } from "./signing";
 import type { TargetPolicy } from "./target";
 import { attempt, type AttemptResult } from "./transport";
 
@@ -74,7 +74,7 @@ type WorkerTransaction = Parameters<
 export function createWebhookDelivery({
   db,
   allowLoopbackHttp = false,
-  encryptionKey,
+  encryptionKeyring,
 }: WebhookDeliveryDeps) {
   const policy: TargetPolicy = { allowLoopbackHttp };
 
@@ -95,7 +95,7 @@ export function createWebhookDelivery({
   /** The secret that signs, or null when the stored one cannot be opened. */
   function readableSecret(stored: string): string | null {
     try {
-      return decryptWebhookSecret(stored, encryptionKey);
+      return decryptWebhookSecret(stored, encryptionKeyring);
     } catch (error) {
       if (error instanceof SecretUnreadableError) return null;
       throw error;
@@ -120,9 +120,11 @@ export function createWebhookDelivery({
     const [row] = await inContext(
       organizationId,
       (tx) =>
-        tx.$queryRaw<{ secret: string | null }[]>`
+        tx.$queryRaw<{ secret: string | null; previous: string | null }[]>`
           select app.webhook_delivery_secret(
-                   ${deliveryId}::uuid, ${claimed.leaseId}::uuid) as secret`,
+                   ${deliveryId}::uuid, ${claimed.leaseId}::uuid) as secret,
+                 app.webhook_delivery_previous_secret(
+                   ${deliveryId}::uuid, ${claimed.leaseId}::uuid) as previous`,
     );
     if (!row?.secret) {
       return {
@@ -139,6 +141,13 @@ export function createWebhookDelivery({
     const body = JSON.stringify(claimed.body);
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signingSecret = readableSecret(row.secret);
+    // While a rotation's grace window is open the previous secret signs beside
+    // the new one, so a receiver that has not switched yet still verifies. One
+    // that cannot be opened is left out: the new secret alone is a complete
+    // signature, and a failure here would hold back every delivery for a secret
+    // that is on its way out.
+    const previousSecret =
+      row.previous === null ? null : readableSecret(row.previous);
     const result: AttemptResult =
       signingSecret === null
         ? {
@@ -164,7 +173,12 @@ export function createWebhookDelivery({
               "X-Ranza-Delivery": deliveryId,
               "X-Ranza-Attempt": String(claimed.attempt),
               [TIMESTAMP_HEADER]: timestamp,
-              [SIGNATURE_HEADER]: signDelivery(signingSecret, timestamp, body),
+              [SIGNATURE_HEADER]: signatureHeader(
+                signingSecret,
+                previousSecret,
+                timestamp,
+                body,
+              ),
             },
           });
 

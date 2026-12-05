@@ -1,22 +1,27 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 /**
- * A webhook signing secret, encrypted at rest (ADR 0085).
+ * A webhook signing secret, encrypted at rest (ADR 0085, ADR 0086).
  *
- * The database holds `enc:v1:<iv>:<tag>:<ciphertext>`, each part base64url: an
- * AES-256-GCM envelope under the key named by `WEBHOOK_ENCRYPTION_KEY_V1`. The
- * version in the prefix is the version of the key and of the format together, so
- * a later `enc:v2:` can be read beside it while both keys are configured.
+ * The database holds `enc:v<n>:<iv>:<tag>:<ciphertext>`, each part base64url: an
+ * AES-256-GCM envelope under key version `n` of the keyring the host
+ * configures (`WEBHOOK_ENCRYPTION_KEY_V<n>`). New secrets are written under the
+ * keyring's current version; a stored one is opened with the key its own prefix
+ * names, so a key can be retired only after every secret that names it has been
+ * rewritten (`app.reencrypt_webhook_secrets`). With one key configured as
+ * `WEBHOOK_ENCRYPTION_KEY_V1` the keyring is `{1}` and the stored text is what
+ * ADR 0085 first wrote.
  *
  * A secret that does not start with the prefix is one stored before encryption
  * was configured (`whsec_...`). It is read as it is, so turning encryption on
- * breaks no endpoint; it is encrypted the next time a secret is written.
+ * breaks no endpoint; it is encrypted the next time a secret is written, or
+ * when the keyring is rotated.
  *
- * The key reaches this module as a value its host passes in. Nothing here reads
+ * The keys reach this module as values its host passes in. Nothing here reads
  * the environment (CLAUDE.md: modules receive their dependencies).
  */
 
-export const ENCRYPTED_SECRET_PREFIX = "enc:v1:";
+const ENVELOPE = /^enc:v(\d{1,4}):(.*)$/s;
 
 const KEY_BYTES = 32;
 const IV_BYTES = 12;
@@ -39,6 +44,55 @@ export class SecretUnreadableError extends Error {
   }
 }
 
+/** The keys a deployment holds, by version, and the one new secrets are written under. */
+export interface WebhookKeyring {
+  readonly currentVersion: number;
+  readonly keys: ReadonlyMap<number, Buffer>;
+}
+
+export function createWebhookKeyring(
+  keys: ReadonlyMap<number, Buffer>,
+  currentVersion: number,
+): WebhookKeyring {
+  for (const [version, key] of keys) {
+    if (!Number.isInteger(version) || version < 1) {
+      throw new Error("A webhook encryption key version is a positive integer");
+    }
+    checkedKey(key);
+  }
+  if (!keys.has(currentVersion)) {
+    throw new Error(`There is no webhook encryption key v${currentVersion}`);
+  }
+  return { currentVersion, keys };
+}
+
+/**
+ * The keyring a host's configuration describes, or undefined when it holds no
+ * key. `configured` is what `resolveWebhookEncryptionConfiguration()` returns:
+ * each key as written, which is decoded here, so a key of the wrong length stops
+ * the process from starting rather than encrypting weakly.
+ */
+export function keyringFromConfiguration(configured: {
+  readonly keys: Readonly<Record<number, string>>;
+  readonly currentVersion: number | null;
+}): WebhookKeyring | undefined {
+  if (configured.currentVersion === null) return undefined;
+  return createWebhookKeyring(
+    new Map(
+      Object.entries(configured.keys).map(([version, key]) => [
+        Number(version),
+        decodeEncryptionKey(key),
+      ]),
+    ),
+    configured.currentVersion,
+  );
+}
+
+/** The keyring of a deployment that has one key, as version 1. */
+export function singleKeyKeyring(key: Buffer): WebhookKeyring {
+  return createWebhookKeyring(new Map([[1, key]]), 1);
+}
+
 /**
  * Turns a configured key into its 32 bytes: 64 hexadecimal characters, or
  * base64 or base64url that decodes to exactly 32 bytes. Anything else throws,
@@ -54,14 +108,20 @@ export function decodeEncryptionKey(configured: string): Buffer {
       : null;
   if (bytes === null || bytes.length !== KEY_BYTES) {
     throw new Error(
-      "WEBHOOK_ENCRYPTION_KEY_V1 must be 32 bytes, as 64 hexadecimal characters or as base64",
+      "A WEBHOOK_ENCRYPTION_KEY must be 32 bytes, as 64 hexadecimal characters or as base64",
     );
   }
   return bytes;
 }
 
+/** The key version a stored secret names, or null for one that was never encrypted. */
+export function secretKeyVersion(stored: string): number | null {
+  const match = ENVELOPE.exec(stored);
+  return match ? Number(match[1]) : null;
+}
+
 export function isEncryptedSecret(stored: string): boolean {
-  return stored.startsWith(ENCRYPTED_SECRET_PREFIX);
+  return secretKeyVersion(stored) !== null;
 }
 
 function checkedKey(key: Buffer): Buffer {
@@ -71,14 +131,18 @@ function checkedKey(key: Buffer): Buffer {
   return key;
 }
 
-export function encryptWebhookSecret(secret: string, key: Buffer): string {
+export function encryptWebhookSecret(
+  secret: string,
+  keyring: WebhookKeyring,
+): string {
+  const key = keyring.keys.get(keyring.currentVersion) as Buffer;
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", checkedKey(key), iv);
   const ciphertext = Buffer.concat([
     cipher.update(secret, "utf8"),
     cipher.final(),
   ]);
-  return `${ENCRYPTED_SECRET_PREFIX}${[iv, cipher.getAuthTag(), ciphertext]
+  return `enc:v${keyring.currentVersion}:${[iv, cipher.getAuthTag(), ciphertext]
     .map((part) => part.toString("base64url"))
     .join(":")}`;
 }
@@ -87,18 +151,20 @@ export function encryptWebhookSecret(secret: string, key: Buffer): string {
  * The secret that signs, from what the database holds.
  *
  * Throws `SecretUnreadableError` when an enveloped secret cannot be opened: no
- * key was given, the envelope is not one, or its authentication tag does not
- * match (the wrong key, or text that was changed). The caller must not sign with
- * what it was handed in that case.
+ * key was given for the version it names, the envelope is not one, or its
+ * authentication tag does not match (the wrong key, or text that was changed).
+ * The caller must not sign with what it was handed in that case.
  */
 export function decryptWebhookSecret(
   stored: string,
-  key: Buffer | undefined,
+  keyring: WebhookKeyring | undefined,
 ): string {
-  if (!isEncryptedSecret(stored)) return stored;
+  const match = ENVELOPE.exec(stored);
+  if (!match) return stored;
+  const key = keyring?.keys.get(Number(match[1]));
   if (key === undefined) throw new SecretUnreadableError("no_key");
 
-  const parts = stored.slice(ENCRYPTED_SECRET_PREFIX.length).split(":");
+  const parts = (match[2] as string).split(":");
   if (parts.length !== 3) throw new SecretUnreadableError("malformed");
   const [iv, tag, ciphertext] = parts.map((part) =>
     Buffer.from(part, "base64url"),
@@ -119,4 +185,20 @@ export function decryptWebhookSecret(
     // reader needs is that it failed and why it can be believed, not its text.
     throw new SecretUnreadableError("authentication_failed");
   }
+}
+
+/** Whether a stored secret is anything but an envelope under the current key. */
+export function isStaleSecret(
+  stored: string,
+  keyring: WebhookKeyring,
+): boolean {
+  return secretKeyVersion(stored) !== keyring.currentVersion;
+}
+
+/** The same secret, written under the keyring's current key. */
+export function reencryptWebhookSecret(
+  stored: string,
+  keyring: WebhookKeyring,
+): string {
+  return encryptWebhookSecret(decryptWebhookSecret(stored, keyring), keyring);
 }

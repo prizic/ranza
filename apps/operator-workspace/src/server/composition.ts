@@ -3,6 +3,7 @@ import { resolveTxt } from "node:dns/promises";
 import {
   resolveFilesStorage,
   resolvePaymentsConfiguration,
+  resolveWebhookEncryptionConfiguration,
 } from "@ranza/config";
 import {
   createFileService,
@@ -65,7 +66,8 @@ import {
   createApiKeyCommands,
   createIntegrationsModule,
   createPublicApi,
-  decodeEncryptionKey,
+  keyringFromConfiguration,
+  type WebhookKeyring,
 } from "@ranza/integrations";
 import { createLoyaltyModule } from "@ranza/loyalty";
 import { createResourcesModule } from "@ranza/resources";
@@ -218,17 +220,19 @@ function configuredFiles(): { files: FileService } | Record<string, never> {
 }
 
 /**
- * The key a webhook signing secret is encrypted under, when one is configured
- * (ADR 0085). A key of the wrong length stops the process from starting rather
- * than encrypting weakly; an absent one leaves secrets stored as they were.
+ * The keys a webhook signing secret is encrypted under, when any is configured
+ * (ADR 0085, ADR 0086). A key of the wrong length stops the process from
+ * starting rather than encrypting weakly; an absent one leaves secrets stored as
+ * they were.
  */
-function webhookEncryptionKey(): Buffer | undefined {
-  const configured = process.env.WEBHOOK_ENCRYPTION_KEY_V1?.trim();
-  return configured ? decodeEncryptionKey(configured) : undefined;
+function webhookKeyring(): WebhookKeyring | undefined {
+  return keyringFromConfiguration(
+    resolveWebhookEncryptionConfiguration(process.env),
+  );
 }
 
 function compose() {
-  const webhookKey = webhookEncryptionKey();
+  const webhookKeys = webhookKeyring();
   const tenantDb = createPrismaClient(runtimeUrl("DATABASE_URL"));
   const withFiles = configuredFiles();
   const authDb = createPrismaClient(runtimeUrl("AUTH_DATABASE_URL"));
@@ -313,7 +317,7 @@ function compose() {
     paymentPlans: createPaymentPlansModule({ db: tenantDb }),
     integrations: createIntegrationsModule({
       db: tenantDb,
-      ...(webhookKey ? { encryptionKey: webhookKey } : {}),
+      ...(webhookKeys ? { encryptionKeyring: webhookKeys } : {}),
     }),
     // Loyalty points, add-ons, bookable resources and the keys of the public
     // API (ADR 0085). The same RLS-subject client: every write is a definer
@@ -410,23 +414,28 @@ function paymentGateways(transport: "live" | "sandbox") {
             status: response.status,
             text: () => response.text(),
           }));
-  const resilient = createResilientFetch({
-    fetch: underlying,
-    onFailure: (failure) =>
-      reportFailure("payments.provider_call_failed", {
-        host: new URL(failure.url).host,
-        attempt: failure.attempt,
-        status: failure.status,
-      }),
-  });
+  // One breaker per provider: a Stripe outage must never refuse an iyzico
+  // checkout, and the failure report names the provider that failed.
+  const resilientFor = (provider: "stripe" | "iyzico"): FetchLike =>
+    createResilientFetch({
+      fetch: underlying,
+      onFailure: (failure) =>
+        reportFailure("payments.provider_call_failed", {
+          provider,
+          host: new URL(failure.url).host,
+          attempt: failure.attempt,
+          status: failure.status,
+        }),
+    });
   return [
-    createStripeGateway({ fetch: resilient }),
-    createIyzicoGateway({ fetch: resilient }),
+    createStripeGateway({ fetch: resilientFor("stripe") }),
+    createIyzicoGateway({ fetch: resilientFor("iyzico") }),
   ];
 }
 
 const globalForWebhook = globalThis as typeof globalThis & {
   ranzaPaymentWebhook?: PaymentWebhookHandler;
+  ranzaPaymentWebhookDb?: ReturnType<typeof createPrismaClient>;
 };
 
 /**
@@ -449,8 +458,11 @@ export function getPaymentWebhookHandler(): PaymentWebhookHandler {
       "WORKER_DATABASE_URL must be the worker role's own connection, not the migration or runtime one",
     );
   }
-  const db = createPrismaClient(url);
+  // Before the client is opened: a configuration that throws here must not
+  // leave a pool behind that nothing will ever close.
   const dependencies = paymentsDependencies();
+  const db = createPrismaClient(url);
+  globalForWebhook.ranzaPaymentWebhookDb = db;
   return (globalForWebhook.ranzaPaymentWebhook = createPaymentWebhookHandler({
     db,
     ...dependencies,
@@ -525,10 +537,23 @@ export function readinessChecks(): Record<string, () => Promise<unknown>> {
  * Does nothing when nothing was ever composed: a Workspace that never served a
  * request holds no connections, and asking would open some in order to close
  * them.
+ *
+ * Two pools can exist independently: the request composition, and the worker
+ * role's client a payment provider's first delivery opens (PG-S10-09). A
+ * workspace that served only a webhook holds the second and not the first, so
+ * each is released on its own, and one failing to close does not leave the
+ * other open.
  */
 export async function disconnectComposition(): Promise<void> {
   const composition = globalForComposition.ranzaComposition;
-  if (!composition) return;
+  const webhookDb = globalForWebhook.ranzaPaymentWebhookDb;
   delete globalForComposition.ranzaComposition;
-  await composition.disconnect();
+  delete globalForWebhook.ranzaPaymentWebhookDb;
+  delete globalForWebhook.ranzaPaymentWebhook;
+  const closing = await Promise.allSettled([
+    composition?.disconnect(),
+    webhookDb?.$disconnect(),
+  ]);
+  const failed = closing.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
 }

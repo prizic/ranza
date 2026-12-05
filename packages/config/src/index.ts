@@ -182,7 +182,67 @@ export interface PaymentsConfiguration {
 }
 
 const PAYMENTS_KEY = /^PAYMENTS_ENCRYPTION_KEY_V(\d{1,4})$/;
+const WEBHOOK_KEY = /^WEBHOOK_ENCRYPTION_KEY_V(\d{1,4})$/;
+const WEBHOOK_KEY_SHAPE =
+  /^(?:[0-9a-fA-F]{64}|[A-Za-z0-9+/]{43}=|[A-Za-z0-9_-]{43})$/;
 const HEX_KEY = /^[0-9a-fA-F]{64}$/;
+
+/**
+ * The keys a webhook signing secret is encrypted under (ADR 0085, ADR 0086):
+ * `WEBHOOK_ENCRYPTION_KEY_V<n>` for each version in use and
+ * `WEBHOOK_ENCRYPTION_KEY_CURRENT` for the one new secrets are written under,
+ * the way the payments keys are. With only `WEBHOOK_ENCRYPTION_KEY_V1` set the
+ * current version is 1, which is how a deployment configured before rotation
+ * existed keeps working unchanged.
+ *
+ * A key is returned as it was written (hex, base64 or base64url) because the
+ * decoding is the integrations module's; this package sits below every module.
+ */
+export interface WebhookEncryptionConfiguration {
+  /** Each configured key as written, by version. Empty when none is set. */
+  keys: Readonly<Record<number, string>>;
+  /** The version new secrets are written under; null when there is no key. */
+  currentVersion: number | null;
+}
+
+export function resolveWebhookEncryptionConfiguration(
+  env: Readonly<Record<string, string | undefined>>,
+): WebhookEncryptionConfiguration {
+  const keys: Record<number, string> = {};
+  for (const [name, value] of Object.entries(env)) {
+    const match = WEBHOOK_KEY.exec(name);
+    const key = present(value);
+    if (!match || key === undefined) continue;
+    const version = Number(match[1]);
+    if (version < 1) {
+      throw new Error(`${name} names version 0: key versions start at 1`);
+    }
+    if (!WEBHOOK_KEY_SHAPE.test(key)) {
+      throw new Error(
+        `${name} must be 32 bytes, as 64 hexadecimal characters or as base64`,
+      );
+    }
+    keys[version] = key;
+  }
+  const versions = Object.keys(keys).map(Number);
+  const requested = present(env.WEBHOOK_ENCRYPTION_KEY_CURRENT);
+  if (requested !== undefined && !/^\d{1,4}$/.test(requested)) {
+    throw new Error(
+      "WEBHOOK_ENCRYPTION_KEY_CURRENT must be a key version number",
+    );
+  }
+  const current = requested === undefined ? undefined : Number(requested);
+  if (current !== undefined && !(current in keys)) {
+    throw new Error(
+      "WEBHOOK_ENCRYPTION_KEY_CURRENT names a key version that is not set",
+    );
+  }
+  return {
+    keys,
+    currentVersion:
+      versions.length === 0 ? null : (current ?? Math.max(...versions)),
+  };
+}
 
 export function resolvePaymentsConfiguration(
   env: Readonly<Record<string, string | undefined>>,

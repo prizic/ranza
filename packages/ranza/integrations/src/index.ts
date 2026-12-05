@@ -2,14 +2,21 @@ export * from "./contracts";
 export * from "./errors";
 export * from "./ports";
 export {
-  ENCRYPTED_SECRET_PREFIX,
   SecretUnreadableError,
+  createWebhookKeyring,
   decodeEncryptionKey,
   decryptWebhookSecret,
   encryptWebhookSecret,
   isEncryptedSecret,
+  isStaleSecret,
+  keyringFromConfiguration,
+  reencryptWebhookSecret,
+  secretKeyVersion,
+  singleKeyKeyring,
 } from "./encryption";
-export type { SecretUnreadableReason } from "./encryption";
+export type { SecretUnreadableReason, WebhookKeyring } from "./encryption";
+export { createWebhookKeyRotation } from "./key-rotation";
+export type { KeyRotationPass, WebhookKeyRotation } from "./key-rotation";
 export * from "./module";
 export { createWebhookDelivery } from "./delivery";
 export type {

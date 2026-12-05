@@ -43,11 +43,13 @@ the compose file refuses to start without it. It is given `ranza_app` alone: no
 credential role and no auth secret.
 
 Webhook signing secrets are encrypted at rest when `WEBHOOK_ENCRYPTION_KEY_V1`
-is set in the host's `.env` (ADR 0085). The compose file hands the same value to
+is set in the host's `.env` (ADR 0085). The compose file hands the same values to
 the workspace, which seals a secret, and to the worker, which opens it to sign a
-delivery; a worker without it sends nothing for an encrypted secret and records
-`secret_unreadable`. There is no rotation yet: changing the key means
-registering each endpoint's secret again.
+delivery; a worker without the key a secret names sends nothing for it and
+records `secret_unreadable`. A key is rotated by adding `WEBHOOK_ENCRYPTION_KEY_V2`
+and then pointing `WEBHOOK_ENCRYPTION_KEY_CURRENT` at it: the worker rewrites
+every secret stored under an older key (ADR 0086). The order matters and is in
+`.env.example`.
 
 Payment gateway credentials (ADR 0084) use `PAYMENTS_ENCRYPTION_KEY_V1` (and
 optional `V2` + `PAYMENTS_ENCRYPTION_KEY_CURRENT`) on the workspace, alongside

@@ -3,6 +3,7 @@
 Date: 2026-12-01
 
 Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
+Amended: 2026-12-05 — the single key is now a keyring that rotates, and the worker rewrites what is stored under an older key ([ADR 0086](0086-webhook-keys-rotate-endpoints-are-edited-and-a-provider-outage-stays-its-own.md), LY-DEF-05).
 Builds on [ADR 0006](0006-modules-take-dependencies-by-injection.md),
 [ADR 0009](0009-a-resident-reaches-their-own-stay-not-an-organization.md),
 [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),

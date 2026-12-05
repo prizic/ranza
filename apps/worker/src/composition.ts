@@ -23,7 +23,10 @@ import {
   createPreventiveMaintenance,
   type PreventiveMaintenance,
 } from "@ranza/maintenance";
-import { resolveFilesStorage } from "@ranza/config";
+import {
+  resolveFilesStorage,
+  resolveWebhookEncryptionConfiguration,
+} from "@ranza/config";
 import { createExportRunner, type ExportRunner } from "@ranza/data-export";
 import {
   createFileService,
@@ -44,8 +47,11 @@ import {
 } from "@ranza/payment-plans";
 import {
   createWebhookDelivery,
-  decodeEncryptionKey,
+  createWebhookKeyRotation,
+  keyringFromConfiguration,
   type WebhookDelivery,
+  type WebhookKeyring,
+  type WebhookKeyRotation,
 } from "@ranza/integrations";
 import type { WorkerTelemetry } from "./telemetry";
 
@@ -71,13 +77,15 @@ function required(name: string): string {
 }
 
 /**
- * The key a webhook signing secret is encrypted under, when one is configured
- * (ADR 0085). A key of the wrong length stops the process from starting rather
- * than encrypting weakly; an absent one leaves secrets stored as they were.
+ * The keys a webhook signing secret is encrypted under, when any is configured
+ * (ADR 0085, ADR 0086). A key of the wrong length stops the process from
+ * starting rather than encrypting weakly; an absent one leaves secrets stored as
+ * they were.
  */
-function webhookEncryptionKey(): Buffer | undefined {
-  const configured = process.env.WEBHOOK_ENCRYPTION_KEY_V1?.trim();
-  return configured ? decodeEncryptionKey(configured) : undefined;
+function webhookKeyring(): WebhookKeyring | undefined {
+  return keyringFromConfiguration(
+    resolveWebhookEncryptionConfiguration(process.env),
+  );
 }
 
 /**
@@ -180,6 +188,8 @@ export interface Composition {
   /** Absent where no object store is configured: there is nothing to sweep. */
   fileRetention: RetentionSweeper | null;
   webhooks: WebhookDelivery;
+  /** Absent where no webhook key is configured: nothing is encrypted to rewrite. */
+  webhookKeyRotation: WebhookKeyRotation | null;
   imports: ImportSweeper;
   disconnect(): Promise<void>;
 }
@@ -214,7 +224,7 @@ export async function createComposition(): Promise<Composition> {
     : undefined;
 
   const allowLoopbackHttp = allowsLoopbackWebhooks();
-  const encryptionKey = webhookEncryptionKey();
+  const encryptionKeyring = webhookKeyring();
   const transports = notificationTransports();
 
   const db = createPrismaClient(url);
@@ -243,8 +253,11 @@ export async function createComposition(): Promise<Composition> {
     webhooks: createWebhookDelivery({
       db,
       allowLoopbackHttp,
-      ...(encryptionKey ? { encryptionKey } : {}),
+      ...(encryptionKeyring ? { encryptionKeyring } : {}),
     }),
+    webhookKeyRotation: encryptionKeyring
+      ? createWebhookKeyRotation({ db, encryptionKeyring })
+      : null,
     imports: createImportSweeper({ db }),
     disconnect: () => db.$disconnect(),
   };

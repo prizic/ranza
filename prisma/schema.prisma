@@ -218,6 +218,7 @@ model Property {
   portalInfo            PropertyPortalInfo[]
   announcements         PropertyAnnouncement[]
   webhookDeliveries     WebhookDelivery[]
+  webhookEndpoints      WebhookEndpoint[]
   failedOperations      FailedOperation[]
   hrEmployees           HrEmployee[]
   hrShifts              HrShift[]
@@ -2069,12 +2070,17 @@ model WebhookEndpoint {
   url            String
   eventTypes     String[]  @map("event_types")
   status         String    @default("active")
+  /// Null: the endpoint receives every Property's events. Set: only that Property's.
+  propertyId     String?   @map("property_id") @db.Uuid
+  /// False holds the endpoint: nothing is queued for it and nothing is sent.
+  enabled        Boolean   @default(true)
   createdBy      String    @map("created_by") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   removedAt      DateTime? @map("removed_at") @db.Timestamptz(6)
 
   organization Organization           @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  property     Property?              @relation(fields: [propertyId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: NoAction)
   creator      User                   @relation("WebhookEndpointCreator", fields: [createdBy], references: [id], onDelete: Restrict, onUpdate: NoAction)
   secret       WebhookEndpointSecret?
   deliveries   WebhookDelivery[]
@@ -2089,9 +2095,12 @@ model WebhookEndpoint {
 /// The key an endpoint's deliveries are signed with. No application role holds a
 /// grant on this table; only the worker's functions read it (ADR 0045).
 model WebhookEndpointSecret {
-  endpointId String   @id @map("endpoint_id") @db.Uuid
-  secret     String
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  endpointId              String    @id @map("endpoint_id") @db.Uuid
+  secret                  String
+  /// The secret before the last rotation, signing beside `secret` until it expires (ADR 0086).
+  previousSigningSecret   String?   @map("previous_signing_secret")
+  previousSecretExpiresAt DateTime? @map("previous_secret_expires_at") @db.Timestamptz(6)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Restrict, onUpdate: NoAction)
 

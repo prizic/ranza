@@ -12,7 +12,9 @@ import {
   type RegisterEndpointInput,
   type RegisteredEndpoint,
   type RetryAllInput,
+  type RotatedSecret,
   type SendTestInput,
+  type UpdateEndpointInput,
   type WebhookEndpointRecord,
 } from "./contracts";
 import {
@@ -120,6 +122,9 @@ interface EndpointRow {
   url: string;
   urlMasked: boolean;
   eventTypes: string[];
+  propertyId: string | null;
+  enabled: boolean;
+  previousValidUntil: Date | null;
   createdAt: Date;
   lastDeliveredAt: Date | null;
   queued: number;
@@ -159,8 +164,15 @@ interface FailedOperationRow {
  */
 export function createIntegrationsModule({
   db,
-  encryptionKey,
+  encryptionKeyring,
 }: IntegrationsDeps) {
+  /** A new secret as the database stores it: enveloped when a key is configured. */
+  function sealed(secret: string): string {
+    return encryptionKeyring
+      ? encryptWebhookSecret(secret, encryptionKeyring)
+      : secret;
+  }
+
   async function inContext<T>(
     userId: string,
     run: (client: PrismaClient) => Promise<T>,
@@ -190,6 +202,9 @@ export function createIntegrationsModule({
                  endpoint.name, address.url,
                  address.url_masked as "urlMasked",
                  endpoint.event_types as "eventTypes",
+                 endpoint.property_id as "propertyId",
+                 endpoint.enabled,
+                 grace.previous_valid_until as "previousValidUntil",
                  endpoint.created_at as "createdAt",
                  (select max(delivery.delivered_at)
                     from public.webhook_deliveries as delivery
@@ -210,6 +225,8 @@ export function createIntegrationsModule({
             from public.webhook_endpoints as endpoint
             join app.webhook_endpoint_urls(${organizationId}::uuid) as address
               on address.endpoint_id = endpoint.id
+            left join app.webhook_endpoint_grace(${organizationId}::uuid) as grace
+              on grace.endpoint_id = endpoint.id
            where endpoint.organization_id = ${organizationId}::uuid
              and endpoint.status = 'active'
            order by endpoint.created_at, endpoint.id`;
@@ -298,9 +315,7 @@ export function createIntegrationsModule({
       const target = checkTargetUrl(input.url.trim());
       if (!target.ok) throw new EndpointInputError(target.rejection);
       const secret = generateSecret();
-      const storedSecret = encryptionKey
-        ? encryptWebhookSecret(secret, encryptionKey)
-        : secret;
+      const storedSecret = sealed(secret);
 
       return inContext(userId, async (client) => {
         const [created] = await client.$queryRaw<{ endpointId: string }[]>`
@@ -310,6 +325,51 @@ export function createIntegrationsModule({
                  ) as "endpointId"`;
         if (!created) throw new Error("the endpoint was not created");
         return { endpointId: created.endpointId, secret };
+      });
+    },
+
+    /**
+     * Edits an endpoint: its name, address, events, the one Property it reports
+     * for (or every Property), and whether it is on. The address is checked as
+     * it is when registering; the secret is untouched (see `rotateSecret`).
+     */
+    async updateEndpoint(
+      userId: string,
+      input: UpdateEndpointInput,
+    ): Promise<void> {
+      const name = checkedName(input.name);
+      const eventTypes = checkedEventTypes(input.eventTypes);
+      const target = checkTargetUrl(input.url.trim());
+      if (!target.ok) throw new EndpointInputError(target.rejection);
+
+      await inContext(
+        userId,
+        (client) =>
+          client.$queryRaw`
+            select app.update_webhook_endpoint(
+                     ${input.endpointId}::uuid, ${name}, ${target.url.href},
+                     ${eventTypes}::text[], ${input.propertyId}::uuid,
+                     ${input.enabled}::boolean)`,
+      );
+    },
+
+    /**
+     * Gives an endpoint a new secret and returns it, once. The one it had keeps
+     * signing beside it for twenty-four hours, so the receiver can be given the
+     * new one without a gap in what it verifies.
+     */
+    async rotateSecret(
+      userId: string,
+      endpointId: string,
+    ): Promise<RotatedSecret> {
+      const secret = generateSecret();
+      const storedSecret = sealed(secret);
+      return inContext(userId, async (client) => {
+        const [rotated] = await client.$queryRaw<{ validUntil: Date }[]>`
+          select app.rotate_webhook_endpoint_secret(
+                   ${endpointId}::uuid, ${storedSecret}) as "validUntil"`;
+        if (!rotated) throw new Error("the secret was not rotated");
+        return { secret, previousValidUntil: rotated.validUntil };
       });
     },
 

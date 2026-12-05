@@ -50,6 +50,15 @@ export interface WebhookEndpointRecord {
   /** Whether `url` has had a query string or fragment cut from it. */
   readonly urlMasked: boolean;
   readonly eventTypes: readonly string[];
+  /** The one Property whose events it receives; null: every Property's. */
+  readonly propertyId: string | null;
+  /** False while it is switched off: nothing is queued for it and nothing is sent. */
+  readonly enabled: boolean;
+  /**
+   * When the secret it had before the last rotation stops signing, for as long
+   * as that is still ahead; only a manager is told, and never the secret.
+   */
+  readonly previousValidUntil: Date | null;
   readonly createdAt: Date;
   readonly health: EndpointHealth;
   readonly lastDeliveredAt: Date | null;
@@ -126,6 +135,23 @@ export interface RegisteredEndpoint {
   readonly endpointId: string;
   /** Shown once. It cannot be read again by anything the workspace holds. */
   readonly secret: string;
+}
+
+export interface UpdateEndpointInput {
+  readonly endpointId: string;
+  readonly name: string;
+  readonly url: string;
+  readonly eventTypes: readonly string[];
+  /** The Property whose events it receives; null for every Property's. */
+  readonly propertyId: string | null;
+  readonly enabled: boolean;
+}
+
+export interface RotatedSecret {
+  /** Shown once, like the one registering returns. */
+  readonly secret: string;
+  /** The old secret keeps signing, beside this one, until then. */
+  readonly previousValidUntil: Date;
 }
 
 export interface SendTestInput {

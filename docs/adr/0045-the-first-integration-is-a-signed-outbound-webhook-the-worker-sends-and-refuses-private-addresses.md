@@ -3,6 +3,7 @@
 Date: 2026-10-11
 
 Status: Accepted — approved by Albaraa Zain on 2026-12-02 (local approver override)
+Amended: 2026-12-05 — an endpoint is edited, its secret rotates with a day of two signatures, it may report for one Property, and a lapsed Subscription stops sending ([ADR 0086](0086-webhook-keys-rotate-endpoints-are-edited-and-a-provider-outage-stays-its-own.md), INT-DEF-01, 02, 04, 06).
 Builds on [ADR 0012](0012-a-write-is-bounded-by-a-policy-not-a-check.md),
 [ADR 0016](0016-a-long-running-process-is-a-worker-not-a-second-backend.md),
 [ADR 0017](0017-cross-module-facts-travel-through-a-transactional-outbox.md),

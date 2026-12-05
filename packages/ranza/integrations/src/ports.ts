@@ -1,14 +1,16 @@
 import type { PrismaClient } from "@ranza/db";
+import type { WebhookKeyring } from "./encryption";
 
 /** What the workspace must provide (ADR 0006): the RLS-subject client, nothing else. */
 export interface IntegrationsDeps {
   readonly db: PrismaClient;
   /**
-   * The 32-byte key a new signing secret is encrypted under (ADR 0085), decoded
-   * by the host with `decodeEncryptionKey()`. Absent where encryption is not
-   * configured: the secret is then stored as it always was.
+   * The keys a signing secret is encrypted under, by version, with the one new
+   * secrets are written under (ADR 0085, ADR 0086): built by the host from
+   * `decodeEncryptionKey()` and `createWebhookKeyring()`. Absent where
+   * encryption is not configured: the secret is then stored as it always was.
    */
-  readonly encryptionKey?: Buffer;
+  readonly encryptionKeyring?: WebhookKeyring;
 }
 
 /**
@@ -21,6 +23,12 @@ export interface IntegrationsDeps {
 export interface WebhookDeliveryDeps {
   readonly db: PrismaClient;
   readonly allowLoopbackHttp?: boolean;
-  /** The key that opens an encrypted signing secret; see `IntegrationsDeps`. */
-  readonly encryptionKey?: Buffer;
+  /** The keys that open an encrypted signing secret; see `IntegrationsDeps`. */
+  readonly encryptionKeyring?: WebhookKeyring;
+}
+
+/** What the worker's key rotation pass must provide. */
+export interface WebhookKeyRotationDeps {
+  readonly db: PrismaClient;
+  readonly encryptionKeyring: WebhookKeyring;
 }

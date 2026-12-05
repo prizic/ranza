@@ -17,15 +17,20 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createPrismaClient } from "../../packages/db/src";
 import {
-  ENCRYPTED_SECRET_PREFIX,
+  IntegrationsRefusedError,
   createApiKeyCommands,
   createIntegrationsModule,
   createPublicApi,
   createWebhookDelivery,
+  createWebhookKeyRotation,
+  createWebhookKeyring,
+  decryptWebhookSecret,
   hashApiKey,
+  secretKeyVersion,
+  singleKeyKeyring,
   verifyDelivery,
 } from "../../packages/ranza/integrations/src";
 import {
@@ -70,17 +75,20 @@ const resourcesOnSecondConnection = createResourcesModule({ db: secondPrisma });
 const apiKeys = createApiKeyCommands({ db: prisma });
 const publicApi = createPublicApi({ db: prisma });
 
-const ENCRYPTION_KEY = randomBytes(32);
-const WRONG_KEY = randomBytes(32);
+const ENCRYPTED_SECRET_PREFIX = "enc:v1:";
+const RAW_KEY = randomBytes(32);
+const NEXT_RAW_KEY = randomBytes(32);
+const ENCRYPTION_KEY = singleKeyKeyring(RAW_KEY);
+const WRONG_KEY = singleKeyKeyring(randomBytes(32));
 const integrations = createIntegrationsModule({
   db: prisma,
-  encryptionKey: ENCRYPTION_KEY,
+  encryptionKeyring: ENCRYPTION_KEY,
 });
 const dispatcher = createOutboxDispatcher({ db: workerDb });
 const deliveryWithKey = createWebhookDelivery({
   db: workerDb,
   allowLoopbackHttp: true,
-  encryptionKey: ENCRYPTION_KEY,
+  encryptionKeyring: ENCRYPTION_KEY,
 });
 const deliveryWithoutKey = createWebhookDelivery({
   db: workerDb,
@@ -89,7 +97,7 @@ const deliveryWithoutKey = createWebhookDelivery({
 const deliveryWithWrongKey = createWebhookDelivery({
   db: workerDb,
   allowLoopbackHttp: true,
-  encryptionKey: WRONG_KEY,
+  encryptionKeyring: WRONG_KEY,
 });
 
 const exec = (sql: string, ...values: unknown[]) =>
@@ -718,6 +726,252 @@ describe("a webhook secret encrypted at rest (ADR 0085)", () => {
         String(request?.headers["x-ranza-signature"]),
       ),
     ).toBe(true);
+  });
+
+  // An Organization holds ten endpoints, and these tests make several: each
+  // one is removed as its test ends, so the cap is not what ends the suite.
+  const madeHere: string[] = [];
+  afterEach(async () => {
+    for (const endpointId of madeHere.splice(0)) {
+      await integrations.removeEndpoint(OWNER, endpointId);
+    }
+  });
+
+  /** A new endpoint with a known https address, pointed at the receiver afterwards. */
+  async function scopedEndpoint(path: string) {
+    const address = `https://hooks.example.test/${randomUUID()}`;
+    const registered = await integrations.registerEndpoint(OWNER, {
+      organizationId: ORG,
+      name: `Scoped ${path}`,
+      url: address,
+      eventTypes: ["reservation.created"],
+    });
+    madeHere.push(registered.endpointId);
+    const repoint = () =>
+      exec(
+        `update public.webhook_endpoints set url = $2 where id = $1::uuid`,
+        registered.endpointId,
+        `${receiverOrigin}${path}`,
+      );
+    return { ...registered, address, repoint };
+  }
+
+  it("INT-DEF-02: a rotated secret signs beside the previous one for a day, and only the new one after", async () => {
+    received.length = 0;
+    const {
+      endpointId,
+      secret: first,
+      address,
+      repoint,
+    } = await scopedEndpoint("/rotated");
+    const rotated = await integrations.rotateSecret(OWNER, endpointId);
+    expect(rotated.secret).not.toBe(first);
+    expect(rotated.previousValidUntil.getTime()).toBeGreaterThan(
+      Date.now() + 23 * 3_600_000,
+    );
+    expect(address).toContain("hooks.example.test");
+    await repoint();
+
+    const [listed] = (
+      await integrations.endpoints(OWNER, ORG)
+    ).endpoints.filter((endpoint) => endpoint.id === endpointId);
+    expect(listed?.previousValidUntil).toBeInstanceOf(Date);
+
+    const eventId = await publishReservationEvent();
+    await drain();
+    await makeDue(endpointId);
+    await deliveryWithKey.processDueDeliveries();
+    expect((await deliveryRow(endpointId, eventId))?.status).toBe("delivered");
+    const during = received.find((entry) => entry.path === "/rotated");
+    const signatures = String(during?.headers["x-ranza-signature"]);
+    expect(signatures.split(",")).toHaveLength(2);
+    for (const secret of [rotated.secret, first]) {
+      expect(
+        verifyDelivery(
+          secret,
+          String(during?.headers["x-ranza-timestamp"]),
+          during?.body ?? "",
+          signatures,
+        ),
+      ).toBe(true);
+    }
+
+    await exec(
+      `update public.webhook_endpoint_secrets
+          set previous_secret_expires_at = now() - interval '1 minute'
+        where endpoint_id = $1::uuid`,
+      endpointId,
+    );
+    received.length = 0;
+    const later = await publishReservationEvent();
+    await drain();
+    await makeDue(endpointId);
+    await deliveryWithKey.processDueDeliveries();
+    expect((await deliveryRow(endpointId, later))?.status).toBe("delivered");
+    const after = received.find((entry) => entry.path === "/rotated");
+    const only = String(after?.headers["x-ranza-signature"]);
+    expect(only.split(",")).toHaveLength(1);
+    expect(
+      verifyDelivery(
+        rotated.secret,
+        String(after?.headers["x-ranza-timestamp"]),
+        after?.body ?? "",
+        only,
+      ),
+    ).toBe(true);
+    expect(
+      verifyDelivery(
+        first,
+        String(after?.headers["x-ranza-timestamp"]),
+        after?.body ?? "",
+        only,
+      ),
+    ).toBe(false);
+  });
+
+  it("INT-DEF-02: the front desk cannot rotate, and an unknown endpoint is refused the same way", async () => {
+    const { endpointId } = await scopedEndpoint("/not-rotated");
+    for (const [user, target] of [
+      [FRONT_DESK, endpointId],
+      [OTHER_OWNER, endpointId],
+      [OWNER, randomUUID()],
+    ] as const) {
+      const refusal = await integrations
+        .rotateSecret(user, target)
+        .catch((error: unknown) => error);
+      expect(refusal).toBeInstanceOf(IntegrationsRefusedError);
+      expect((refusal as IntegrationsRefusedError).reason).toBe(
+        "not_permitted",
+      );
+    }
+  });
+
+  it("LY-DEF-05: a pass under a new current key rewrites an old and a plain secret, and the new key alone then signs", async () => {
+    received.length = 0;
+    const old = await scopedEndpoint("/rewritten");
+    const plain = await scopedEndpoint("/rewritten-plain");
+    const plainSecret = `whsec_${randomBytes(32).toString("base64url")}`;
+    await exec(
+      `update public.webhook_endpoint_secrets set secret = $2 where endpoint_id = $1::uuid`,
+      plain.endpointId,
+      plainSecret,
+    );
+    await old.repoint();
+    await plain.repoint();
+    expect(secretKeyVersion(await storedSecret(old.endpointId))).toBe(1);
+
+    const nextOnly = createWebhookKeyring(new Map([[2, NEXT_RAW_KEY]]), 2);
+    const both = createWebhookKeyring(
+      new Map([
+        [1, RAW_KEY],
+        [2, NEXT_RAW_KEY],
+      ]),
+      2,
+    );
+    const pass = await createWebhookKeyRotation({
+      db: workerDb,
+      encryptionKeyring: both,
+    }).reencryptStaleSecrets();
+    expect(pass.rewritten).toBeGreaterThanOrEqual(2);
+
+    for (const [endpointId, secret] of [
+      [old.endpointId, old.secret],
+      [plain.endpointId, plainSecret],
+    ] as const) {
+      const stored = await storedSecret(endpointId);
+      expect(secretKeyVersion(stored)).toBe(2);
+      expect(stored).not.toContain(secret);
+      expect(decryptWebhookSecret(stored, nextOnly)).toBe(secret);
+    }
+
+    const eventId = await publishReservationEvent();
+    await drain();
+    await makeDue(old.endpointId);
+    await createWebhookDelivery({
+      db: workerDb,
+      allowLoopbackHttp: true,
+      encryptionKeyring: nextOnly,
+    }).processDueDeliveries();
+    expect((await deliveryRow(old.endpointId, eventId))?.status).toBe(
+      "delivered",
+    );
+    const request = received.find((entry) => entry.path === "/rewritten");
+    expect(
+      verifyDelivery(
+        old.secret,
+        String(request?.headers["x-ranza-timestamp"]),
+        request?.body ?? "",
+        String(request?.headers["x-ranza-signature"]),
+      ),
+    ).toBe(true);
+
+    const again = await createWebhookKeyRotation({
+      db: workerDb,
+      encryptionKeyring: both,
+    }).reencryptStaleSecrets();
+    expect(again.rewritten).toBe(0);
+  });
+
+  it("INT-DEF-01, INT-DEF-06: an endpoint reports for one Property, and switched off it is sent nothing", async () => {
+    const hook = await scopedEndpoint("/scoped");
+    const elsewhere = randomUUID();
+    await exec(
+      `insert into public.properties (id, organization_id, name, timezone, currency)
+       values ($1::uuid, $2::uuid, 'Integration Hotel A2', 'Europe/Istanbul', 'TRY')`,
+      elsewhere,
+      ORG,
+    );
+    const edit = (propertyId: string | null, enabled: boolean) =>
+      integrations.updateEndpoint(OWNER, {
+        endpointId: hook.endpointId,
+        name: "Scoped endpoint",
+        url: hook.address,
+        eventTypes: ["reservation.created"],
+        propertyId,
+        enabled,
+      });
+
+    await edit(elsewhere, true);
+    await hook.repoint();
+    const missed = await publishReservationEvent();
+    await drain();
+    expect(await deliveryRow(hook.endpointId, missed)).toBeUndefined();
+
+    await edit(PROPERTY, true);
+    const reached = await publishReservationEvent();
+    await drain();
+    expect(await deliveryRow(hook.endpointId, reached)).toBeDefined();
+
+    await edit(PROPERTY, false);
+    const held = await publishReservationEvent();
+    await drain();
+    expect(await deliveryRow(hook.endpointId, held)).toBeUndefined();
+
+    const [listed] = (
+      await integrations.endpoints(OWNER, ORG)
+    ).endpoints.filter((endpoint) => endpoint.id === hook.endpointId);
+    expect(listed?.propertyId).toBe(PROPERTY);
+    expect(listed?.enabled).toBe(false);
+  });
+
+  it("INT-DEF-01: another Organization's Property, and the front desk, are refused an edit", async () => {
+    const { endpointId, address } = await scopedEndpoint("/edit-refused");
+    const input = {
+      endpointId,
+      name: "Edited",
+      url: address,
+      eventTypes: ["reservation.created"],
+      propertyId: null,
+      enabled: true,
+    };
+    const foreign = await integrations
+      .updateEndpoint(OWNER, { ...input, propertyId: OTHER_PROPERTY })
+      .catch((error: unknown) => error);
+    expect((foreign as IntegrationsRefusedError).reason).toBe("unavailable");
+    const desk = await integrations
+      .updateEndpoint(FRONT_DESK, input)
+      .catch((error: unknown) => error);
+    expect((desk as IntegrationsRefusedError).reason).toBe("not_permitted");
   });
 });
 

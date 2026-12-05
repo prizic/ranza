@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveFilesStorage,
   resolvePaymentsConfiguration,
+  resolveWebhookEncryptionConfiguration,
 } from "../../packages/config/src";
 import {
   resolveEmailTransport,
@@ -51,6 +52,8 @@ describe("deploy compose environment wiring", () => {
       "PAYMENTS_ENCRYPTION_KEY_V2",
       "PAYMENTS_ENCRYPTION_KEY_CURRENT",
       "WEBHOOK_ENCRYPTION_KEY_V1",
+      "WEBHOOK_ENCRYPTION_KEY_V2",
+      "WEBHOOK_ENCRYPTION_KEY_CURRENT",
       "TURNSTILE_SITE_KEY",
       "TURNSTILE_SECRET_KEY",
       "STOREFRONT_CALLER_SALT",
@@ -74,6 +77,8 @@ describe("deploy compose environment wiring", () => {
     expect(workspace).toContain("PAYMENTS_ENCRYPTION_KEY_V2:");
     expect(workspace).toContain("PAYMENTS_ENCRYPTION_KEY_CURRENT:");
     expect(workspace).toContain("WEBHOOK_ENCRYPTION_KEY_V1:");
+    expect(workspace).toContain("WEBHOOK_ENCRYPTION_KEY_V2:");
+    expect(workspace).toContain("WEBHOOK_ENCRYPTION_KEY_CURRENT:");
 
     const portal = serviceBlock("portal");
     expect(portal).toContain("*email-environment");
@@ -86,6 +91,8 @@ describe("deploy compose environment wiring", () => {
     expect(worker).toContain("NETGSM_USERCODE:");
     expect(worker).toContain("TWILIO_ACCOUNT_SID:");
     expect(worker).toContain("WEBHOOK_ENCRYPTION_KEY_V1:");
+    expect(worker).toContain("WEBHOOK_ENCRYPTION_KEY_V2:");
+    expect(worker).toContain("WEBHOOK_ENCRYPTION_KEY_CURRENT:");
 
     const storefront = serviceBlock("storefront");
     expect(storefront).toContain("TURNSTILE_SECRET_KEY:");
@@ -110,6 +117,9 @@ describe("deploy compose environment wiring", () => {
       PAYMENTS_ENCRYPTION_KEY_V1: "",
       PAYMENTS_ENCRYPTION_KEY_V2: "",
       PAYMENTS_ENCRYPTION_KEY_CURRENT: "",
+      WEBHOOK_ENCRYPTION_KEY_V1: "",
+      WEBHOOK_ENCRYPTION_KEY_V2: "",
+      WEBHOOK_ENCRYPTION_KEY_CURRENT: "",
       RESEND_API_KEY: "",
       EMAIL_FROM: "",
       SMS_PROVIDER: "",
@@ -126,6 +136,11 @@ describe("deploy compose environment wiring", () => {
       keys: {},
       currentVersion: null,
       transport: "live",
+    });
+
+    expect(resolveWebhookEncryptionConfiguration(emptyComposeEnv)).toEqual({
+      keys: {},
+      currentVersion: null,
     });
 
     const email = resolveEmailTransport({

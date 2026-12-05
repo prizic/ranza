@@ -26,6 +26,7 @@ import {
 import {
   generateSecret,
   signDelivery,
+  signatureHeader,
   verifyDelivery,
 } from "../../packages/ranza/integrations/src/signing";
 
@@ -538,6 +539,39 @@ describe("making an attempt", () => {
       failure: "invalid_target",
     });
     expect(connected).toBe(false);
+  });
+});
+
+describe("signing while a rotation's grace window is open (INT-DEF-02)", () => {
+  const timestamp = "1700000000";
+  const body = '{"a":1}';
+
+  it("is one signature when nothing was rotated, exactly as before", () => {
+    expect(signatureHeader("new", null, timestamp, body)).toBe(
+      signDelivery("new", timestamp, body),
+    );
+  });
+
+  it("is the new secret's signature first and the previous one's second, and either verifies", () => {
+    const header = signatureHeader("new", "old", timestamp, body);
+    const [first, second] = header.split(",");
+    expect(first).toBe(signDelivery("new", timestamp, body));
+    expect(second).toBe(signDelivery("old", timestamp, body));
+    expect(verifyDelivery("new", timestamp, body, header)).toBe(true);
+    expect(verifyDelivery("old", timestamp, body, header)).toBe(true);
+  });
+
+  it("verifies nobody else's secret, nor the same signatures over another body or time", () => {
+    const header = signatureHeader("new", "old", timestamp, body);
+    expect(verifyDelivery("a third", timestamp, body, header)).toBe(false);
+    expect(verifyDelivery("new", timestamp, '{"a":2}', header)).toBe(false);
+    expect(verifyDelivery("old", "1700000001", body, header)).toBe(false);
+  });
+
+  it("is not fooled by a header that is only commas or only spaces", () => {
+    for (const header of ["", ",", " , ", "sha256="]) {
+      expect(verifyDelivery("new", timestamp, body, header)).toBe(false);
+    }
   });
 });
 

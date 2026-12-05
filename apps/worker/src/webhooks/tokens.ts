@@ -1,1 +1,2 @@
 export const WEBHOOK_DELIVERY = Symbol("WEBHOOK_DELIVERY");
+export const WEBHOOK_KEY_ROTATION = Symbol("WEBHOOK_KEY_ROTATION");

@@ -1,17 +1,28 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
-  ENCRYPTED_SECRET_PREFIX,
   SecretUnreadableError,
+  createWebhookKeyring,
   decodeEncryptionKey,
   decryptWebhookSecret,
   encryptWebhookSecret,
   isEncryptedSecret,
+  isStaleSecret,
+  keyringFromConfiguration,
+  reencryptWebhookSecret,
+  secretKeyVersion,
+  singleKeyKeyring,
 } from "../../packages/ranza/integrations/src";
 import { generateSecret } from "../../packages/ranza/integrations/src/signing";
-import { parseServerEnvironment } from "../../packages/config/src";
+import {
+  parseServerEnvironment,
+  resolveWebhookEncryptionConfiguration,
+} from "../../packages/config/src";
 
-const KEY = randomBytes(32);
+const ENCRYPTED_SECRET_PREFIX = "enc:v1:";
+const RAW_KEY = randomBytes(32);
+const KEY = singleKeyKeyring(RAW_KEY);
+const OTHER_KEY = singleKeyKeyring(randomBytes(32));
 
 function reasonOf(run: () => unknown): string {
   try {
@@ -69,7 +80,7 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
 
   it("refuses the wrong key", () => {
     const stored = encryptWebhookSecret(generateSecret(), KEY);
-    expect(reasonOf(() => decryptWebhookSecret(stored, randomBytes(32)))).toBe(
+    expect(reasonOf(() => decryptWebhookSecret(stored, OTHER_KEY))).toBe(
       "authentication_failed",
     );
   });
@@ -105,7 +116,7 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
     const secret = generateSecret();
     const stored = encryptWebhookSecret(secret, KEY);
     try {
-      decryptWebhookSecret(stored, randomBytes(32));
+      decryptWebhookSecret(stored, OTHER_KEY);
     } catch (error) {
       const text = String((error as Error).message) + JSON.stringify(error);
       expect(text).not.toContain(secret);
@@ -116,10 +127,199 @@ describe("a webhook signing secret encrypted at rest (ADR 0085)", () => {
   });
 
   it("refuses to encrypt or decrypt under a key that is not 32 bytes", () => {
-    expect(() => encryptWebhookSecret("x", Buffer.alloc(16))).toThrow();
-    const stored = encryptWebhookSecret("x".repeat(40), KEY);
-    expect(() => decryptWebhookSecret(stored, Buffer.alloc(31))).toThrow();
+    expect(() => singleKeyKeyring(Buffer.alloc(16))).toThrow();
+    expect(() =>
+      createWebhookKeyring(new Map([[1, Buffer.alloc(31)]]), 1),
+    ).toThrow();
   });
+});
+
+describe("a webhook key rotation (ADR 0086, LY-DEF-05)", () => {
+  const v1 = randomBytes(32);
+  const v2 = randomBytes(32);
+  const before = createWebhookKeyring(new Map([[1, v1]]), 1);
+  const during = createWebhookKeyring(
+    new Map([
+      [1, v1],
+      [2, v2],
+    ]),
+    1,
+  );
+  const after = createWebhookKeyring(
+    new Map([
+      [1, v1],
+      [2, v2],
+    ]),
+    2,
+  );
+  const retired = createWebhookKeyring(new Map([[2, v2]]), 2);
+
+  it("writes under the current version and says which in the envelope", () => {
+    expect(
+      encryptWebhookSecret("a".repeat(40), before).startsWith("enc:v1:"),
+    ).toBe(true);
+    expect(
+      encryptWebhookSecret("a".repeat(40), after).startsWith("enc:v2:"),
+    ).toBe(true);
+    expect(secretKeyVersion(encryptWebhookSecret("x", after))).toBe(2);
+    expect(secretKeyVersion("whsec_plain")).toBeNull();
+  });
+
+  it("opens a secret with the key its own envelope names, whichever is current", () => {
+    const secret = generateSecret();
+    const underV1 = encryptWebhookSecret(secret, before);
+    const underV2 = encryptWebhookSecret(secret, after);
+    for (const keyring of [during, after]) {
+      expect(decryptWebhookSecret(underV1, keyring)).toBe(secret);
+      expect(decryptWebhookSecret(underV2, keyring)).toBe(secret);
+    }
+  });
+
+  it("is refused for a secret whose key was dropped from the keyring, never read as another's", () => {
+    const stored = encryptWebhookSecret(generateSecret(), before);
+    expect(reasonOf(() => decryptWebhookSecret(stored, retired))).toBe(
+      "no_key",
+    );
+  });
+
+  it("does not try the wrong version's key on an envelope: a version that holds another key fails", () => {
+    const stored = encryptWebhookSecret(generateSecret(), before);
+    const swapped = createWebhookKeyring(new Map([[1, v2]]), 1);
+    expect(reasonOf(() => decryptWebhookSecret(stored, swapped))).toBe(
+      "authentication_failed",
+    );
+  });
+
+  it("calls a secret stale unless it is an envelope under the current key", () => {
+    const secret = generateSecret();
+    expect(isStaleSecret(encryptWebhookSecret(secret, before), after)).toBe(
+      true,
+    );
+    expect(isStaleSecret(secret, after)).toBe(true);
+    expect(isStaleSecret(encryptWebhookSecret(secret, after), after)).toBe(
+      false,
+    );
+    expect(isStaleSecret(encryptWebhookSecret(secret, before), during)).toBe(
+      false,
+    );
+  });
+
+  it("rewrites a secret under the current key without changing what it signs with", () => {
+    const secret = generateSecret();
+    const rewritten = reencryptWebhookSecret(
+      encryptWebhookSecret(secret, before),
+      after,
+    );
+    expect(secretKeyVersion(rewritten)).toBe(2);
+    expect(decryptWebhookSecret(rewritten, retired)).toBe(secret);
+  });
+
+  it("encrypts a secret that was stored in the clear", () => {
+    const secret = generateSecret();
+    const rewritten = reencryptWebhookSecret(secret, after);
+    expect(isEncryptedSecret(rewritten)).toBe(true);
+    expect(rewritten).not.toContain(secret);
+    expect(decryptWebhookSecret(rewritten, after)).toBe(secret);
+  });
+
+  it("will not rewrite what it cannot open", () => {
+    const stored = encryptWebhookSecret(generateSecret(), before);
+    expect(reasonOf(() => reencryptWebhookSecret(stored, retired))).toBe(
+      "no_key",
+    );
+  });
+
+  it.each([
+    ["version 0", new Map([[0, randomBytes(32)]]), 0],
+    ["a current version with no key", new Map([[1, randomBytes(32)]]), 2],
+    ["a key that is not 32 bytes", new Map([[1, Buffer.alloc(16)]]), 1],
+  ])("refuses a keyring with %s", (_name, keys, current) => {
+    expect(() => createWebhookKeyring(keys, current)).toThrow();
+  });
+
+  it("is built from the configuration, decoding each key and naming the current version", () => {
+    const keyring = keyringFromConfiguration({
+      keys: { 1: v1.toString("hex"), 2: v2.toString("base64") },
+      currentVersion: 2,
+    });
+    expect(keyring?.currentVersion).toBe(2);
+    expect([...(keyring?.keys.keys() ?? [])].sort()).toEqual([1, 2]);
+    expect(
+      keyringFromConfiguration({ keys: {}, currentVersion: null }),
+    ).toBeUndefined();
+    expect(() =>
+      keyringFromConfiguration({ keys: { 1: "short" }, currentVersion: 1 }),
+    ).toThrow(/32 bytes/);
+  });
+});
+
+describe("the configured webhook key versions", () => {
+  const hex = () => randomBytes(32).toString("hex");
+
+  it("with only V1 set is a keyring of one, whose current version is 1", () => {
+    const configured = resolveWebhookEncryptionConfiguration({
+      WEBHOOK_ENCRYPTION_KEY_V1: hex(),
+    });
+    expect(Object.keys(configured.keys)).toEqual(["1"]);
+    expect(configured.currentVersion).toBe(1);
+  });
+
+  it("with V1 and V2 uses the highest, unless _CURRENT says otherwise", () => {
+    const env = {
+      WEBHOOK_ENCRYPTION_KEY_V1: hex(),
+      WEBHOOK_ENCRYPTION_KEY_V2: hex(),
+    };
+    expect(resolveWebhookEncryptionConfiguration(env).currentVersion).toBe(2);
+    expect(
+      resolveWebhookEncryptionConfiguration({
+        ...env,
+        WEBHOOK_ENCRYPTION_KEY_CURRENT: "1",
+      }).currentVersion,
+    ).toBe(1);
+  });
+
+  it("with nothing set, or only empty strings as a compose file passes them, has no key", () => {
+    expect(resolveWebhookEncryptionConfiguration({})).toEqual({
+      keys: {},
+      currentVersion: null,
+    });
+    expect(
+      resolveWebhookEncryptionConfiguration({
+        WEBHOOK_ENCRYPTION_KEY_V1: "",
+        WEBHOOK_ENCRYPTION_KEY_V2: "  ",
+        WEBHOOK_ENCRYPTION_KEY_CURRENT: "",
+      }),
+    ).toEqual({ keys: {}, currentVersion: null });
+  });
+
+  it.each([
+    [
+      "a current version that is not set",
+      { WEBHOOK_ENCRYPTION_KEY_CURRENT: "3" },
+    ],
+    [
+      "a current version that is not a number",
+      { WEBHOOK_ENCRYPTION_KEY_CURRENT: "two" },
+    ],
+    [
+      "a key of the wrong length",
+      { WEBHOOK_ENCRYPTION_KEY_V2: "ab".repeat(16) },
+    ],
+    [
+      "version 0",
+      { WEBHOOK_ENCRYPTION_KEY_V0: randomBytes(32).toString("hex") },
+    ],
+  ])(
+    "refuses %s, so the process does not start with a half-rotated keyring",
+    (_name, extra) => {
+      expect(() =>
+        resolveWebhookEncryptionConfiguration({
+          WEBHOOK_ENCRYPTION_KEY_V1: hex(),
+          ...extra,
+        }),
+      ).toThrow();
+    },
+  );
 });
 
 describe("the configured encryption key", () => {
