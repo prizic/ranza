@@ -903,6 +903,37 @@ export interface Messages {
    * The payment plan on a booking (PP-S2-*): a Resident's fees laid out as
    * instalments, each charged to the Folio on its due date.
    */
+  /** What has been done to a booking, on its own sheet (AB-DEF-06). */
+  bookingHistory: {
+    title: string;
+    count: string;
+    readFailed: string;
+    by: string;
+    worker: string;
+    open: string;
+    none: string;
+    kind: Record<
+      | "amended"
+      | "departure_changed"
+      | "moved"
+      | "arrival_time_changed"
+      | "reinstated"
+      | "checked_in"
+      | "checked_out"
+      | "check_out_undone"
+      | "check_in_undone"
+      | "stay_cancelled"
+      | "status_changed",
+      string
+    >;
+    arrival: string;
+    departure: string;
+    room: string;
+    price: string;
+    expectedArrival: string;
+    reason: string;
+    statusFrom: string;
+  };
   paymentPlan: {
     title: string;
     hint: string;
@@ -5665,6 +5696,35 @@ export const messages: Record<SupportedLocale, Messages> = {
       allBlocks: "Tüm binalar",
       admitsLabel: "Odalar",
       allAdmits: "Tümü",
+    },
+    bookingHistory: {
+      title: "Geçmiş",
+      count: "{count, plural, one {# değişiklik} other {# değişiklik}}",
+      readFailed: "Rezervasyonun geçmişi okunamadı.",
+      by: "{name}",
+      worker: "Sistem",
+      open: "açık uçlu",
+      none: "yok",
+      kind: {
+        amended: "Rezervasyon değiştirildi",
+        departure_changed: "Çıkış günü değiştirildi",
+        moved: "Başka odaya taşındı",
+        arrival_time_changed: "Beklenen geliş saati değiştirildi",
+        reinstated: "Rezervasyon yeniden etkinleştirildi",
+        checked_in: "Giriş yapıldı",
+        checked_out: "Çıkış yapıldı",
+        check_out_undone: "Çıkış geri alındı",
+        check_in_undone: "Giriş geri alındı",
+        stay_cancelled: "Konaklama iptal edildi",
+        status_changed: "Konaklama durumu değişti",
+      },
+      arrival: "Geliş: {from} → {to}",
+      departure: "Çıkış: {from} → {to}",
+      room: "Oda: {from} → {to}",
+      price: "Fiyat: {from} → {to} (gecelik)",
+      expectedArrival: "Beklenen geliş saati: {from} → {to}",
+      reason: "Neden: {reason}",
+      statusFrom: "{from} → {to}",
     },
     paymentPlan: {
       title: "Ödeme planı",
@@ -11088,6 +11148,35 @@ export const messages: Record<SupportedLocale, Messages> = {
       admitsLabel: "Rooms for",
       allAdmits: "All",
     },
+    bookingHistory: {
+      title: "History",
+      count: "{count, plural, one {# change} other {# changes}}",
+      readFailed: "The booking's history could not be read.",
+      by: "{name}",
+      worker: "System",
+      open: "open-ended",
+      none: "none",
+      kind: {
+        amended: "Booking changed",
+        departure_changed: "Departure changed",
+        moved: "Moved to another room",
+        arrival_time_changed: "Expected arrival changed",
+        reinstated: "Booking reinstated",
+        checked_in: "Checked in",
+        checked_out: "Checked out",
+        check_out_undone: "Check-out undone",
+        check_in_undone: "Check-in undone",
+        stay_cancelled: "Stay cancelled",
+        status_changed: "Stay status changed",
+      },
+      arrival: "Arrival: {from} → {to}",
+      departure: "Departure: {from} → {to}",
+      room: "Room: {from} → {to}",
+      price: "Price: {from} → {to} a night",
+      expectedArrival: "Expected arrival: {from} → {to}",
+      reason: "Reason: {reason}",
+      statusFrom: "{from} → {to}",
+    },
     paymentPlan: {
       title: "Payment plan",
       hint: "Split the fees into instalments. Each one is charged to the Folio on the day it falls due.",
@@ -16486,6 +16575,36 @@ export const messages: Record<SupportedLocale, Messages> = {
       allBlocks: "كل المباني",
       admitsLabel: "الغرف",
       allAdmits: "الكل",
+    },
+    bookingHistory: {
+      title: "السجل",
+      count:
+        "{count, plural, one {تغيير واحد} two {تغييران} few {# تغييرات} many {# تغييرًا} other {# تغيير}}",
+      readFailed: "تعذّرت قراءة سجل الحجز.",
+      by: "{name}",
+      worker: "النظام",
+      open: "مفتوحة المدة",
+      none: "لا شيء",
+      kind: {
+        amended: "عُدّل الحجز",
+        departure_changed: "تغيّر يوم المغادرة",
+        moved: "نُقل إلى غرفة أخرى",
+        arrival_time_changed: "تغيّر وقت الوصول المتوقع",
+        reinstated: "أُعيد تفعيل الحجز",
+        checked_in: "سُجّل الوصول",
+        checked_out: "سُجّلت المغادرة",
+        check_out_undone: "أُلغيت المغادرة",
+        check_in_undone: "أُلغي تسجيل الوصول",
+        stay_cancelled: "أُلغيت الإقامة",
+        status_changed: "تغيّرت حالة الإقامة",
+      },
+      arrival: "الوصول: {from} ← {to}",
+      departure: "المغادرة: {from} ← {to}",
+      room: "الغرفة: {from} ← {to}",
+      price: "السعر: {from} ← {to} لليلة",
+      expectedArrival: "الوصول المتوقع: {from} ← {to}",
+      reason: "السبب: {reason}",
+      statusFrom: "{from} ← {to}",
     },
     paymentPlan: {
       title: "خطة الدفع",

@@ -65,6 +65,50 @@ export type ReservationStatus =
   | "checked_out";
 
 /**
+ * One change to a booking, read from where it was kept (AB-DEF-06): a revision
+ * of its nights, room or arrival time, a move, a change of departure or a
+ * reinstatement (`reservation_changes`), or a change of status of the Stay it
+ * produced (`stay_status_history`), newest first.
+ *
+ * Flat, and only what a sentence about the change needs. A field is null when
+ * the change did not touch it or the record never held it; `by` is the login
+ * that did it, null for the worker.
+ */
+export interface BookingHistoryEntry {
+  id: string;
+  /** Instant as ISO-8601; the Property's own clock is the reader's to apply. */
+  at: string;
+  /** What the record is: a `reservation_changes` kind, or `stay_status`. */
+  kind:
+    | "amended"
+    | "departure_changed"
+    | "moved"
+    | "arrival_time_changed"
+    | "reinstated"
+    | "stay_status";
+  by: string | null;
+  fromStartsOn: string | null;
+  toStartsOn: string | null;
+  fromEndsOn: string | null;
+  toEndsOn: string | null;
+  /** Unit names as the desk reads them, `A-101 · B` for a bed; null for a status record. */
+  fromUnit: string | null;
+  toUnit: string | null;
+  fromRateMinor: number | null;
+  toRateMinor: number | null;
+  /** The currency of `toRateMinor`; null when no rate was involved. */
+  rateCurrency: string | null;
+  fromExpectedArrival: string | null;
+  toExpectedArrival: string | null;
+  /** Why a Guest was moved: `fault`, `upgrade`, `guest_request` or `other`. */
+  reasonKind: string | null;
+  /** The note a desk gave a change, or the reason a status was reversed. */
+  note: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+}
+
+/**
  * A booking that starts on the calendar day while the Property's business date
  * is still the day before (CI-S1-21): a Guest at 02:00 with a 06:00 cutoff.
  *

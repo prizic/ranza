@@ -165,6 +165,7 @@ export default async function ReservationsPage({
         propertyId={property.propertyId}
         reach={await frontDeskReach(property.propertyId)}
         reservations={await reservations(property.propertyId)}
+        timeZone={property.timezone}
         today={today}
       />
     </>

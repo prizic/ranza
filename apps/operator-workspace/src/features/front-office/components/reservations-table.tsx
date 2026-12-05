@@ -83,6 +83,7 @@ export function ReservationsTable({
   propertyId,
   reach,
   reservations,
+  timeZone,
   today,
 }: {
   /**
@@ -105,6 +106,8 @@ export function ReservationsTable({
   reservations: readonly ReservationRow[];
   /** The Property the rows belong to, which links out of them name. */
   propertyId: string;
+  /** The Property's own clock, which a booking's history is told in. */
+  timeZone: string;
   /**
    * The Property's business date, `YYYY-MM-DD`. Without one the date-based
    * tabs cannot say who is arriving, so only All is offered.
@@ -397,6 +400,7 @@ export function ReservationsTable({
         open={sheetRow !== undefined}
         propertyId={propertyId}
         reservation={sheetRow ? { ...sheetRow, guestPhoneDigits: "" } : null}
+        timeZone={timeZone}
         today={today}
       />
       {linked ? (

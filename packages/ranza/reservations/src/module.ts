@@ -60,6 +60,7 @@ import {
   UnitUnavailableError,
   type AmendedBooking,
   type Arrival,
+  type BookingHistoryEntry,
   type EarlyArrival,
   type BookableUnit,
   BOOKING_GROUP_MAX_ROOMS,
@@ -522,6 +523,112 @@ interface MovedReservation {
 }
 
 export function createReservationsModule(deps: ReservationsDeps) {
+  /**
+   * What has been done to a booking, newest first (AB-DEF-06): its revisions,
+   * moves and reinstatement from `reservation_changes`, and the changes of
+   * status of the Stay it produced from `stay_status_history`.
+   *
+   * Both tables are append-only and read by their own policies, which differ:
+   * the revisions are read by reach, the status history only by those who work
+   * the desk. A reader who may not read the second gets the first and no more,
+   * so the screen never claims a history is complete. The booking is read first
+   * through the front desk's gates, so a reader who cannot see the booking gets
+   * nothing, whatever reach the revisions would give them. Capped, because a
+   * booking changed two hundred times is a question for the audit log.
+   */
+  async function bookingHistory(
+    userId: string,
+    reservationId: string,
+  ): Promise<BookingHistoryEntry[]> {
+    const rows = await withOrganizationContext(
+      deps.db,
+      { userId },
+      (tx) =>
+        tx.$queryRaw<
+          (Omit<BookingHistoryEntry, "fromRateMinor" | "toRateMinor"> & {
+            fromRateMinor: string | null;
+            toRateMinor: string | null;
+          })[]
+        >`
+        with booking as (
+          select reservation.id
+            from public.reservations as reservation
+           where reservation.id = ${reservationId}::uuid
+             and app.can_use_capability(
+               reservation.property_id,
+               ${FRONT_DESK_CAPABILITY.moduleKey},
+               ${FRONT_DESK_CAPABILITY.capabilityKey}
+             )
+        ),
+        history as (
+          select
+            change.id::text                                   as "id",
+            change.changed_at                                 as "at",
+            change.kind                                       as "kind",
+            change.changed_by                                 as "by",
+            to_char(change.from_starts_on, 'YYYY-MM-DD')      as "fromStartsOn",
+            to_char(change.to_starts_on, 'YYYY-MM-DD')        as "toStartsOn",
+            to_char(change.from_ends_on, 'YYYY-MM-DD')        as "fromEndsOn",
+            to_char(change.to_ends_on, 'YYYY-MM-DD')          as "toEndsOn",
+            case when from_room.name is null then from_unit.name
+                 else from_room.name || ' · ' || from_unit.name end
+                                                              as "fromUnit",
+            case when to_room.name is null then to_unit.name
+                 else to_room.name || ' · ' || to_unit.name end
+                                                              as "toUnit",
+            change.from_rate_minor::text                      as "fromRateMinor",
+            change.to_rate_minor::text                        as "toRateMinor",
+            trim(coalesce(change.to_rate_currency,
+                          change.from_rate_currency))         as "rateCurrency",
+            to_char(change.from_expected_arrival_time, 'HH24:MI')
+                                                              as "fromExpectedArrival",
+            to_char(change.to_expected_arrival_time, 'HH24:MI')
+                                                              as "toExpectedArrival",
+            change.reason_kind                                as "reasonKind",
+            change.note                                       as "note",
+            null::text                                        as "fromStatus",
+            null::text                                        as "toStatus"
+          from public.reservation_changes as change
+          join booking on booking.id = change.reservation_id
+          join public.accommodation_units as from_unit
+            on from_unit.id = change.from_unit_id
+          left join public.accommodation_units as from_room
+            on from_room.id = from_unit.parent_id
+          join public.accommodation_units as to_unit
+            on to_unit.id = change.to_unit_id
+          left join public.accommodation_units as to_room
+            on to_room.id = to_unit.parent_id
+          union all
+          select
+            status.id::text,
+            status.created_at,
+            'stay_status',
+            status.changed_by,
+            null, null,
+            to_char(status.ends_on_before, 'YYYY-MM-DD'),
+            to_char(status.ends_on_after, 'YYYY-MM-DD'),
+            null, null, null, null, null, null, null, null,
+            status.reason,
+            status.from_status,
+            status.to_status
+          from public.stay_status_history as status
+          join public.stays as stay on stay.id = status.stay_id
+          join booking on booking.id = stay.reservation_id
+        )
+        select * from history
+        order by "at" desc, "id" desc
+        limit 200
+      `,
+    );
+    return rows.map((row) => ({
+      ...row,
+      at: new Date(row.at).toISOString(),
+      fromRateMinor:
+        row.fromRateMinor === null ? null : Number(row.fromRateMinor),
+      toRateMinor: row.toRateMinor === null ? null : Number(row.toRateMinor),
+    }));
+  }
+
   /**
    * Bookings that start on the calendar day while the business date is still
    * the day before (CI-S1-21).
@@ -4433,6 +4540,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
     revealIdentityDocument,
     listArrivals,
     listEarlyArrivals,
+    bookingHistory,
     bookingDay,
     listBookableUnits,
     listUnavailableUnits,

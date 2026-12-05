@@ -36,6 +36,7 @@ import { unitLabel } from "../unit-label";
 import { CheckInBlockedWay } from "./check-in-blocked-way";
 import { CopyReferenceButton } from "./copy-reference-button";
 import { GuestParticularsFacts } from "./guest-particulars-facts";
+import { BookingHistorySection } from "./booking-history-section";
 import { PaymentPlanSection } from "./payment-plan-section";
 import { PortalInvitationSection } from "./portal-invitation-section";
 import { CheckInAction } from "./check-in-action";
@@ -82,6 +83,7 @@ export function ReservationDetailSheet({
   propertyId,
   reach,
   reservation,
+  timeZone,
   today,
 }: {
   locale: SupportedLocale;
@@ -93,6 +95,8 @@ export function ReservationDetailSheet({
   /** The pages the viewer can open from here: the Folio and the room map. */
   reach: FrontDeskReach;
   reservation: ReservationListRow | null;
+  /** The Property's own clock, which the booking's history is told in. */
+  timeZone: string;
   today?: string | null;
 }) {
   const t = useTranslations();
@@ -286,6 +290,13 @@ export function ReservationDetailSheet({
               unitId={unitId}
             />
           ) : null}
+
+          <BookingHistorySection
+            locale={locale}
+            propertyId={propertyId}
+            reservationId={reservation.reservationId}
+            timeZone={timeZone}
+          />
 
           <DialogSection title={t("financialDetails")}>
             <DialogFacts
