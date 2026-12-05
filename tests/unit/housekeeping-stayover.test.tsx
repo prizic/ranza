@@ -41,6 +41,10 @@ vi.mock("../../apps/operator-workspace/src/server/housekeeping", () => ({
   setStayover: vi.fn(),
 }));
 
+vi.mock("../../apps/operator-workspace/src/server/work-order-raising", () => ({
+  raiseRoomIssue: vi.fn(),
+}));
+
 const push = vi.fn();
 const router = { push };
 vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({

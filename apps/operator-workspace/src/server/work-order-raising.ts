@@ -51,3 +51,36 @@ export async function escalateServiceRequest(input: {
     },
   );
 }
+
+/**
+ * Raises what housekeeping found in a room to a work order, from the board the
+ * room is on (HK-MNT-1). The database asks for both screens' permissions; the
+ * title and details are bounded by the module, and a refusal of either is
+ * `invalid`.
+ */
+export async function raiseRoomIssue(input: {
+  locale: string;
+  unitId: string;
+  title: string;
+  details: string;
+  priority: string;
+}): Promise<DeskOutcome> {
+  if (!isPriority(input.priority)) return { status: "invalid" };
+  const priority = input.priority;
+  return runDesk(
+    "room_issue.report",
+    { locale: input.locale, ids: [input.unitId] },
+    async (userId) => {
+      const raised = await getComposition().maintenance.reportRoomIssue(
+        userId,
+        input.unitId,
+        { title: input.title, details: input.details, priority },
+      );
+      return { number: raised.number };
+    },
+    () => {
+      revalidatePath(`/${input.locale}/housekeeping`);
+      revalidatePath(`/${input.locale}/maintenance`);
+    },
+  );
+}

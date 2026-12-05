@@ -8,10 +8,12 @@ import {
   departures,
   housekeepingBoard,
   housekeepingInspection,
+  DETAILS,
   MARK_BATCH,
   requireViewer,
   roomsMaintenance,
   screenProperties,
+  TITLE,
   whyDenied,
 } from "../../../../server/viewer";
 import { ScreenDenied } from "../screen-denied";
@@ -143,6 +145,17 @@ export default async function HousekeepingPage({
         narrowed={narrowed}
         locale={locale}
         markLimit={MARK_BATCH.max}
+        reportFault={
+          maintenance.mayReport && fullBoard.mayMark
+            ? {
+                limits: {
+                  titleMin: TITLE.min,
+                  titleMax: TITLE.max,
+                  details: DETAILS.max,
+                },
+              }
+            : null
+        }
         reportHref={
           maintenance.mayReport
             ? `${localizeHref(locale, "maintenance")}?property=${property.propertyId}&report=`

@@ -42,6 +42,10 @@ import {
   NO_FLOOR,
   useHousekeepingColumns,
 } from "./columns";
+import {
+  ReportFaultDialog,
+  type ReportFaultLimits,
+} from "./report-fault-dialog";
 import { StayoverList } from "./stayover-list";
 import { STATUS_LOOK } from "./status";
 import { Tally } from "./tally";
@@ -69,6 +73,7 @@ export function HousekeepingBoard({
   markLimit,
   narrowed,
   propertyName,
+  reportFault = null,
   reportHref,
   roomsHref,
   stayover = null,
@@ -96,6 +101,12 @@ export function HousekeepingBoard({
   markLimit: number;
   propertyName: string;
   /**
+   * Reporting a fault in a room from its row (HK-MNT-1): for somebody who may
+   * both mark rooms and report to Maintenance, which is what the database asks
+   * for. Null leaves the row's link to Maintenance's own form.
+   */
+  reportFault?: { limits: ReportFaultLimits } | null;
+  /**
    * The Maintenance report form up to the room's id, for somebody who may
    * report; a string because a function cannot cross to the browser.
    */
@@ -119,6 +130,7 @@ export function HousekeepingBoard({
   );
   const clearSelection = useRef<(() => void) | null>(null);
   const [tab, setTab] = useState<"turnover" | "stayover">(view);
+  const [faultRoom, setFaultRoom] = useState<HousekeepingRoom | null>(null);
   const offersStayover = stayover !== null && stayover.cadence.kind !== "none";
 
   useEffect(() => {
@@ -149,6 +161,7 @@ export function HousekeepingBoard({
     reportHref,
     roomsHref,
     onMark: mark,
+    onReportFault: reportFault ? setFaultRoom : null,
   });
 
   // "Ready to let" is the one definition Today uses: a room a Guest can be put
@@ -332,33 +345,55 @@ export function HousekeepingBoard({
     </div>
   );
 
-  if (!stayover || !offersStayover) return turnover;
+  const faultDialog = reportFault ? (
+    <ReportFaultDialog
+      fullReportHref={reportHref}
+      limits={reportFault.limits}
+      locale={locale}
+      onOpenChange={(open) => {
+        if (!open) setFaultRoom(null);
+      }}
+      room={faultRoom}
+    />
+  ) : null;
+
+  if (!stayover || !offersStayover) {
+    return (
+      <>
+        {turnover}
+        {faultDialog}
+      </>
+    );
+  }
 
   return (
-    <Tabs
-      onValueChange={(next) =>
-        setTab(next === "stayover" ? "stayover" : "turnover")
-      }
-      value={tab}
-    >
-      <TabsList
-        className={cn(
-          "max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto",
-          tab === "turnover" && "max-sm:hidden",
-        )}
+    <>
+      <Tabs
+        onValueChange={(next) =>
+          setTab(next === "stayover" ? "stayover" : "turnover")
+        }
+        value={tab}
       >
-        <TabsTrigger value="turnover">{t("turnoverTab")}</TabsTrigger>
-        <TabsTrigger value="stayover">
-          {t("stayoverTab", { count: stayover.counts.due })}
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent className="pt-3 max-sm:pt-0" value="turnover">
-        {turnover}
-      </TabsContent>
-      <TabsContent className="pt-3" value="stayover">
-        <StayoverList board={stayover} locale={locale} />
-      </TabsContent>
-    </Tabs>
+        <TabsList
+          className={cn(
+            "max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto",
+            tab === "turnover" && "max-sm:hidden",
+          )}
+        >
+          <TabsTrigger value="turnover">{t("turnoverTab")}</TabsTrigger>
+          <TabsTrigger value="stayover">
+            {t("stayoverTab", { count: stayover.counts.due })}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent className="pt-3 max-sm:pt-0" value="turnover">
+          {turnover}
+        </TabsContent>
+        <TabsContent className="pt-3" value="stayover">
+          <StayoverList board={stayover} locale={locale} />
+        </TabsContent>
+      </Tabs>
+      {faultDialog}
+    </>
   );
 }
 

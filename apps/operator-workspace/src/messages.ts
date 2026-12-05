@@ -3012,6 +3012,19 @@ export interface Messages {
     noFloor: string;
     neverMarked: string;
     reportProblem: string;
+    reportFault: {
+      eyebrow: string;
+      lead: string;
+      outOfOrder: string;
+      fullReport: string;
+      hint: string;
+      submit: string;
+      submitting: string;
+      raised: string;
+      done: string;
+      invalid: string;
+      refused: string;
+    };
     turnoverTab: string;
     stayoverTab: string;
     /** The short name of the stayover list as a tile in the phone's counts row. */
@@ -7954,6 +7967,21 @@ export const messages: Record<SupportedLocale, Messages> = {
       noFloor: "Katsız",
       neverMarked: "Hiç işaretlenmedi",
       reportProblem: "Sorun bildir",
+      reportFault: {
+        eyebrow: "Sorun bildir",
+        lead: "Bu odadaki arıza için bakım panosunda bir iş emri açılır. Oda burada kalır, yeni bir ekrana geçmezsiniz.",
+        outOfOrder: "Oda hizmet dışı bırakılacaksa",
+        fullReport: "tam bildirim formunu kullanın.",
+        hint: "Sorunu en az 3 karakterle yazın",
+        submit: "Bildir",
+        submitting: "Bildiriliyor…",
+        raised: "MT-{number} olarak bildirildi.",
+        done: "Tamam",
+        invalid:
+          "Sorunu 3 ila 200 karakterle yazın; ayrıntılar en fazla 2000 karakter olabilir.",
+        refused:
+          "Bu odada sorun bildirmek için hem kat hizmetleri hem de bakım izniniz olmalı.",
+      },
       turnoverTab: "Çıkış sonrası",
       stayoverTab: "Dolu oda temizliği · {count}",
       stayoverTile: "Dolu oda",
@@ -13345,6 +13373,21 @@ export const messages: Record<SupportedLocale, Messages> = {
       noFloor: "No floor",
       neverMarked: "Never marked",
       reportProblem: "Report a problem",
+      reportFault: {
+        eyebrow: "Report a problem",
+        lead: "This opens a work order on the maintenance board for the fault in this room. You stay on the board.",
+        outOfOrder: "If the room has to come out of service,",
+        fullReport: "use the full report.",
+        hint: "Describe the problem in at least 3 characters",
+        submit: "Report",
+        submitting: "Reporting…",
+        raised: "Reported as MT-{number}.",
+        done: "Done",
+        invalid:
+          "Describe the problem in 3 to 200 characters; details can be up to 2000.",
+        refused:
+          "Reporting a problem in a room needs both housekeeping and maintenance permission.",
+      },
       turnoverTab: "Turnover",
       stayoverTab: "Stayover due · {count}",
       stayoverTile: "Stayover due",
@@ -18629,6 +18672,21 @@ export const messages: Record<SupportedLocale, Messages> = {
       noFloor: "بلا طابق",
       neverMarked: "لم تُعلَّم بعد",
       reportProblem: "الإبلاغ عن مشكلة",
+      reportFault: {
+        eyebrow: "الإبلاغ عن مشكلة",
+        lead: "يفتح هذا أمر عمل على لوحة الصيانة للعطل في هذه الغرفة، وتبقى في اللوحة نفسها.",
+        outOfOrder: "إذا كان لا بد من إخراج الغرفة من الخدمة،",
+        fullReport: "فاستخدم نموذج البلاغ الكامل.",
+        hint: "صِف المشكلة بثلاثة أحرف على الأقل",
+        submit: "إبلاغ",
+        submitting: "جارٍ الإبلاغ…",
+        raised: "تم الإبلاغ برقم MT-{number}.",
+        done: "تم",
+        invalid:
+          "صِف المشكلة بين ٣ و٢٠٠ حرف، ويمكن أن تصل التفاصيل إلى ٢٠٠٠ حرف.",
+        refused:
+          "الإبلاغ عن مشكلة في الغرفة يحتاج إلى صلاحيتي خدمة الغرف والصيانة معًا.",
+      },
       turnoverTab: "بعد المغادرة",
       stayoverTab: "تنظيف الغرف المشغولة · {count}",
       stayoverTile: "الغرف المشغولة",

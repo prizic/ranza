@@ -28,6 +28,9 @@ import type { RoomDay } from "../../apps/operator-workspace/src/server/housekeep
 // The server action, which the board only calls. Reaching it would drag in the
 // composition root and a database connection to assert what a screen shows.
 const markRooms = vi.fn();
+vi.mock("../../apps/operator-workspace/src/server/work-order-raising", () => ({
+  raiseRoomIssue: vi.fn(),
+}));
 vi.mock("../../apps/operator-workspace/src/server/housekeeping", () => ({
   markRooms: (...args: unknown[]) => markRooms(...args),
 }));

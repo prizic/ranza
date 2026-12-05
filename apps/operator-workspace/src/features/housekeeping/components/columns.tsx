@@ -132,6 +132,7 @@ export function useHousekeepingColumns({
   reportHref,
   roomsHref,
   onMark,
+  onReportFault,
 }: {
   locale: SupportedLocale;
   timeZone: string;
@@ -144,6 +145,11 @@ export function useHousekeepingColumns({
   /** Where Rooms shows a room, up to its id; null where the viewer cannot open Rooms. */
   roomsHref: string | null;
   onMark: (unitIds: string[], status: HousekeepingStatus) => void;
+  /**
+   * Reports a fault in a room in place (HK-MNT-1). Null where the viewer may
+   * not raise one from here, and the row falls back to Maintenance's form.
+   */
+  onReportFault: ((room: HousekeepingRoom) => void) | null;
 }): ColumnDef<HousekeepingRoom>[] {
   const t = useTranslations("housekeeping");
   const common = useTranslations();
@@ -188,7 +194,18 @@ export function useHousekeepingColumns({
                 {common("showOnRoomMap")}
               </Link>
             ) : null}
-            {reportHref ? (
+            {onReportFault ? (
+              <button
+                className={cn(
+                  "mt-1 block text-start text-step--1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline pointer-coarse:py-3",
+                  mayMark && "max-md:hidden",
+                )}
+                onClick={() => onReportFault(row.original)}
+                type="button"
+              >
+                {t("reportProblem")}
+              </button>
+            ) : reportHref ? (
               <Link
                 className={cn(
                   "mt-1 block text-step--1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline pointer-coarse:py-3",
@@ -359,16 +376,24 @@ export function useHousekeepingColumns({
                       },
                     ]
                   : []),
-                ...(reportHref
+                ...(onReportFault
                   ? [
                       {
                         label: t("reportProblem"),
                         icon: Wrench,
-                        onSelect: () =>
-                          router.push(`${reportHref}${row.original.unitId}`),
+                        onSelect: () => onReportFault(row.original),
                       },
                     ]
-                  : []),
+                  : reportHref
+                    ? [
+                        {
+                          label: t("reportProblem"),
+                          icon: Wrench,
+                          onSelect: () =>
+                            router.push(`${reportHref}${row.original.unitId}`),
+                        },
+                      ]
+                    : []),
               ]}
               label={t("roomActions", { room: row.original.name })}
             />
@@ -380,6 +405,7 @@ export function useHousekeepingColumns({
     locale,
     mayMark,
     onMark,
+    onReportFault,
     pending,
     reportHref,
     roomsHref,
