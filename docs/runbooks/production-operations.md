@@ -11,6 +11,13 @@ The decision behind most of this is
 [ADR 0066](../adr/0066-structured-observability-and-readiness-probes.md), which
 is **proposed**, not accepted.
 
+Two topologies are described. **Staging** (`deploy/docker-compose.yml`, one
+replica of everything, container names like `ranza-workspace`) is what most of
+this page's commands assume. The **production host**
+(`deploy/docker-compose.prod.yml`: PgBouncer, two replicas of each public
+application, no container names on them) has its own section,
+[The production host](#the-production-host), and says where a command differs.
+
 ## What there is to look at
 
 | Question                   | Where it is answered                                                                                                                                |
@@ -78,6 +85,14 @@ docker logs ranza-control-plane --since 1h 2>&1 | jq -c 'select(.event | startsw
 docker logs ranza-worker --since 10m 2>&1 | jq -c 'select(.event == "worker.heartbeat")'
 ```
 
+On the production host the replicated applications have no fixed container
+name; read all replicas of a service through compose instead:
+
+```sh
+export COMPOSE_FILE=docker-compose.prod.yml   # from /opt/apps/ranza/src/deploy
+docker compose --env-file /opt/apps/ranza/.env logs --since 1h --no-log-prefix workspace | jq -c 'select(.level == "error")'
+```
+
 A person who closes the tab while a page is still streaming is `request.aborted` at `info` and counted apart from failures, so `level == "error"` is faults and not navigation.
 
 `LOG_LEVEL` (`debug`, `info`, `warn`, `error`, `silent`; default `info`) is read
@@ -108,11 +123,24 @@ Schedule it. A daily run from cron on the host:
 15 3 * * *  /opt/apps/ranza/src/deploy/backup.sh >> /var/log/ranza-backup.log 2>&1
 ```
 
-**Copy the directory off the host.** A backup on the machine that holds the
+**Copy it off the host, encrypted.** A backup on the machine that holds the
 database survives a bad migration and a deleted table. It does not survive
-losing the machine. This repository does not do the copy, because where it goes
-is a decision about who may hold the data; until it exists, the recovery
-guarantee is only against mistakes.
+losing the machine. `deploy/backup-offhost.sh` takes a backup, encrypts the dump
+with its checksum and row-count manifest using an [age](https://age-encryption.org)
+**public** key (`BACKUP_AGE_RECIPIENT`), and uploads the archive and its SHA-256
+to S3-compatible storage (AWS S3, Cloudflare R2, Hetzner Object Storage) or, over
+SFTP through rclone, a Hetzner Storage Box. It then asks the target for the size
+and fails if it differs from what was sent. The private key is never on the
+database host, so a copy of that host is not a copy of its backups. Settings are
+environment variables, listed in [`deploy/sre.env.example`](../../deploy/sre.env.example).
+Retention off-host is the bucket's lifecycle rule, not the script's.
+
+Any failure posts one JSON alert (event, severity, host, stage, exit code and a
+timestamp; never command output) to `SRE_ALERT_WEBHOOK_URL` and exits non-zero.
+Per-object Object Lock is available for archives under 5 GiB through
+`BACKUP_S3_OBJECT_LOCK_DAYS`, because `aws s3 cp` has no such option; a default
+retention rule on the bucket covers any size and is the better choice. Install
+the schedule with [the production host's timers](#timers).
 
 Take one by hand immediately before any deploy that carries a migration.
 
@@ -139,7 +167,15 @@ happened. It asserts that:
   append-only, and hold at least the rows they held when the backup began.
 
 Run it weekly, and after any change to how backups are taken. A drill that has
-never been run is not a backup. It costs disk and I/O proportional to the size
+never been run is not a backup. `deploy/restore-verify-cron.sh` is that run,
+unattended: it restores into a **disposable container** (never the live
+database), runs the assertions above, restores a second copy and runs the pgTAP
+suites against it, then deletes the container. With `BACKUP_AGE_IDENTITY` set on
+a separate verification machine it downloads and decrypts the newest **off-host**
+archive first, which is the copy you would actually restore from; without it, it
+drills the newest local backup. It fails if the newest backup is older than 30
+hours. A run with `RESTORE_VERIFY_PGTAP=0` says so and is not counted as a full
+pass by the alert rules. It costs disk and I/O proportional to the size
 of the database, on the same host, so run it off-peak. To run it elsewhere, copy
 a dump (with its `.sha256` and `.counts`) to a machine with a disposable
 PostgreSQL container and set `RESTORE_CONTAINER=<its name>`.
@@ -210,6 +246,11 @@ read the cause.
 | `POSTGRES_PASSWORD` (the owner)                                      | `alter role ranza password '…'` inside the database **first**, then edit `.env`, then deploy. Editing `.env` alone changes nothing in the database | `migrate` uses the new one                       |
 | `BETTER_AUTH_SECRET`                                                 | Edit `.env`, deploy both applications together: they share it                                                                                      | **Every session ends.** Everybody signs in again |
 
+On the production host a runtime role password also lives in PgBouncer's
+userlist: after `deploy/apply.sh` sets it, run
+`deploy/pgbouncer/render-userlist.sh` and `docker compose kill -s HUP pgbouncer`,
+back to back, or that role cannot sign in through the pooler.
+
 Before rotating anything that stopped working, check for a lockout or expiry
 first. Rotating a credential that was not the problem makes a second problem.
 After any rotation, `GET /api/ready` on both hosts is the check: it fails with
@@ -225,13 +266,20 @@ is 100, which is PostgreSQL's default `max_connections`. They are ceilings. If
 composition root or raise `max_connections`; do not raise the statement timeout
 to make a slow query succeed.
 
+That arithmetic is the **staging** one. The production host adds PgBouncer, which
+caps what PostgreSQL sees at 80 connections however many replicas run
+([`deploy/pgbouncer/README.md`](../../deploy/pgbouncer/README.md) has the
+budget). The pools above are then ceilings in front of the pooler, not the bound.
+
 ## A deploy, from the outside
 
-This is **not** zero-downtime. There is one replica of each service and compose
-recreates it in place; expect the Workspace and the Portal to be unavailable for
-the seconds a container takes to start and become ready. What readiness gives is
-that traffic reaches a new instance only once it can serve. A true zero-downtime
-deploy needs two replicas behind Traefik, which is not built.
+On **staging** this is **not** zero-downtime. There is one replica of each
+service and compose recreates it in place; expect the Workspace and the Portal to
+be unavailable for the seconds a container takes to start and become ready. What
+readiness gives is that traffic reaches a new instance only once it can serve.
+The **production host** runs two replicas behind Traefik and replaces them with
+`deploy/rollout.sh` (below); `docker compose up -d` there is not a rolling deploy,
+because it recreates every replica of a changed service together.
 
 Before:
 
@@ -241,6 +289,13 @@ Before:
 - A migration in the release is **expand-only**: it adds, it does not remove or
   rename what the running version reads. The old version runs against the new
   schema for the length of the deploy, and again if you roll back.
+  `pnpm check:migrations` enforces this in CI for every migration after
+  `20260916025000` and fails on `DROP TABLE`, `DROP COLUMN`, `RENAME COLUMN`,
+  `RENAME TO` and `ALTER COLUMN … TYPE`. A deliberate contract migration, once
+  the old version is gone everywhere, is acknowledged on the line above the
+  statement with `-- expand-only-override: <why this is safe>`. It does not
+  cover `DROP SCHEMA`/`TYPE`/`VIEW`, `TRUNCATE` or a new `NOT NULL` column
+  without a default; review those by eye.
 - `deploy/backup.sh` has just run.
 
 Deploy with `deploy/push.sh`. It stops, with the cause, if the migration fails,
@@ -257,3 +312,96 @@ After, for ten minutes:
 Rolling back is checking out the previous commit and deploying it. Migrations
 are forward-only: a rollback past one that is not backward compatible is a
 restore from the backup taken before it, with the loss that carries.
+
+## The production host
+
+`deploy/docker-compose.prod.yml` is a second compose file beside the staging one,
+not a replacement: nothing about staging changes. Every command here runs from
+`/opt/apps/ranza/src/deploy` on the host with
+`export COMPOSE_FILE=docker-compose.prod.yml`, which is also what lets
+`backup.sh`, `restore-verify.sh` and `apply.sh` drive it unmodified. Fill in
+`/opt/apps/ranza/.env` from [`deploy/.env.prod.example`](../../deploy/.env.prod.example)
+(it lists every secret and the four DNS names to create first) and
+`/opt/apps/ranza/sre.env` from [`deploy/sre.env.example`](../../deploy/sre.env.example).
+
+What it is: `db` (`max_connections=100`), `pgbouncer` in transaction mode, a
+one-shot `migrate`, two replicas each of `workspace`, `portal` and `storefront`,
+one `worker`, one `control-plane`. Every service except the one-shot `migrate`
+has `no-new-privileges`, and every application stops with a 30 second grace
+period. Only `db`, `pgbouncer`,
+`migrate`, and the `worker` have container names; the replicated services do not,
+so a second replica can exist.
+
+**First deploy, and after rotating a role password**
+
+```sh
+deploy/pgbouncer/render-userlist.sh     # the userlist PgBouncer logs in with
+deploy/apply.sh                         # builds, migrates, sets role passwords, starts, verifies
+```
+
+then, once, the role statement timeouts in
+[`deploy/pgbouncer/README.md`](../../deploy/pgbouncer/README.md#statement-timeout).
+`apply.sh` brings everything up **together**, so this path has the brief outage of
+staging; it is for the first start and for password rotations. It has not yet
+been run against a real production host; its commands are the staging ones, and
+the compose file was checked with `docker compose config` and a dummy environment.
+
+**Every later deploy (rolling)**
+
+```sh
+deploy/backup.sh                                              # always, before a deploy with a migration
+export RANZA_REVISION=$(cat ../.revision)
+docker compose --env-file /opt/apps/ranza/.env build
+docker compose --env-file /opt/apps/ranza/.env up -d --wait db pgbouncer
+docker compose --env-file /opt/apps/ranza/.env up -d migrate && docker compose --env-file /opt/apps/ranza/.env wait migrate
+deploy/rollout.sh                                             # workspace portal storefront, one generation at a time
+docker compose --env-file /opt/apps/ranza/.env up -d --no-deps worker control-plane
+deploy/post-deploy-verify.sh
+```
+
+`rollout.sh` starts a full set of new replicas beside the old ones, waits until
+each reports healthy (Traefik routes only to healthy containers), then stops and
+removes the old ones. If a new replica does not become healthy within 180
+seconds it removes the new ones and leaves the old running, and exits non-zero.
+The worker and the Control Plane are single replicas and restart in place. This
+was exercised against a toy two-replica service, including the unhealthy case;
+it has **not** been run against the real images or behind Traefik, so do the
+first one at a quiet hour with a person watching `/api/ready`.
+
+**After a deploy: `deploy/post-deploy-verify.sh`.** It fails, naming each
+failure, unless `/api/health` and `/api/ready` answer 200 on every application
+host, and it runs the pgTAP suites against `DIRECT_URL` and exits non-zero if
+any fail. On staging that is automatic when `DIRECT_URL` is set. On production
+it is skipped unless `VERIFY_ENV=production VERIFY_PGTAP=1`, because the suites
+run in transactions that are never committed but do install the `pgtap`
+extension (the script drops it again if it installed it) and need `psql` and
+`node` on the machine. Point `DIRECT_URL` at `127.0.0.1:54329` on the host, not
+at PgBouncer; the script refuses the pooler's address. The weekly drill runs the
+same suites against a restored copy, which touches nothing live.
+
+<a id="timers"></a>
+
+**Timers.** Copy the units, enable the two timers, and check:
+
+```sh
+cp deploy/systemd/ranza-*.service deploy/systemd/ranza-*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now ranza-backup-offhost.timer ranza-restore-verify.timer
+systemctl list-timers 'ranza-*'
+systemctl start ranza-backup-offhost.service && journalctl -u ranza-backup-offhost -n 20
+```
+
+The backup runs daily at 03:15 UTC, the drill on Sundays at 05:30 UTC. Run the
+backup once by hand before relying on it, and the drill once from the machine
+that holds the age private key. The units were parsed with `systemd-analyze
+verify`; they have not been run under a real systemd.
+
+**Monitoring.** [`deploy/observability/`](../../deploy/observability/README.md)
+has the Vector pipeline (log shipping with credential scrubbing) and the alert
+rules, with a table of which script or log line produces the signal each rule
+reads.
+
+**Restoring on the production host.** The steps in "Restoring for real" apply
+with the compose file exported as above, and with four roles to create on a new
+cluster (`ranza_control_plane` as well). After step 3, run
+`deploy/pgbouncer/render-userlist.sh` before `deploy/apply.sh`.

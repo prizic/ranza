@@ -1,0 +1,116 @@
+# Prometheus / VictoriaMetrics (vmalert) rules for the production host. Every
+# rule reads a signal that something in this repository produces; the README has
+# the table that says which, so a rule cannot quietly watch nothing.
+#
+#   promtool check rules deploy/observability/alerts.yml
+groups:
+  - name: ranza-availability
+    rules:
+      # blackbox_exporter, module http_2xx, one target per public host:
+      # https://<host>/api/ready. See the README's scrape config.
+      - alert: RanzaNotReady
+        expr: probe_success{job="ranza-ready"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} has not answered /api/ready with 200 for 2 minutes"
+          description: "Readiness means both database roles answered a query. docs/runbooks/production-operations.md, 'Readiness'."
+
+      # Vector turns each `worker.heartbeat` log line into a count. The worker
+      # writes one a minute, so three minutes with none is a worker that is down,
+      # hung or cut off from its collector.
+      - alert: RanzaWorkerHeartbeatMissing
+        expr: |
+          sum(increase(ranza_worker_heartbeat_total[3m])) < 1
+            or absent(ranza_worker_heartbeat_total)
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "No worker.heartbeat for 3 minutes"
+          description: "The outbox is not being worked, or the logs are not arriving. Check RanzaLogShipperDown first."
+
+      # The heartbeat's deadLetters, as the worker last reported it. Dead letters
+      # are never deleted, so a count above zero stays until somebody replays or
+      # accepts them (production-operations.md, 'Dead letters').
+      - alert: RanzaDeadLetters
+        expr: max(ranza_worker_dead_letters) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} outbox event(s) were given up on"
+          description: "Read last_error on outbox.events where dead_at is not null before replaying anything."
+
+      # More than five failed webhook deliveries in ten minutes. Five is a
+      # starting point: an endpoint that is down fails every attempt of every
+      # event, and the alert should say so once, not once per event.
+      - alert: RanzaWebhookDeliveryFailures
+        expr: sum(increase(ranza_webhook_delivery_failed_total[10m])) > 5
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $value | printf "%.0f" }} webhook deliveries failed for good in 10 minutes'
+
+      # Vector itself, whose absence makes the two log-derived alerts above lie.
+      - alert: RanzaLogShipperDown
+        expr: up{job="vector"} == 0 or absent(up{job="vector"})
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vector is not being scraped: logs and log-derived alerts are blind"
+
+  - name: ranza-backups
+    rules:
+      # ranza_backup_offhost_last_success_timestamp_seconds is written by
+      # deploy/backup-offhost.sh through node_exporter's textfile collector, and
+      # only on success. Daily timer + 26h: one missed night is tolerated, two
+      # are not.
+      - alert: RanzaOffhostBackupStale
+        expr: |
+          time() - ranza_backup_offhost_last_success_timestamp_seconds > 26 * 3600
+            or absent(ranza_backup_offhost_last_success_timestamp_seconds)
+        labels:
+          severity: critical
+        annotations:
+          summary: "No successful off-host backup in over 26 hours"
+          description: "journalctl -u ranza-backup-offhost. The recovery guarantee against losing the host is the off-host copy, and it has stopped."
+
+      - alert: RanzaOffhostBackupLastRunFailed
+        expr: ranza_backup_offhost_last_run_success == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The last off-host backup attempt failed"
+
+      # Written by deploy/restore-verify-cron.sh on the verification runner.
+      # Weekly timer + 8 days of slack.
+      - alert: RanzaRestoreVerifyFailed
+        expr: ranza_restore_verify_last_run_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "The weekly restore drill failed"
+          description: "A backup that cannot be restored is not a backup. journalctl -u ranza-restore-verify on the verification runner."
+
+      - alert: RanzaRestoreVerifyStale
+        expr: |
+          time() - ranza_restore_verify_last_success_timestamp_seconds > 8 * 86400
+            or absent(ranza_restore_verify_last_success_timestamp_seconds)
+        labels:
+          severity: warning
+        annotations:
+          summary: "No successful restore drill in over 8 days"
+
+      # A drill that skipped pgTAP proved the dump and nothing about the policies.
+      - alert: RanzaRestoreVerifySkippedPgtap
+        expr: ranza_restore_verify_pgtap_ran == 0
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The last restore drill ran without the pgTAP suites"

@@ -1,0 +1,18 @@
+;; Template. The real file is rendered by deploy/pgbouncer/render-userlist.sh to
+;; /opt/apps/ranza/pgbouncer/userlist.txt (mode 0644, in a root-only 0700
+;; directory) and mounted read-only into the PgBouncer container. Never commit
+;; it and never edit the rendered one by hand: it must hold the SAME passwords
+;; that deploy/apply.sh sets on the roles, and the script reads both from .env.
+;;
+;; Plain-text values are what PgBouncer needs to log in to PostgreSQL as each
+;; role while it authenticates its own clients with SCRAM. They are no more
+;; exposed than the same passwords in /opt/apps/ranza/.env, which sits on the
+;; same host.
+;;
+;; The owner role `ranza` is deliberately NOT listed: it connects to the
+;; database directly (DIRECT_URL, port 54329 on loopback), never through here.
+
+"ranza_app" "<RANZA_APP_PASSWORD>"
+"ranza_auth" "<RANZA_AUTH_PASSWORD>"
+"ranza_worker" "<RANZA_WORKER_PASSWORD>"
+"ranza_control_plane" "<RANZA_CONTROL_PLANE_PASSWORD>"

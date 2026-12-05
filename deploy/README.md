@@ -6,15 +6,26 @@ That runbook is the operational side — the host, the first-time setup, how to
 sign in, what to check when something is wrong. This directory is the
 mechanism.
 
-|                      |                                                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`         | One build stage, then six targets: `migrate`, `workspace`, `portal`, `storefront`, `control-plane`, `worker`. Build context is the repository root |
-| `docker-compose.yml` | The environment: PostgreSQL, the one-shot migration, the applications and the worker, with Traefik labels for the host's reverse proxy             |
-| `.env.example`       | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed     |
-| `push.sh`            | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                       |
-| `apply.sh`           | On the host: build, migrate, set the runtime role passwords, start, verify                                                                         |
-| `backup.sh`          | On the host: a custom-format `pg_dump`, its checksum and a row-count manifest, pruned to the newest `BACKUP_KEEP`                                  |
-| `restore-verify.sh`  | On the host: restores a backup into a temporary database and asserts what a restore must preserve, then drops it                                   |
+|                           |                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dockerfile`              | One build stage, then six targets: `migrate`, `workspace`, `portal`, `storefront`, `control-plane`, `worker`. Build context is the repository root |
+| `docker-compose.yml`      | The environment: PostgreSQL, the one-shot migration, the applications and the worker, with Traefik labels for the host's reverse proxy             |
+| `.env.example`            | Every value the compose file needs. The real file lives at `/opt/apps/ranza/.env` on the host, outside the source tree, and is never committed     |
+| `push.sh`                 | From a developer's machine: ships the commit at `HEAD` to the host and runs `apply.sh` there                                                       |
+| `apply.sh`                | On the host: build, migrate, set the runtime role passwords, start, verify                                                                         |
+| `backup.sh`               | On the host: a custom-format `pg_dump`, its checksum and a row-count manifest, pruned to the newest `BACKUP_KEEP`                                  |
+| `restore-verify.sh`       | On the host: restores a backup into a temporary database and asserts what a restore must preserve, then drops it                                   |
+| `docker-compose.prod.yml` | The dedicated production host: PgBouncer, two replicas of each public application, hardening. Beside the staging file, not instead of it           |
+| `.env.prod.example`       | Every value `docker-compose.prod.yml` needs, and the four DNS names to create first                                                                |
+| `pgbouncer/`              | PgBouncer's settings, the connection budget, the userlist template and `render-userlist.sh` ([README](pgbouncer/README.md))                        |
+| `rollout.sh`              | On the production host: replaces replicas without a moment when none can serve                                                                     |
+| `backup-offhost.sh`       | On the production host: backup, `age` encryption with a public key, upload to S3-compatible storage or rclone, size confirmed, failure alerted     |
+| `restore-verify-cron.sh`  | Weekly drill: restores the newest (off-host, if configured) backup into a disposable container, runs the assertions and the pgTAP suites           |
+| `post-deploy-verify.sh`   | After a deploy: `/api/health` and `/api/ready` on every host, and the pgTAP suites against the database                                            |
+| `sre.env.example`         | Settings for the three scripts above and their timers; lives at `/opt/apps/ranza/sre.env`                                                          |
+| `sre-lib.sh`              | Sourced by those scripts: the JSON alert and the textfile metrics                                                                                  |
+| `systemd/`                | `ranza-backup-offhost` (daily) and `ranza-restore-verify` (weekly) service and timer units                                                         |
+| `observability/`          | Vector log shipping with credential scrubbing, and the Prometheus alert rules ([README](observability/README.md))                                  |
 
 ## Deploying
 
@@ -77,6 +88,29 @@ on every deploy, so rotating one is editing `.env` and deploying.
 `DIRECT_URL`, the owner connection, is given to the `migrate` service and to
 nothing else. The applications refuse to start when `DATABASE_URL` equals it;
 not handing it to them at all is the stronger version of that check.
+
+## The production host
+
+`docker-compose.prod.yml` is not a rewrite of the staging file; both are kept. It
+differs in four ways, each with its reason in the file: every database connection
+goes through PgBouncer in transaction mode so several replicas fit inside
+`max_connections=100`; the public applications have no `container_name`, so a
+second replica can exist and Traefik shares load between the healthy ones;
+`DIRECT_URL` reaches `migrate` alone and names the database, never the pooler;
+and the services drop privileges they do not need. `rollout.sh` is what makes a
+deploy rolling: `docker compose up -d` recreates every replica together.
+
+Use it with `COMPOSE_FILE=docker-compose.prod.yml`, which `backup.sh`,
+`restore-verify.sh` and `apply.sh` also honour. The procedure, the timers and
+what was and was not exercised are in
+[`docs/runbooks/production-operations.md`](../docs/runbooks/production-operations.md#the-production-host).
+
+Two checks guard it before it runs: `pnpm check:migrations` (CI) refuses a
+migration after `20260916025000` that drops or renames what the running version
+reads, because during a rolling deploy two versions share one schema; and
+`tests/unit/deploy-prod-compose.test.ts` fails if the replica counts, the
+healthchecks, the grace periods, the variable list or the connection budget stop
+adding up.
 
 ## Backups, and operating it
 

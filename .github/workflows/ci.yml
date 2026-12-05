@@ -29,6 +29,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Cheap and database-free, so it fails before the long steps do. A
+      # migration past the baseline may add but not remove or rename: a rolling
+      # deploy runs the old version against the new schema.
+      - run: pnpm check:migrations
       - run: pnpm check
 
   # Everything that needs a real PostgreSQL — now including the browser, which

@@ -1,0 +1,12 @@
+[Unit]
+Description=Ranza encrypted off-host backup, daily
+
+[Timer]
+# 03:15 UTC plus up to ten minutes, so two hosts do not hit one bucket together.
+OnCalendar=*-*-* 03:15:00 UTC
+RandomizedDelaySec=10min
+# A host that was off at 03:15 takes its backup when it comes back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

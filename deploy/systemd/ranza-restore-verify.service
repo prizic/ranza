@@ -1,0 +1,23 @@
+[Unit]
+Description=Ranza weekly restore drill
+Documentation=file:///opt/apps/ranza/src/docs/runbooks/production-operations.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/apps/ranza/src/deploy
+# On the database host this verifies the newest LOCAL backup. On a separate
+# verification runner, sre.env sets BACKUP_AGE_IDENTITY and the drill fetches the
+# newest OFF-HOST archive instead, which is the one worth drilling.
+EnvironmentFile=/opt/apps/ranza/sre.env
+ExecStart=/opt/apps/ranza/src/deploy/restore-verify-cron.sh
+TimeoutStartSec=3h
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ReadWritePaths=/var/lib/node_exporter/textfile_collector
+Nice=15
+IOSchedulingClass=idle

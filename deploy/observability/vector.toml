@@ -1,0 +1,201 @@
+# Ships the production containers' logs to Loki (or VictoriaLogs), after taking
+# credentials out of them, and turns four log events into metrics that
+# alerts.yml reads.
+#
+# The applications already redact before they log (packages/observability), so
+# the scrub below is the second lock on the same door: a key somebody forgot to
+# list in the logger, or a header a framework logged on its own, still does not
+# leave this host. It works on the JSON text, so it holds at any depth.
+#
+# Environment: LOKI_ENDPOINT, the base URL Vector appends /loki/api/v1/push to.
+# For VictoriaLogs use http://<host>:9428/insert (its Loki-compatible endpoint
+# is /insert/loki/api/v1/push). Optional LOKI_BASIC_AUTH_USER/_PASSWORD are not
+# wired here; put the endpoint behind the private network instead of a password
+# in this file.
+#
+#   vector validate --no-environment deploy/observability/vector.toml
+#   vector test deploy/observability/vector.toml
+
+data_dir = "/var/lib/vector"
+
+[sources.containers]
+type = "docker_logs"
+# Only this compose project's containers: Traefik and the rest of the host are
+# not ours to ship.
+include_labels = ["com.docker.compose.project=ranza"]
+
+# Every container line becomes { service, container, stream, log }, where `log`
+# is the application's JSON object, or { raw: "<line>" } when the line is not
+# JSON (PostgreSQL, PgBouncer, a crash before the logger started).
+[transforms.shape]
+type = "remap"
+inputs = ["containers"]
+source = '''
+service = string(.label."com.docker.compose.service") ?? "unknown"
+parsed, err = parse_json(.message)
+log = if err == null && is_object(parsed) { parsed } else { { "raw": .message } }
+. = {
+  "timestamp": .timestamp,
+  "service": service,
+  "container": .container_name,
+  "stream": .stream,
+  "log": log,
+}
+'''
+
+# Credentials. The pattern matches a JSON key that CONTAINS one of the words and
+# a string value, so `authorization`, `set-cookie`, `x-api-key`,
+# `clientSecret` and `access_token` all go, and a number such as
+# `prompt_tokens: 12` does not. Bearer tokens are also removed from any string.
+[transforms.scrub]
+type = "remap"
+inputs = ["shape"]
+source = '''
+text = encode_json(.log)
+text = replace(text, r'(?i)"([^"]*(?:authorization|cookie|api[_-]?key|passw(?:or)?d|secret|token|session|csrf)[^"]*)"\s*:\s*"(?:[^"\\]|\\.)*"', "\"$$1\":\"[REDACTED]\"")
+text = replace(text, r'(?i)bearer\s+[a-z0-9._~+/=-]{8,}', "Bearer [REDACTED]")
+.log = parse_json!(text)
+'''
+
+[transforms.heartbeats]
+type = "filter"
+inputs = ["scrub"]
+condition = '.log.event == "worker.heartbeat"'
+
+[transforms.webhook_failures]
+type = "filter"
+inputs = ["scrub"]
+condition = '.log.event == "webhook.delivery_failed"'
+
+[transforms.errors]
+type = "filter"
+inputs = ["scrub"]
+condition = '.log.level == "error"'
+
+[transforms.log_metrics]
+type = "log_to_metric"
+inputs = ["heartbeats", "webhook_failures", "errors"]
+
+# One increment per heartbeat: no increase for three minutes is a worker that is
+# down, hung or cut off.
+[[transforms.log_metrics.metrics]]
+type = "counter"
+field = "log.event"
+name = "ranza_worker_heartbeat_total"
+namespace = ""
+[transforms.log_metrics.metrics.tags]
+service = "{{ service }}"
+
+# The heartbeat's dead-letter count, as the worker last saw it. A heartbeat that
+# could not count writes null, which produces no sample, and the worker logs
+# worker.dead_letter_count_failed instead (see ranza_log_errors_total).
+[[transforms.log_metrics.metrics]]
+type = "gauge"
+field = "log.meta.deadLetters"
+name = "ranza_worker_dead_letters"
+namespace = ""
+[transforms.log_metrics.metrics.tags]
+service = "{{ service }}"
+
+[[transforms.log_metrics.metrics]]
+type = "counter"
+field = "log.event"
+name = "ranza_webhook_delivery_failed_total"
+namespace = ""
+[transforms.log_metrics.metrics.tags]
+service = "{{ service }}"
+
+[[transforms.log_metrics.metrics]]
+type = "counter"
+field = "log.level"
+name = "ranza_log_errors_total"
+namespace = ""
+[transforms.log_metrics.metrics.tags]
+service = "{{ service }}"
+
+[sinks.loki]
+type = "loki"
+inputs = ["scrub"]
+endpoint = "${LOKI_ENDPOINT}"
+encoding.codec = "json"
+# Few, stable labels: every distinct label value is a new stream.
+labels.service = "{{ service }}"
+labels.stream = "{{ stream }}"
+labels.app = "ranza"
+out_of_order_action = "accept"
+[sinks.loki.buffer]
+type = "disk"
+max_size = 536870912
+when_full = "block"
+
+# Scraped by Prometheus (job "vector" in the README's example). Loopback only.
+[sinks.metrics]
+type = "prometheus_exporter"
+inputs = ["log_metrics"]
+address = "127.0.0.1:9598"
+
+# ---- tests: `vector test deploy/observability/vector.toml` -------------------
+
+[[tests]]
+name = "credentials never leave in any key, at any depth"
+
+[[tests.inputs]]
+insert_at = "shape"
+type = "log"
+[tests.inputs.log_fields]
+message = '{"level":"error","event":"request.failed","meta":{"headers":{"authorization":"Bearer abcdef0123456789","cookie":"better-auth.session_token=xyz","x-api-key":"k-123"},"path":"/tr/today"},"clientSecret":"s3cr3t","prompt_tokens":12}'
+"label.\"com.docker.compose.service\"" = "workspace"
+
+[[tests.outputs]]
+extract_from = "scrub"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+text = encode_json(.log)
+assert!(!contains(text, "abcdef0123456789"), "bearer token leaked")
+assert!(!contains(text, "better-auth.session_token"), "cookie leaked")
+assert!(!contains(text, "k-123"), "api key leaked")
+assert!(!contains(text, "s3cr3t"), "secret leaked")
+assert_eq!(.log.meta.path, "/tr/today")
+assert_eq!(.log.prompt_tokens, 12)
+assert_eq!(.service, "workspace")
+'''
+
+[[tests]]
+name = "a line that is not JSON still ships, wrapped"
+
+[[tests.inputs]]
+insert_at = "shape"
+type = "log"
+[tests.inputs.log_fields]
+message = "LOG:  database system is ready to accept connections"
+"label.\"com.docker.compose.service\"" = "db"
+
+[[tests.outputs]]
+extract_from = "scrub"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+assert_eq!(.log.raw, "LOG:  database system is ready to accept connections")
+assert_eq!(.service, "db")
+'''
+
+[[tests]]
+name = "a heartbeat becomes a count and a dead-letter gauge"
+
+[[tests.inputs]]
+insert_at = "heartbeats"
+type = "log"
+[tests.inputs.log_fields]
+service = "worker"
+"log.event" = "worker.heartbeat"
+"log.level" = "error"
+"log.meta.deadLetters" = 3
+
+[[tests.outputs]]
+extract_from = "log_metrics"
+[[tests.outputs.conditions]]
+type = "vrl"
+source = '''
+.name == "ranza_worker_heartbeat_total" || .name == "ranza_worker_dead_letters"
+'''

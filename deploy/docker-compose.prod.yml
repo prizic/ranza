@@ -1,0 +1,440 @@
+# The dedicated production host: PostgreSQL behind PgBouncer, two replicas of
+# every public application, one worker, one Control Plane. Beside
+# docker-compose.yml, not instead of it: that file is the single-replica staging
+# environment and stays as it is.
+#
+#   COMPOSE_FILE=docker-compose.prod.yml docker compose --env-file /opt/apps/ranza/.env <command>
+#
+# `COMPOSE_FILE` is what lets backup.sh, restore-verify.sh and apply.sh drive
+# this file without knowing it exists. The environment file lives OUTSIDE the
+# source tree, as for staging, and deploy/.env.prod.example lists every value.
+# docs/runbooks/production-operations.md is the procedure.
+#
+# What is different from staging, and why:
+#
+#   - Every runtime connection goes through PgBouncer (transaction pooling), so
+#     two replicas of four applications fit inside PostgreSQL's
+#     max_connections=100. The budget is written down next to the pool settings
+#     in deploy/pgbouncer/pgbouncer.ini and asserted by a unit test.
+#   - The public applications have no container_name, so a second replica can
+#     exist. Traefik finds each replica through its labels and shares the load
+#     between the ones that report healthy. deploy/rollout.sh replaces them one
+#     generation at a time; `docker compose up -d` alone recreates every replica
+#     together and is not zero-downtime.
+#   - DIRECT_URL is given to `migrate` alone and names the database directly,
+#     never PgBouncer: DDL and advisory-lock-free session behaviour are not what
+#     a transaction pooler is for.
+#
+# Five roles, five connection strings, as for staging (docker-compose.yml). The
+# applications' pools no longer bound the database; PgBouncer does.
+#
+# Every required value is `${NAME:?}`: a missing one fails the command with its
+# name, rather than assembling `ranza_app:@pgbouncer` and failing later as
+# "authentication".
+
+name: ranza
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-app-environment: &app-environment
+  DATABASE_URL: postgresql://ranza_app:${RANZA_APP_PASSWORD:?}@pgbouncer:6432/ranza
+  AUTH_DATABASE_URL: postgresql://ranza_auth:${RANZA_AUTH_PASSWORD:?}@pgbouncer:6432/ranza
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # Hands SIGTERM to the application, which closes its database pools before it
+  # exits, instead of Next ending the process under a query in flight.
+  NEXT_MANUAL_SIG_HANDLE: "true"
+  # How many reverse proxies stand between a visitor and the application, so the
+  # client address is read from the right place in X-Forwarded-For. Traefik is
+  # one. A wrong number lets a visitor choose their own address.
+  TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+
+x-email-environment: &email-environment
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_FROM: ${EMAIL_FROM:-}
+
+x-files-environment: &files-environment
+  FILES_STORAGE_DRIVER: ${FILES_STORAGE_DRIVER:-}
+  FILES_LOCAL_DIR: ${FILES_LOCAL_DIR:-}
+  FILES_S3_ENDPOINT: ${FILES_S3_ENDPOINT:-}
+  FILES_S3_REGION: ${FILES_S3_REGION:-}
+  FILES_S3_BUCKET: ${FILES_S3_BUCKET:-}
+  FILES_S3_ACCESS_KEY_ID: ${FILES_S3_ACCESS_KEY_ID:-}
+  FILES_S3_SECRET_ACCESS_KEY: ${FILES_S3_SECRET_ACCESS_KEY:-}
+  FILES_S3_FORCE_PATH_STYLE: ${FILES_S3_FORCE_PATH_STYLE:-}
+
+# Sealed webhook signing secrets (ADR 0085). The workspace seals one and the
+# worker opens it to sign a delivery, so both are given the SAME values.
+x-webhook-keys: &webhook-keys
+  WEBHOOK_ENCRYPTION_KEY_V1: ${WEBHOOK_ENCRYPTION_KEY_V1:-}
+  WEBHOOK_ENCRYPTION_KEY_V2: ${WEBHOOK_ENCRYPTION_KEY_V2:-}
+  WEBHOOK_ENCRYPTION_KEY_CURRENT: ${WEBHOOK_ENCRYPTION_KEY_CURRENT:-}
+
+services:
+  db:
+    # Built rather than pulled, as for staging: the pgTAP suites run against
+    # this image in restore-verify-cron.sh, and the official one has no pgTAP.
+    build: ../docker/postgres
+    container_name: ranza-db
+    restart: unless-stopped
+    # The number every pool below is sized against. Stated rather than left at
+    # the image's default so a change to it is a change to this file.
+    command: ["postgres", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_USER: ranza
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ranza
+    # Loopback only, for `deploy/post-deploy-verify.sh` and a person over an SSH
+    # tunnel. Never published on a public interface.
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    stop_grace_period: 60s
+    logging: *logging
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ranza -d ranza"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Transaction pooling. A client holds a server connection for the length of
+  # one transaction, which is what lets four applications and two replicas of
+  # each share ~80 connections. The applications hold their own small pools in
+  # front of it; neither pool is the bound, `max_db_connections` is.
+  pgbouncer:
+    # Tag AND digest: a tag can move, and this process sits in front of every
+    # query. 1.25 pooling behaviour is what the settings below were checked on.
+    image: edoburu/pgbouncer:v1.25.2-p0@sha256:7d7a27d9e90985cab5cf42256f5c13a3120baa4b055b69df37beb272b89b2340
+    container_name: ranza-pgbouncer
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./pgbouncer/pgbouncer.ini:/etc/pgbouncer/pgbouncer.ini:ro
+      # Rendered on the host from the role passwords in .env by
+      # deploy/pgbouncer/render-userlist.sh; never in the source tree.
+      - ${PGBOUNCER_USERLIST_FILE:-/opt/apps/ranza/pgbouncer/userlist.txt}:/etc/pgbouncer/userlist.txt:ro
+    networks:
+      - internal
+    # SIGINT is PgBouncer's safe shutdown: it stops accepting clients and lets
+    # those in a transaction finish. SIGTERM, Docker's default, is immediate.
+    stop_signal: SIGINT
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+  # One-shot. Applies whatever migrations the database has not seen and exits;
+  # every application waits for it to have exited successfully. It names the
+  # database directly: DIRECT_URL never goes through PgBouncer.
+  migrate:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: migrate
+    image: ranza-migrate:${RANZA_REVISION:-dev}
+    container_name: ranza-migrate
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DIRECT_URL: postgresql://ranza:${POSTGRES_PASSWORD:?}@db:5432/ranza
+    networks:
+      - internal
+    logging: *logging
+
+  workspace:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: workspace
+    image: ranza-workspace:${RANZA_REVISION:-dev}
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<:
+        [
+          *app-environment,
+          *email-environment,
+          *files-environment,
+          *webhook-keys,
+        ]
+      BETTER_AUTH_URL: https://${WORKSPACE_HOST:?}
+      PORTAL_URL: https://${PORTAL_HOST:?}
+      STOREFRONT_URL: https://${STOREFRONT_HOST:?}
+      # Incoming payment provider webhooks have no signed-in user and post
+      # through the worker role scoped to the gateway's Organization (ADR 0084).
+      WORKER_DATABASE_URL: postgresql://ranza_worker:${RANZA_WORKER_PASSWORD:?}@pgbouncer:6432/ranza
+      PAYMENTS_ENCRYPTION_KEY_V1: ${PAYMENTS_ENCRYPTION_KEY_V1:-}
+      PAYMENTS_ENCRYPTION_KEY_V2: ${PAYMENTS_ENCRYPTION_KEY_V2:-}
+      PAYMENTS_ENCRYPTION_KEY_CURRENT: ${PAYMENTS_ENCRYPTION_KEY_CURRENT:-}
+      # Signs the inbound Resend delivery-status webhook. Given to the workspace
+      # alone; the code that reads it lands outside this lane.
+      RESEND_WEBHOOK_SECRET: ${RESEND_WEBHOOK_SECRET:-}
+    networks:
+      - web
+      - internal
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+    healthcheck:
+      # Readiness, not liveness: both database roles must answer. An instance
+      # that cannot reach its database is unhealthy, which takes it out of
+      # Traefik's rotation without restarting it. The image has neither curl
+      # nor wget.
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      # Two networks: say which one Traefik reaches the container on, or it may
+      # pick the internal one and time out.
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.ranza-workspace.rule=Host(`${WORKSPACE_HOST:?}`)"
+      - "traefik.http.routers.ranza-workspace.entrypoints=websecure"
+      - "traefik.http.routers.ranza-workspace.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-workspace-http.rule=Host(`${WORKSPACE_HOST:?}`)"
+      - "traefik.http.routers.ranza-workspace-http.entrypoints=web"
+      - "traefik.http.routers.ranza-workspace-http.middlewares=ranza-redirect-https"
+      - "traefik.http.middlewares.ranza-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.services.ranza-workspace.loadbalancer.server.port=3000"
+
+  portal:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: portal
+    image: ranza-portal:${RANZA_REVISION:-dev}
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: [*app-environment, *email-environment, *files-environment]
+      BETTER_AUTH_URL: https://${PORTAL_HOST:?}
+    networks:
+      - web
+      - internal
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/api/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.ranza-portal.rule=Host(`${PORTAL_HOST:?}`)"
+      - "traefik.http.routers.ranza-portal.entrypoints=websecure"
+      - "traefik.http.routers.ranza-portal.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-portal-http.rule=Host(`${PORTAL_HOST:?}`)"
+      - "traefik.http.routers.ranza-portal-http.entrypoints=web"
+      - "traefik.http.routers.ranza-portal-http.middlewares=ranza-redirect-https"
+      - "traefik.http.middlewares.ranza-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.services.ranza-portal.loadbalancer.server.port=3001"
+
+  # The public storefront (ADR 0082): no session, one database role. It is given
+  # `ranza_app` and nothing else, because a visitor has no account and a
+  # compromised storefront should reach exactly the definers that role is
+  # granted.
+  storefront:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: storefront
+    image: ranza-storefront:${RANZA_REVISION:-dev}
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://ranza_app:${RANZA_APP_PASSWORD:?}@pgbouncer:6432/ranza
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NEXT_MANUAL_SIG_HANDLE: "true"
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      STOREFRONT_CALLER_SALT: ${STOREFRONT_CALLER_SALT:-}
+    networks:
+      - web
+      - internal
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/api/ready',{signal:AbortSignal.timeout(4000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.ranza-storefront.rule=Host(`${STOREFRONT_HOST:?}`)"
+      - "traefik.http.routers.ranza-storefront.entrypoints=websecure"
+      - "traefik.http.routers.ranza-storefront.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-storefront-http.rule=Host(`${STOREFRONT_HOST:?}`)"
+      - "traefik.http.routers.ranza-storefront-http.entrypoints=web"
+      - "traefik.http.routers.ranza-storefront-http.middlewares=ranza-redirect-https"
+      - "traefik.http.middlewares.ranza-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.services.ranza-storefront.loadbalancer.server.port=3003"
+
+  # One replica, always. Two workers would both claim outbox events; the claim
+  # is safe against that, but nothing here has been shown to make it useful.
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: worker
+    image: ranza-worker:${RANZA_REVISION:-dev}
+    container_name: ranza-worker
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: [*email-environment, *files-environment, *webhook-keys]
+      WORKER_DATABASE_URL: postgresql://ranza_worker:${RANZA_WORKER_PASSWORD:?}@pgbouncer:6432/ranza
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SMS_PROVIDER: ${SMS_PROVIDER:-}
+      NETGSM_USERCODE: ${NETGSM_USERCODE:-}
+      NETGSM_PASSWORD: ${NETGSM_PASSWORD:-}
+      NETGSM_MSGHEADER: ${NETGSM_MSGHEADER:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+    # Not on `web`: nothing routes to it and it listens on nothing (ADR 0016).
+    # Its liveness is the heartbeat line it writes every minute, not a probe.
+    networks:
+      - internal
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+
+  # The Prizic Control Plane (ADR 0070). Its own database role and host name,
+  # which also keeps its cookies apart from the other two. One replica: its
+  # sessions are not shared across instances any more than staging's are.
+  control-plane:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: control-plane
+    image: ranza-control-plane:${RANZA_REVISION:-dev}
+    restart: unless-stopped
+    deploy:
+      replicas: 1
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      CONTROL_PLANE_DATABASE_URL: postgresql://ranza_control_plane:${RANZA_CONTROL_PLANE_PASSWORD:?}@pgbouncer:6432/ranza
+      AUTH_DATABASE_URL: postgresql://ranza_auth:${RANZA_AUTH_PASSWORD:?}@pgbouncer:6432/ranza
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      BETTER_AUTH_URL: https://${CONTROL_PLANE_HOST:?}
+      WORKSPACE_URL: https://${WORKSPACE_HOST:?}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      NEXT_MANUAL_SIG_HANDLE: "true"
+      TRUSTED_PROXY_COUNT: ${TRUSTED_PROXY_COUNT:-1}
+    networks:
+      - web
+      - internal
+    stop_grace_period: 30s
+    logging: *logging
+    <<: *hardening
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/api/ready',{signal:AbortSignal.timeout(8000)}).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.ranza-control-plane.rule=Host(`${CONTROL_PLANE_HOST:?}`)"
+      - "traefik.http.routers.ranza-control-plane.entrypoints=websecure"
+      - "traefik.http.routers.ranza-control-plane.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ranza-control-plane-http.rule=Host(`${CONTROL_PLANE_HOST:?}`)"
+      - "traefik.http.routers.ranza-control-plane-http.entrypoints=web"
+      - "traefik.http.routers.ranza-control-plane-http.middlewares=ranza-redirect-https"
+      - "traefik.http.middlewares.ranza-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.services.ranza-control-plane.loadbalancer.server.port=3002"
+
+volumes:
+  pgdata:
+
+networks:
+  web:
+    external: true
+  internal:
+    driver: bridge

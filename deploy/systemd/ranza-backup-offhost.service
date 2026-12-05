@@ -1,0 +1,23 @@
+[Unit]
+Description=Ranza encrypted off-host backup
+Documentation=file:///opt/apps/ranza/src/docs/runbooks/production-operations.md
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Root, because backup.sh drives docker; the unit cannot gain more than that.
+User=root
+WorkingDirectory=/opt/apps/ranza/src/deploy
+EnvironmentFile=/opt/apps/ranza/sre.env
+ExecStart=/opt/apps/ranza/src/deploy/backup-offhost.sh
+# A large dump to a slow target; the script's own checks decide success.
+TimeoutStartSec=4h
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/apps/ranza/backups /var/lib/node_exporter/textfile_collector
+Nice=10
+IOSchedulingClass=idle
