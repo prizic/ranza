@@ -9,6 +9,7 @@ import { loadSupportedUser } from "../../../../server/operator-reads";
 import { mayDoAction } from "../../../../server/permissions";
 import { requireOperator } from "../../../../server/viewer";
 import { MfaResetDialog } from "./mfa-reset-dialog";
+import { UserStatusDialog } from "./user-status-dialog";
 
 export async function generateMetadata({
   params,
@@ -36,6 +37,12 @@ export async function generateMetadata({
  * the database would refuse it, and said in a sentence where the reason is worth
  * knowing: an operator, which only a platform administrator may reset, and the
  * operator's own account, which nobody resets for themselves.
+ *
+ * A platform administrator may also suspend or reactivate the person
+ * (OA-S1-24). That control stands on its own, beside the second-factor one and
+ * not instead of it, because whether a factor can be reset says nothing about
+ * whether the account should be open. It is absent for the administrator's own
+ * account and for an archived one, which the database refuses, and says why.
  */
 export default async function SupportPage({
   params,
@@ -57,6 +64,20 @@ export default async function SupportPage({
   const email = first((await searchParams).email)?.trim();
   const person = email ? await loadSupportedUser(viewer, email) : null;
   const role = viewer.operator.role;
+  const maySetStatus = mayDoAction(role, "setUserStatus");
+  const personStatus =
+    person?.status === "active" || person?.status === "suspended"
+      ? person.status
+      : null;
+
+  const statusNote =
+    person && maySetStatus
+      ? person.userId === viewer.userId
+        ? t("suspendSelfNote")
+        : personStatus === null
+          ? t("suspendArchivedNote")
+          : null
+      : null;
 
   const note = person
     ? person.userId === viewer.userId
@@ -115,6 +136,13 @@ export default async function SupportPage({
             <Fact label={t("personEmail")}>
               <span dir="ltr">{person.email}</span>
             </Fact>
+            <Fact label={t("personStatus")}>
+              {person.status === "active"
+                ? t("personActive")
+                : person.status === "suspended"
+                  ? t("personSuspended")
+                  : t("personArchived")}
+            </Fact>
             <Fact label={t("personLogin")}>
               {person.hasLogin ? t("yes") : t("no")}
             </Fact>
@@ -141,6 +169,25 @@ export default async function SupportPage({
               userId={person.userId}
             />
           )}
+
+          {maySetStatus ? (
+            statusNote ? (
+              <p
+                className="max-w-prose text-sm text-muted-foreground"
+                role="note"
+              >
+                {statusNote}
+              </p>
+            ) : personStatus ? (
+              <UserStatusDialog
+                email={person.email}
+                reasonMax={catalogue.reasonMax}
+                reasonMin={catalogue.reasonMin}
+                status={personStatus}
+                userId={person.userId}
+              />
+            ) : null
+          ) : null}
         </section>
       ) : null}
     </div>

@@ -24,7 +24,7 @@
 -- transaction, the altered object printed first, and the named assertions seen
 -- red (the break list is in the commit that added this file).
 begin;
-select plan(62);
+select plan(71);
 
 insert into public.users (id, email) values
   ('ea111111-1111-4111-8111-111111111111', 'gpi-manager@example.test'),
@@ -519,6 +519,50 @@ select is_empty(
   $$ select 1 from app.portal_invitation_state(repeat('9', 64)) $$,
   'GP-S3-11: and a digest that matches nothing is told nothing');
 
+-- OA-S2-17: the link binds the address an account is made for. The holder of
+-- a link is never told the Guest's address, only whether one is on file, and
+-- may ask about one address at a time.
+select ok(
+  (select pg_get_function_result(p.oid) not like '%guest_email text%'
+     from pg_proc as p join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'app' and p.proname = 'portal_invitation_state'),
+  'OA-S2-17: what the page behind a link reads has no column carrying the Guest''s address');
+
+select results_eq(
+  $$ select guest_email_on_file from app.portal_invitation_state(repeat('2', 64)) $$,
+  $$ values (false) $$,
+  'OA-S2-17: a Guest with no address on file is read as having none');
+select is(
+  app.portal_invitation_matches_email(repeat('2', 64), 'anybody@example.test'),
+  true, 'OA-S2-17: and then any address may be registered through their link');
+
+set local role none;
+update public.guests set email = '  Zeynep.Ogrenci@Example.test '
+ where id = 'ead00000-0000-4000-8000-000000000001';
+set local role ranza_app;
+
+select results_eq(
+  $$ select guest_email_on_file from app.portal_invitation_state(repeat('2', 64)) $$,
+  $$ values (true) $$,
+  'OA-S2-17: once the desk records one, the page is told that one is on file');
+select is(
+  app.portal_invitation_matches_email(repeat('2', 64), 'zeynep.ogrenci@example.test'),
+  true, 'OA-S2-17: the Guest''s own address matches, whatever its case and spacing on file');
+select is(
+  app.portal_invitation_matches_email(repeat('2', 64), ' ZEYNEP.OGRENCI@EXAMPLE.TEST  '),
+  true, 'OA-S2-17: or as typed');
+select is(
+  app.portal_invitation_matches_email(repeat('2', 64), 'a-stranger@example.test'),
+  false, 'OA-S2-17: any other address does not, so a link holder cannot register as the Guest');
+select is(
+  app.portal_invitation_matches_email(repeat('9', 64), 'zeynep.ogrenci@example.test'),
+  false, 'OA-S2-17: and a digest that matches nothing answers no, not an error');
+
+set local role none;
+update public.guests set email = null
+ where id = 'ead00000-0000-4000-8000-000000000001';
+set local role ranza_app;
+
 select app.set_request_context('eaa00000-0000-4000-8000-000000000001');
 select results_eq(
   $$ select outcome, linked_stays from app.accept_portal_invitation(repeat('9', 64)) $$,
@@ -587,6 +631,10 @@ select results_eq(
   $$ select state from app.portal_invitation_state(repeat('5', 64)) $$,
   $$ values ('expired'::text) $$,
   'GP-S3-04: and is read as expired by the page, with nothing having run');
+
+select is(
+  app.portal_invitation_matches_email(repeat('5', 64), 'anybody@example.test'),
+  false, 'OA-S2-17: an expired link registers no address, even for a Guest with none on file');
 
 set local role none;
 select is(

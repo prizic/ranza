@@ -53,6 +53,9 @@ export interface Messages {
   serviceDates: string;
   signInHelp: string;
   forgotPassword: string;
+  /** The screen a suspended account is held on (OA-S1-24). */
+  suspendedTitle: string;
+  suspendedSummary: string;
   forgotTitle: string;
   forgotSummary: string;
   forgotSubmit: string;
@@ -121,7 +124,10 @@ export interface Messages {
     createAccount: string;
     haveAccount: string;
     name: string;
+    /** Shown when the desk has an address on file; never says what it is. */
     emailHint: string;
+    /** The address typed is not the one on file; the right one is not named. */
+    emailMismatch: string;
     passwordHint: string;
     passwordTooShort: string;
     missing: string;
@@ -355,6 +361,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInHelp:
       "Hesabınız yok mu ya da e-postanız hesapta kayıtlı değil mi? Tesisin resepsiyonuna danışın.",
     forgotPassword: "Parolamı unuttum",
+    suspendedTitle: "Hesabınız askıya alındı",
+    suspendedSummary:
+      "Bu hesap askıya alındı, bu yüzden konaklamanızı şu anda göremezsiniz. Bunun bir hata olduğunu düşünüyorsanız resepsiyona başvurun.",
     forgotTitle: "Parolanızı sıfırlayın",
     forgotSummary:
       "Oturum açtığınız e-posta adresini girin. Bir hesaba aitse, yeni parola seçmeniz için bir bağlantı göndeririz.",
@@ -425,8 +434,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       createAccount: "Hesap oluştur",
       haveAccount: "Zaten hesabım var",
       name: "Ad soyad",
-      emailHint:
-        "Resepsiyonda kayıtlı adres hazır geldi. Oturum açarken kullanacağınız adresi yazın.",
+      emailHint: "Resepsiyona verdiğiniz e-posta adresini yazın.",
+      emailMismatch:
+        "Bu adres, resepsiyonun bu davet için kayıtlı adresiyle aynı değil. Resepsiyona verdiğiniz adresi yazın ya da resepsiyondan adresinizi güncellemesini isteyin.",
       passwordHint: "Yalnızca sizin bileceğiniz bir parola seçin.",
       passwordTooShort: "Parola çok kısa. Daha uzun bir parola seçin.",
       missing: "Adınızı, e-postanızı ve parolanızı girin.",
@@ -769,6 +779,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInHelp:
       "No account, or your email isn't on it? Ask the front desk at your property.",
     forgotPassword: "Forgot password?",
+    suspendedTitle: "Your account is suspended",
+    suspendedSummary:
+      "This account has been suspended, so your stay cannot be shown at the moment. If you think this is a mistake, ask the front desk.",
     forgotTitle: "Reset your password",
     forgotSummary:
       "Enter the email address you sign in with. If it belongs to an account, we will send a link to choose a new password.",
@@ -838,8 +851,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       createAccount: "Create an account",
       haveAccount: "I already have an account",
       name: "Full name",
-      emailHint:
-        "The address the front desk has on file is filled in. Use the one you will sign in with.",
+      emailHint: "Use the email address you gave the front desk.",
+      emailMismatch:
+        "That is not the address the front desk has for this invitation. Use the one you gave them, or ask the desk to update it.",
       passwordHint: "Choose a password only you know.",
       passwordTooShort: "That password is too short. Choose a longer one.",
       missing: "Enter your name, your email and a password.",
@@ -1183,6 +1197,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInHelp:
       "ليس لديك حساب أو بريدك غير مسجّل فيه؟ اطلب المساعدة من مكتب الاستقبال في منشأتك.",
     forgotPassword: "نسيت كلمة المرور؟",
+    suspendedTitle: "حسابك معلّق",
+    suspendedSummary:
+      "عُلّق هذا الحساب، لذا لا يمكن عرض إقامتك حاليًا. إن كنت تظن أن هذا خطأ، فاسأل الاستقبال.",
     forgotTitle: "إعادة تعيين كلمة المرور",
     forgotSummary:
       "أدخل البريد الإلكتروني الذي تسجّل به الدخول. إذا كان مرتبطًا بحساب، سنرسل إليك رابطًا لاختيار كلمة مرور جديدة.",
@@ -1254,8 +1271,9 @@ export const messages: Record<SupportedLocale, Messages> = {
       createAccount: "إنشاء حساب",
       haveAccount: "لدي حساب بالفعل",
       name: "الاسم الكامل",
-      emailHint:
-        "العنوان المسجّل لدى الاستقبال مكتوب هنا. اكتب العنوان الذي ستسجّل الدخول به.",
+      emailHint: "استخدم عنوان البريد الإلكتروني الذي أعطيته للاستقبال.",
+      emailMismatch:
+        "هذا ليس العنوان المسجّل لدى الاستقبال لهذه الدعوة. استخدم العنوان الذي أعطيته لهم، أو اطلب من الاستقبال تحديثه.",
       passwordHint: "اختر كلمة مرور لا يعرفها غيرك.",
       passwordTooShort: "كلمة المرور قصيرة جدًا. اختر كلمة أطول.",
       missing: "أدخل اسمك وبريدك الإلكتروني وكلمة المرور.",

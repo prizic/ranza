@@ -16,6 +16,8 @@ import {
   type SubscriptionStatus,
   type SupportedUser,
   type UpdateSubscriptionInput,
+  type UserStatus,
+  type UserStatusChange,
 } from "./contracts";
 import { refusalsNamed } from "./errors";
 import type { ControlPlaneDeps } from "./ports";
@@ -307,6 +309,39 @@ export function createControlPlaneModule(deps: ControlPlaneDeps) {
     };
   }
 
+  /**
+   * Suspends or reactivates a person (OA-S1-24). A suspension ends every
+   * session they hold in the same transaction, so it takes effect on their next
+   * request and not when a cookie expires; their memberships are kept, so a
+   * reactivation restores exactly what they had.
+   */
+  async function setUserStatus(
+    operatorUserId: string,
+    input: {
+      targetUserId: string;
+      status: UserStatus;
+      reason: string;
+      requestId?: string;
+    },
+  ): Promise<UserStatusChange> {
+    const rows = await refusalsNamed(() =>
+      db.$queryRawUnsafe<Row[]>(
+        "select * from control_plane.set_user_status($1::uuid, $2::uuid, $3::text, $4::text, $5::text)",
+        operatorUserId,
+        input.targetUserId,
+        input.status,
+        input.reason,
+        input.requestId ?? null,
+      ),
+    );
+    const row = rows[0] as Row;
+    return {
+      userId: text(row.target_user_id),
+      status: text(row.new_status) === "suspended" ? "suspended" : "active",
+      sessionsRevoked: count(row.sessions_revoked),
+    };
+  }
+
   async function listDeadLetters(
     operatorUserId: string,
     page: { limit?: number; offset?: number } = {},
@@ -446,6 +481,7 @@ export function createControlPlaneModule(deps: ControlPlaneDeps) {
     updateSubscription,
     lookupUser,
     resetUserMfa,
+    setUserStatus,
     listDeadLetters,
     replayDeadLetter,
     platformHealth,

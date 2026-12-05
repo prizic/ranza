@@ -373,6 +373,13 @@ export interface Viewer {
    * to one page: the one that enrols.
    */
   mfaEnrolmentRequired: boolean;
+  /**
+   * Whether a platform administrator has suspended this person (OA-S1-24, ADR
+   * 0088). Suspension ends their sessions, but Better Auth knows nothing of it
+   * and lets them sign in again; this is what holds them on the suspended
+   * screen. Only `sessionViewer` hands such a viewer out.
+   */
+  suspended: boolean;
 }
 
 /**
@@ -391,7 +398,9 @@ export interface Viewer {
  */
 export const currentViewer = cache(async (): Promise<Viewer | null> => {
   const viewer = await sessionViewer();
-  return viewer && !viewer.mfaEnrolmentRequired ? viewer : null;
+  return viewer && !viewer.mfaEnrolmentRequired && !viewer.suspended
+    ? viewer
+    : null;
 });
 
 /**
@@ -404,7 +413,8 @@ export const sessionViewer = cache(async (): Promise<Viewer | null> => {
   // with somebody else's session or with no session at all.
   const requestHeaders = await headers();
 
-  const { auth, linkRanzaUser, core, authPolicy } = getComposition();
+  const { auth, linkRanzaUser, accountStatus, core, authPolicy } =
+    getComposition();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
@@ -415,6 +425,10 @@ export const sessionViewer = cache(async (): Promise<Viewer | null> => {
     subject: session.user.id,
     email: session.user.email,
   });
+  // Every policy already reads a suspended person as nobody (OA-S1-15); this
+  // is so the person is told so instead of shown an empty Workspace.
+  const suspended = (await accountStatus(userId)) === "suspended";
+  if (suspended) console.warn("auth.account_suspended", { userId });
   const twoFactorEnabled = session.user.twoFactorEnabled === true;
   // Asked only of somebody who could be refused, so an enrolled person — nearly
   // everybody who holds the role, once it is enforced — never pays for it.
@@ -432,6 +446,7 @@ export const sessionViewer = cache(async (): Promise<Viewer | null> => {
     signedUpAs: session.user.name?.trim() || null,
     twoFactorEnabled,
     mfaEnrolmentRequired,
+    suspended,
   };
 });
 
@@ -440,14 +455,15 @@ export const sessionViewer = cache(async (): Promise<Viewer | null> => {
  *
  * 401 for a request with no session, as ever. 403 for one whose session is
  * fine and whose owner may not use the Workspace until they have turned a
- * second factor on (OA-DIFF-01): "sign in" would be wrong advice to somebody
- * who has, and a screen that polls would show them its session-ended dialog.
+ * second factor on (OA-DIFF-01), or whose account is suspended (OA-S1-24):
+ * "sign in" would be wrong advice to somebody who has, and a screen that polls
+ * would show them its session-ended dialog.
  * No body either way, and the same for every route.
  */
 export async function unauthenticatedResponse(): Promise<Response> {
   const viewer = await sessionViewer();
   return new Response(null, {
-    status: viewer?.mfaEnrolmentRequired ? 403 : 401,
+    status: viewer?.mfaEnrolmentRequired || viewer?.suspended ? 403 : 401,
   });
 }
 
@@ -478,6 +494,9 @@ export async function requireViewer(locale: SupportedLocale): Promise<Viewer> {
  * Their data is still empty. `currentViewer`, which every tenant read goes
  * through, answers nobody for this person, so what these two render is a shell
  * with nothing in it and the form.
+ *
+ * A suspended person is sent to the suspended screen from here, so neither
+ * the enrolment page nor any other page in the shell serves them (OA-S1-24).
  */
 export async function requireEnrolingViewer(
   locale: SupportedLocale,
@@ -491,6 +510,7 @@ export async function requireEnrolingViewer(
       signInHref(locale, (await headers()).get(LOCATION_HEADER) ?? undefined),
     );
   }
+  if (viewer.suspended) redirect(`/${locale}/suspended`);
   return viewer;
 }
 

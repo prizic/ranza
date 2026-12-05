@@ -323,6 +323,24 @@ const en = {
   resetSelfNote:
     "This is your own account. Another administrator has to reset it.",
   resetNotYourRole: "Your role can look people up but not reset anything.",
+  personActive: "Active",
+  personSuspended: "Suspended",
+  personArchived: "Archived",
+  suspendPerson: "Suspend account",
+  reactivatePerson: "Reactivate account",
+  suspendPersonTitle: "Suspend {email}",
+  suspendPersonBody:
+    "They are signed out everywhere at once and cannot sign in to the Workspace or the Guest Portal until an administrator reactivates them. Their Organizations, roles and Stays are kept unchanged.",
+  reactivatePersonTitle: "Reactivate {email}",
+  reactivatePersonBody:
+    "They can sign in again and reach everything their memberships already gave them. Nothing else changes.",
+  suspendPersonDone:
+    "{email} is suspended. {sessions, plural, =0 {They had no open sessions.} one {# session ended.} other {# sessions ended.}}",
+  reactivatePersonDone: "{email} is active again and can sign in.",
+  suspendSelfNote:
+    "This is your own account. Another platform administrator has to suspend it.",
+  suspendArchivedNote:
+    "This account is archived and cannot be suspended or reactivated here.",
 
   outboxTitle: "Dead letters",
   outboxSummary:
@@ -368,6 +386,8 @@ const en = {
     organization_reactivated: "Organization reactivated",
     subscription_updated: "Subscription or modules changed",
     user_mfa_reset: "Second factor reset",
+    user_suspended: "Account suspended",
+    user_reactivated: "Account reactivated",
     outbox_dead_letter_replayed: "Dead letter replayed",
     operator_bootstrapped: "Operator added",
   },
@@ -696,6 +716,24 @@ const tr: Messages = {
   resetSelfNote:
     "Bu sizin kendi hesabınız. Başka bir yöneticinin sıfırlaması gerekir.",
   resetNotYourRole: "Rolünüz kişileri arayabilir ama bir şeyi sıfırlayamaz.",
+  personActive: "Etkin",
+  personSuspended: "Askıda",
+  personArchived: "Arşivlendi",
+  suspendPerson: "Hesabı askıya al",
+  reactivatePerson: "Hesabı yeniden etkinleştir",
+  suspendPersonTitle: "{email} hesabını askıya al",
+  suspendPersonBody:
+    "Her yerde hemen oturumu kapatılır ve bir yönetici yeniden etkinleştirene kadar Çalışma Alanı'na ya da Misafir Portalı'na giriş yapamaz. Kuruluşları, rolleri ve konaklamaları olduğu gibi kalır.",
+  reactivatePersonTitle: "{email} hesabını yeniden etkinleştir",
+  reactivatePersonBody:
+    "Yeniden giriş yapabilir ve üyeliklerinin zaten verdiği her şeye erişir. Başka hiçbir şey değişmez.",
+  suspendPersonDone:
+    "{email} askıya alındı. {sessions, plural, =0 {Açık oturumu yoktu.} other {# oturum sonlandırıldı.}}",
+  reactivatePersonDone: "{email} yeniden etkin ve giriş yapabilir.",
+  suspendSelfNote:
+    "Bu sizin kendi hesabınız. Askıya almayı başka bir platform yöneticisi yapmalı.",
+  suspendArchivedNote:
+    "Bu hesap arşivlenmiş; burada askıya alınamaz ya da yeniden etkinleştirilemez.",
 
   outboxTitle: "Ölü mektuplar",
   outboxSummary:
@@ -740,6 +778,8 @@ const tr: Messages = {
     organization_reactivated: "Kuruluş yeniden etkinleştirildi",
     subscription_updated: "Abonelik ya da modüller değişti",
     user_mfa_reset: "İkinci faktör sıfırlandı",
+    user_suspended: "Hesap askıya alındı",
+    user_reactivated: "Hesap yeniden etkinleştirildi",
     outbox_dead_letter_replayed: "Ölü mektup yeniden oynatıldı",
     operator_bootstrapped: "Operatör eklendi",
   },
@@ -1055,6 +1095,22 @@ const ar: Messages = {
     "هذا مشغّل. لا يعيد تعيين العامل الثاني لمشغّل إلا مسؤول المنصة.",
   resetSelfNote: "هذا حسابك أنت. يجب أن يعيد مسؤول آخر تعيينه.",
   resetNotYourRole: "يمكن لدورك البحث عن الأشخاص دون إعادة تعيين أي شيء.",
+  personActive: "نشط",
+  personSuspended: "معلّق",
+  personArchived: "مؤرشف",
+  suspendPerson: "تعليق الحساب",
+  reactivatePerson: "إعادة تفعيل الحساب",
+  suspendPersonTitle: "تعليق {email}",
+  suspendPersonBody:
+    "يُسجَّل خروجه من كل مكان فورًا، ولا يستطيع الدخول إلى مساحة العمل أو بوابة الضيوف حتى يعيد مسؤول تفعيله. تبقى منشآته وأدواره وإقاماته كما هي.",
+  reactivatePersonTitle: "إعادة تفعيل {email}",
+  reactivatePersonBody:
+    "يستطيع تسجيل الدخول مجددًا والوصول إلى كل ما تمنحه له عضوياته أصلًا. لا يتغير شيء آخر.",
+  suspendPersonDone:
+    "عُلّق {email}. {sessions, plural, =0 {لم تكن لديه جلسات مفتوحة.} one {انتهت جلسة واحدة.} two {انتهت جلستان.} few {انتهت # جلسات.} many {انتهت # جلسة.} other {انتهت # جلسة.}}",
+  reactivatePersonDone: "{email} نشط مجددًا ويستطيع تسجيل الدخول.",
+  suspendSelfNote: "هذا حسابك أنت. يجب أن يعلّقه مسؤول منصة آخر.",
+  suspendArchivedNote: "هذا الحساب مؤرشف، ولا يمكن تعليقه أو إعادة تفعيله هنا.",
 
   outboxTitle: "الرسائل الميتة",
   outboxSummary:
@@ -1100,6 +1156,8 @@ const ar: Messages = {
     organization_reactivated: "أُعيد تفعيل منشأة",
     subscription_updated: "تغيّر اشتراك أو وحدات",
     user_mfa_reset: "أُعيد تعيين العامل الثاني",
+    user_suspended: "عُلّق حساب",
+    user_reactivated: "أُعيد تفعيل حساب",
     outbox_dead_letter_replayed: "أُعيد تشغيل رسالة ميتة",
     operator_bootstrapped: "أُضيف مشغّل",
   },

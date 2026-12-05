@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { isSupportedLocale, localizeHref } from "@ranza/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { currentViewer } from "../../../server/viewer";
+import { sessionViewer } from "../../../server/viewer";
 import { PortalAuthFrame } from "../auth-frame";
 import { SignInForm } from "./sign-in-form";
 
@@ -39,7 +39,8 @@ export default async function SignInPage({
   setRequestLocale(locale);
 
   const stay = localizeHref(locale, "stay");
-  if (await currentViewer()) redirect(stay);
+  // A suspended person is signed in too, and is sent on to be told so.
+  if (await sessionViewer()) redirect(stay);
 
   const t = await getTranslations();
   const { reset } = await searchParams;

@@ -6,10 +6,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const invitationLink = vi.fn();
+const invitationEmailMatches = vi.fn();
 const handler = vi.fn();
 
 vi.mock("../../apps/guest-portal/src/server/portal-invitation", () => ({
   invitationLink,
+  invitationEmailMatches,
 }));
 vi.mock("../../apps/guest-portal/src/server/composition", () => ({
   getComposition: () => ({ auth: { handler } }),
@@ -40,6 +42,8 @@ function request(
 
 beforeEach(() => {
   invitationLink.mockReset();
+  invitationEmailMatches.mockReset();
+  invitationEmailMatches.mockResolvedValue(true);
   handler.mockReset();
   handler.mockResolvedValue(new Response("{}", { status: 200 }));
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -78,6 +82,43 @@ describe("a pending link", () => {
   it("OA-DIFF-02: reads the link by the token it was given", async () => {
     await POST(request(BODY));
     expect(invitationLink).toHaveBeenCalledWith(BODY.token);
+  });
+});
+
+describe("the address registered through a pending link", () => {
+  beforeEach(() => invitationLink.mockResolvedValue({ state: "pending" }));
+
+  it("OA-S2-17: an address that is not the Guest's is 403 EMAIL_MISMATCH, and Better Auth is not asked", async () => {
+    invitationEmailMatches.mockResolvedValue(false);
+    const response = await POST(request(BODY, { origin: ORIGIN }));
+    expect(response.status).toBe(403);
+    const answer = await response.text();
+    expect(JSON.parse(answer)).toEqual({ code: "EMAIL_MISMATCH" });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("OA-S2-17: the refusal names no address, neither the one typed nor the one on file", async () => {
+    invitationEmailMatches.mockResolvedValue(false);
+    const answer = await (await POST(request(BODY))).text();
+    expect(answer).not.toContain("@");
+  });
+
+  it("OA-S2-17: the address is asked about trimmed, with the token, and forwarded trimmed", async () => {
+    await POST(request({ ...BODY, email: "  Zeynep@Example.test \t" }));
+    expect(invitationEmailMatches).toHaveBeenCalledWith(
+      BODY.token,
+      "Zeynep@Example.test",
+    );
+    const forwarded = handler.mock.calls[0]![0] as Request;
+    expect(((await forwarded.json()) as { email: string }).email).toBe(
+      "Zeynep@Example.test",
+    );
+  });
+
+  it("OA-S2-17: a link that is not pending is refused before the address is asked about", async () => {
+    invitationLink.mockResolvedValue({ state: "expired" });
+    await POST(request(BODY));
+    expect(invitationEmailMatches).not.toHaveBeenCalled();
   });
 });
 

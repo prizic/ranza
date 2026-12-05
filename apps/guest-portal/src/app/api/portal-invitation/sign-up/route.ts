@@ -1,4 +1,7 @@
-import { invitationLink } from "../../../../server/portal-invitation";
+import {
+  invitationEmailMatches,
+  invitationLink,
+} from "../../../../server/portal-invitation";
 import { getComposition } from "../../../../server/composition";
 import { siteOrigin } from "../../../../server/site-origin";
 
@@ -16,6 +19,13 @@ import { siteOrigin } from "../../../../server/site-origin";
  * the shared rate limit — reaches the form exactly as the open route's did, and
  * the form keeps reading it the way it always has. The rate limit counts this
  * request by the same path, so a token cannot be tried faster than a password.
+ *
+ * The address must be the Guest's own when the desk recorded one (OA-S2-17):
+ * otherwise whoever holds the link could register the Guest's address before
+ * the Guest does, or an address of their own in the Guest's place. A mismatch
+ * is refused with EMAIL_MISMATCH before Better Auth hears of it, and the answer
+ * never names the right address. The comparison is the database's, trimmed and
+ * without regard to case; a Guest with no address on file may use any.
  *
  * The same two guards as `accept`: a body that is JSON, which a cross-site form
  * cannot send without a preflight, and an `Origin` that is this site.
@@ -64,6 +74,11 @@ export async function POST(request: Request): Promise<Response> {
     if (!link || link.state !== "pending") {
       return Response.json({ code: "INVITATION_NOT_OPEN" }, { status: 410 });
     }
+    const email = body.email.trim();
+    if (!(await invitationEmailMatches(body.token, email))) {
+      console.warn("portal_invitation.sign_up_email_mismatch");
+      return Response.json({ code: "EMAIL_MISMATCH" }, { status: 403 });
+    }
 
     const headers = new Headers(request.headers);
     headers.set("content-type", "application/json");
@@ -75,7 +90,7 @@ export async function POST(request: Request): Promise<Response> {
         headers,
         body: JSON.stringify({
           name: body.name,
-          email: body.email,
+          email,
           password: body.password,
         }),
       }),

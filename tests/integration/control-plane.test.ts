@@ -45,10 +45,11 @@ const controlPlaneDb = createPrismaClient(controlPlaneUrl);
 const tenantDb = createPrismaClient(process.env.DATABASE_URL!);
 const authDb = createPrismaClient(process.env.AUTH_DATABASE_URL!);
 const controlPlane = createControlPlaneModule({ db: controlPlaneDb });
-const { auth, linkRanzaUser, linkInvitedUser } = createAuthModule({
-  db: authDb,
-  secret: SECRET,
-});
+const { auth, linkRanzaUser, linkInvitedUser, accountStatus } =
+  createAuthModule({
+    db: authDb,
+    secret: SECRET,
+  });
 
 const sha256 = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -485,6 +486,93 @@ describe("a second factor, reset", () => {
     });
     expect(trail.total).toBe(1);
     expect(trail.records[0]!.targetId).toBe(userId);
+  });
+
+  it("OA-S1-24: a suspension ends every session at once, a new sign-in is told it is suspended, and a reactivation restores it", async () => {
+    const suspendedEmail = `suspended-${RUN}@hotel.test`;
+    jar = {};
+    const signUp = await post("/sign-up/email", {
+      email: suspendedEmail,
+      password: PASSWORD,
+      name: "Suspended Person",
+    });
+    expect(signUp.status).toBe(200);
+    const accountId = String((signUp.body?.user as { id: string }).id);
+    const userId = await linkRanzaUser({
+      subject: accountId,
+      email: suspendedEmail,
+    });
+    const signedIn = { ...jar };
+    expect(await sessionFor(signedIn)).not.toBeNull();
+
+    expect(
+      await refusal(() =>
+        controlPlane.setUserStatus(support, {
+          targetUserId: userId,
+          status: "suspended",
+          reason: "support may not suspend anybody",
+        }),
+      ),
+    ).toBe("role_not_permitted");
+
+    const suspended = await controlPlane.setUserStatus(admin, {
+      targetUserId: userId,
+      status: "suspended",
+      reason: "reported compromised by their Organization, integration test",
+    });
+    expect(suspended).toEqual({
+      userId,
+      status: "suspended",
+      sessionsRevoked: 1,
+    });
+    // The cookie they still hold is dead, not merely ignored.
+    expect(await sessionFor(signedIn)).toBeNull();
+    expect(await accountStatus(userId)).toBe("suspended");
+
+    // Better Auth knows nothing of the suspension and signs them in again;
+    // the hosts read the status and hold them on the suspended screen.
+    jar = {};
+    expect(
+      (
+        await post("/sign-in/email", {
+          email: suspendedEmail,
+          password: PASSWORD,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await accountStatus(userId)).toBe("suspended");
+
+    expect(
+      await refusal(() =>
+        controlPlane.setUserStatus(admin, {
+          targetUserId: admin,
+          status: "suspended",
+          reason: "suspending my own account",
+        }),
+      ),
+    ).toBe("conflict");
+
+    const reactivated = await controlPlane.setUserStatus(admin, {
+      targetUserId: userId,
+      status: "active",
+      reason: "Organization confirmed the account is theirs again",
+    });
+    expect(reactivated).toEqual({
+      userId,
+      status: "active",
+      sessionsRevoked: 0,
+    });
+    expect(await accountStatus(userId)).toBe("active");
+
+    const trail = await controlPlane.listAuditRecords(readonly, {
+      operatorUserId: admin,
+    });
+    expect(
+      trail.records
+        .filter((record) => record.targetId === userId)
+        .map((record) => record.action)
+        .sort(),
+    ).toEqual(["user.reactivated", "user.suspended"]);
   });
 
   it("will not let an operator reset their own", async () => {

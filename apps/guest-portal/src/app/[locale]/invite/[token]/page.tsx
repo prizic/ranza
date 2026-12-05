@@ -104,7 +104,7 @@ export default async function InvitePage({
       }
     >
       <InviteForm
-        guestEmail={link.guestEmail}
+        guestEmailOnFile={link.guestEmailOnFile}
         guestName={link.guestName}
         signedInAs={viewer ? viewer.email : null}
         signInHref={localizeHref(locale, "sign-in")}

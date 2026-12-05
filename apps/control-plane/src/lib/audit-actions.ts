@@ -10,6 +10,8 @@ export const AUDIT_ACTION_KEYS = {
   "organization.reactivated": "auditActions.organization_reactivated",
   "subscription.updated": "auditActions.subscription_updated",
   "user.mfa_reset": "auditActions.user_mfa_reset",
+  "user.suspended": "auditActions.user_suspended",
+  "user.reactivated": "auditActions.user_reactivated",
   "outbox.dead_letter_replayed": "auditActions.outbox_dead_letter_replayed",
   "operator.bootstrapped": "auditActions.operator_bootstrapped",
 } as const;

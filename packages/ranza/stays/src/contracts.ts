@@ -166,8 +166,12 @@ export interface PortalLink {
   state: "pending" | "expired" | "revoked" | "accepted";
   organizationName: string;
   guestName: string;
-  /** The address the desk typed; a suggestion, never a requirement. */
-  guestEmail: string | null;
+  /**
+   * Whether the desk recorded an address for the Guest. The address itself is
+   * never given to the holder of a link (OA-S2-17): it is the one a stranger
+   * holding the link would need to register as the Guest.
+   */
+  guestEmailOnFile: boolean;
 }
 
 /** Why a link did not work, or that it did (GP-S3-03 to GP-S3-07). */

@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const invite = vi.fn();
 const withdraw = vi.fn();
 const link = vi.fn();
-const organizationOf = vi.fn();
+const invitationRecipient = vi.fn();
 const sendPortalMail = vi.fn();
 let portalHost: string | null = "https://portal.example";
 
@@ -22,7 +22,7 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
 }));
 vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
   getComposition: () => ({
-    stays: { invite, withdraw, link, organizationOf },
+    stays: { invite, withdraw, link, invitationRecipient },
     invitationMail: { portal: sendPortalMail },
   }),
   portalOrigin: () => portalHost,
@@ -46,7 +46,7 @@ afterEach(() => {
   invite.mockReset();
   withdraw.mockReset();
   link.mockReset();
-  organizationOf.mockReset();
+  invitationRecipient.mockReset();
   sendPortalMail.mockReset();
 });
 
@@ -59,9 +59,14 @@ const ISSUED = {
 
 function theGuestIs(email: string | null) {
   invite.mockResolvedValue(ISSUED);
-  organizationOf.mockResolvedValue(ORGANIZATION);
-  link.mockResolvedValue({
+  // The address comes from the desk's own read, never from what the link's
+  // holder reads, which no longer carries it (OA-S2-17).
+  invitationRecipient.mockResolvedValue({
+    organizationId: ORGANIZATION,
     guestEmail: email,
+  });
+  link.mockResolvedValue({
+    guestEmailOnFile: email !== null,
     guestName: "Elif",
     organizationName: "Yurt",
   });

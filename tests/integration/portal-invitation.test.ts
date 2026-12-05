@@ -246,10 +246,18 @@ describe("the desk invites a student from their booking", () => {
       standing: "waiting",
       expiresAt: issued.expiresAt,
     });
-    expect(await stays.link(issued.token)).toEqual({
+    // OA-S2-17: what the holder of a link reads says that an address is on
+    // file and never what it is; the desk reads it in its own context.
+    const shown = await stays.link(issued.token);
+    expect(shown).toEqual({
       state: "pending",
       organizationName: "Portal Invitation Organization",
       guestName: "Zeynep Öğrenci",
+      guestEmailOnFile: true,
+    });
+    expect(JSON.stringify(shown)).not.toContain(email);
+    expect(await stays.invitationRecipient(DESK, booking)).toEqual({
+      organizationId: ORG,
       guestEmail: email,
     });
   });
@@ -305,6 +313,65 @@ describe("the desk invites a student from their booking", () => {
     await expect(
       stays.invite(NO_PORTAL_MANAGER, booking),
     ).rejects.toMatchObject({ reason: "not_allowed" });
+  });
+});
+
+describe("the address a link may register (OA-S2-17)", () => {
+  it("OA-S2-17: only the Guest's recorded address, trimmed and in any case, may be registered", async () => {
+    const { booking, email } = await registerStudent(
+      PROPERTY,
+      ORG,
+      "Room 209",
+      false,
+    );
+    const { token } = await stays.invite(DESK, booking);
+
+    expect(await stays.signUpEmailMatches(token, email)).toBe(true);
+    expect(
+      await stays.signUpEmailMatches(token, `  ${email.toUpperCase()}  `),
+    ).toBe(true);
+    expect(
+      await stays.signUpEmailMatches(token, "a-stranger@example.test"),
+    ).toBe(false);
+    expect(await stays.signUpEmailMatches(token, "")).toBe(false);
+  });
+
+  it("OA-S2-17: a Guest with no address on file may register any, and the link says none is on file", async () => {
+    const { booking, guest } = await registerStudent(
+      PROPERTY,
+      ORG,
+      "Room 210",
+      false,
+    );
+    await owner.$executeRawUnsafe(
+      "update public.guests set email = null where id = $1::uuid",
+      guest,
+    );
+    const { token } = await stays.invite(DESK, booking);
+
+    expect((await stays.link(token))?.guestEmailOnFile).toBe(false);
+    expect(await stays.signUpEmailMatches(token, "whoever@example.test")).toBe(
+      true,
+    );
+    expect(await stays.invitationRecipient(DESK, booking)).toEqual({
+      organizationId: ORG,
+      guestEmail: null,
+    });
+  });
+
+  it("OA-S2-17: a withdrawn or unknown link answers no, even for the Guest's own address", async () => {
+    const { booking, email } = await registerStudent(
+      PROPERTY,
+      ORG,
+      "Room 211",
+      false,
+    );
+    const first = await stays.invite(DESK, booking);
+    await stays.invite(DESK, booking);
+
+    expect(await stays.signUpEmailMatches(first.token, email)).toBe(false);
+    expect(await stays.signUpEmailMatches("x".repeat(43), email)).toBe(false);
+    expect(await stays.signUpEmailMatches("not-a-token", email)).toBe(false);
   });
 });
 

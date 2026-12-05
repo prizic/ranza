@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { AUDIT_ACTION_KEYS } from "../../apps/control-plane/src/lib/audit-actions";
+import { OPERATOR_ROLES, mayDo } from "../../packages/ranza/control-plane/src";
 import { messages } from "../../apps/control-plane/src/messages";
 import {
   first,
@@ -95,5 +96,13 @@ describe("a list's query string", () => {
   it("leaves out what is empty", () => {
     expect(queryString({ q: "", status: undefined })).toBe("");
     expect(queryString({ q: "a b", page: 2 })).toBe("?q=a+b&page=2");
+  });
+});
+
+describe("who may suspend a person", () => {
+  it("OA-S1-24: a platform administrator, and no other role is offered it", () => {
+    expect(
+      OPERATOR_ROLES.filter((role) => mayDo(role, "setUserStatus")),
+    ).toEqual(["platform_admin"]);
   });
 });

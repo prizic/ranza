@@ -5,6 +5,7 @@ import {
   replayDeadLetter,
   resetUserMfa,
   setOrganizationStatus,
+  setUserStatus,
   updateSubscription,
   type CreateOrganizationRequest,
 } from "../../../server/operator-actions";
@@ -39,6 +40,12 @@ export async function resetUserMfaAction(
   request: Parameters<typeof resetUserMfa>[0],
 ) {
   return resetUserMfa(request);
+}
+
+export async function setUserStatusAction(
+  request: Parameters<typeof setUserStatus>[0],
+) {
+  return setUserStatus(request);
 }
 
 export async function replayDeadLetterAction(

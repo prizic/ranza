@@ -144,6 +144,9 @@ export interface Messages {
   /** Under the sign-in button: who can help with a password nobody can reset by email. */
   signInHelp: string;
   forgotPassword: string;
+  /** The screen a suspended account is held on (OA-S1-24). */
+  suspendedTitle: string;
+  suspendedSummary: string;
   forgotTitle: string;
   forgotSummary: string;
   forgotSubmit: string;
@@ -4708,6 +4711,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInHelp:
       "Parolanızı mı unuttunuz ya da giriş yapamıyor musunuz? Prizic desteğiyle iletişime geçin.",
     forgotPassword: "Parolamı unuttum",
+    suspendedTitle: "Hesabınız askıya alındı",
+    suspendedSummary:
+      "Bir Prizic yöneticisi bu hesabı askıya aldı, bu yüzden şu anda hiçbir şeye erişemiyorsunuz. Bunun bir hata olduğunu düşünüyorsanız kuruluşunuzla ya da Prizic destek ekibiyle iletişime geçin.",
     forgotTitle: "Parolanızı sıfırlayın",
     forgotSummary:
       "Oturum açtığınız e-posta adresini girin. Bir hesaba aitse, yeni parola seçmeniz için bir bağlantı göndeririz.",
@@ -10073,6 +10079,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInHelp:
       "Forgot your password, or can't sign in? Contact Prizic support.",
     forgotPassword: "Forgot password?",
+    suspendedTitle: "Your account is suspended",
+    suspendedSummary:
+      "A Prizic administrator has suspended this account, so it cannot reach anything at the moment. If you think this is a mistake, contact your Organization or Prizic support.",
     forgotTitle: "Reset your password",
     forgotSummary:
       "Enter the email address you sign in with. If it belongs to an account, we will send a link to choose a new password.",
@@ -15445,6 +15454,9 @@ export const messages: Record<SupportedLocale, Messages> = {
     signInUnavailable: "تسجيل الدخول لا يعمل الآن. حاول مرة أخرى بعد قليل.",
     signInHelp: "نسيت كلمة المرور أو لا تستطيع الدخول؟ تواصل مع دعم Prizic.",
     forgotPassword: "نسيت كلمة المرور؟",
+    suspendedTitle: "حسابك معلّق",
+    suspendedSummary:
+      "علّق أحد مسؤولي Prizic هذا الحساب، لذا لا يمكنه الوصول إلى أي شيء حاليًا. إن كنت تظن أن هذا خطأ، فتواصل مع منشأتك أو مع دعم Prizic.",
     forgotTitle: "إعادة تعيين كلمة المرور",
     forgotSummary:
       "أدخل البريد الإلكتروني الذي تسجّل به الدخول. إذا كان مرتبطًا بحساب، سنرسل إليك رابطًا لاختيار كلمة مرور جديدة.",

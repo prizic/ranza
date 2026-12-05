@@ -19,6 +19,7 @@ export const ROLES_THAT_MAY = {
   setOrganizationStatus: ["platform_admin", "billing_admin"],
   updateSubscription: ["platform_admin", "billing_admin"],
   resetMfa: ["platform_admin", "support_agent"],
+  setUserStatus: ["platform_admin"],
   replayDeadLetter: ["platform_admin", "support_agent"],
 } as const satisfies Record<string, readonly OperatorRole[]>;
 
@@ -199,6 +200,16 @@ export interface SupportedUser {
   hasLogin: boolean;
   twoFactorEnabled: boolean;
   isOperator: boolean;
+}
+
+/** What a platform administrator can set a person's account to (OA-S1-24). */
+export type UserStatus = "active" | "suspended";
+
+export interface UserStatusChange {
+  userId: string;
+  status: UserStatus;
+  /** How many sessions ended with a suspension; none for a reactivation. */
+  sessionsRevoked: number;
 }
 
 export interface MfaReset {

@@ -36,21 +36,37 @@ export interface Viewer {
   email: string;
   /** What the account menu calls them; never the whole address. */
   name: string;
+  /**
+   * Whether a platform administrator has suspended this person (OA-S1-24).
+   * Only `sessionViewer` hands such a viewer out.
+   */
+  suspended: boolean;
 }
 
 /**
- * Resolves the request's session to a Ranza user, or null when there is none.
+ * Resolves the request's session to a Ranza user, or null when there is none
+ * or the person is suspended: to every read and route, a suspended person is
+ * nobody, as they already are to every policy (OA-S1-15).
+ */
+export const currentViewer = cache(async (): Promise<Viewer | null> => {
+  const viewer = await sessionViewer();
+  return viewer && !viewer.suspended ? viewer : null;
+});
+
+/**
+ * The session's person whether or not they are suspended: what the pages that
+ * decide where to send them need, and nothing else should.
  *
  * `cache` scopes the result to one request, so a layout and the page beneath it
  * validate the session once between them.
  */
-export const currentViewer = cache(async (): Promise<Viewer | null> => {
+export const sessionViewer = cache(async (): Promise<Viewer | null> => {
   // Read first, and before anything else touches the composition: this is what
   // marks every page below as request-scoped, so none of them is prerendered
   // with somebody else's session or with no session at all.
   const requestHeaders = await headers();
 
-  const { auth, linkRanzaUser } = getComposition();
+  const { auth, linkRanzaUser, accountStatus } = getComposition();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
 
@@ -61,17 +77,24 @@ export const currentViewer = cache(async (): Promise<Viewer | null> => {
     subject: session.user.id,
     email: session.user.email,
   });
+  const suspended = (await accountStatus(userId)) === "suspended";
+  if (suspended) console.warn("auth.account_suspended", { userId });
   return {
     userId,
     email: session.user.email,
     name: displayName(session.user.name, session.user.email),
+    suspended,
   };
 });
 
-/** Sends an unauthenticated visitor to sign in rather than to an empty page. */
+/**
+ * Sends an unauthenticated visitor to sign in rather than to an empty page,
+ * and a suspended one to the screen that says so (OA-S1-24).
+ */
 export async function requireViewer(locale: SupportedLocale): Promise<Viewer> {
-  const viewer = await currentViewer();
+  const viewer = await sessionViewer();
   if (!viewer) redirect(localizeHref(locale, "sign-in"));
+  if (viewer.suspended) redirect(localizeHref(locale, "suspended"));
   return viewer;
 }
 

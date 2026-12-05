@@ -177,26 +177,34 @@ export function createPortalInvitations(deps: { db: PrismaClient }) {
   }
 
   /**
-   * The Organization a booking belongs to, as the viewer is allowed to see it.
-   * Null when the booking is not visible to them. Asked so the email that goes
-   * with a link is queued under the Organization the Guest belongs to, which is
-   * what the queue's own policy checks the sender against.
+   * Where the email that goes with a link is sent: the Organization the
+   * booking belongs to and its Guest's recorded address, as the desk user is
+   * allowed to see them. Null when the booking is not visible to them.
+   *
+   * Read in the desk user's own request context, because the address is the
+   * one thing the link-holder's read no longer returns (OA-S2-17), and the
+   * email is queued under the Organization the queue's policy checks the
+   * sender against.
    */
-  async function organizationOf(
+  async function invitationRecipient(
     userId: string,
     reservationId: string,
-  ): Promise<string | null> {
+  ): Promise<{ organizationId: string; guestEmail: string | null } | null> {
     const rows = await withOrganizationContext(
       deps.db,
       { userId },
       (tx) =>
-        tx.$queryRaw<{ organizationId: string }[]>`
-          select organization_id as "organizationId"
-            from public.reservations
-           where id = ${reservationId}::uuid
+        tx.$queryRaw<{ organizationId: string; guestEmail: string | null }[]>`
+          select booking.organization_id as "organizationId",
+                 nullif(btrim(coalesce(guest.email, '')), '') as "guestEmail"
+            from public.reservations as booking
+            left join public.guests as guest
+              on guest.id = booking.guest_id
+             and guest.organization_id = booking.organization_id
+           where booking.id = ${reservationId}::uuid
         `,
     );
-    return rows[0]?.organizationId ?? null;
+    return rows[0] ?? null;
   }
 
   /** Withdraws the live link of a booking's Guest. False when there was none. */
@@ -237,16 +245,34 @@ export function createPortalInvitations(deps: { db: PrismaClient }) {
         state: PortalLink["state"];
         organizationName: string;
         guestName: string;
-        guestEmail: string | null;
+        guestEmailOnFile: boolean;
       }[]
     >`
       select state,
-             organization_name as "organizationName",
-             guest_name        as "guestName",
-             guest_email       as "guestEmail"
+             organization_name   as "organizationName",
+             guest_name          as "guestName",
+             guest_email_on_file as "guestEmailOnFile"
         from app.portal_invitation_state(${digest(token)})
     `;
     return rows[0] ?? null;
+  }
+
+  /**
+   * Whether an address may be registered through a link: the link is live and
+   * the address is the Guest's on file, compared trimmed and without regard to
+   * case, or the Guest has none on file (OA-S2-17). False for a link that
+   * cannot be used. Runs without a request context, as `link` does.
+   */
+  async function signUpEmailMatches(
+    token: string,
+    email: string,
+  ): Promise<boolean> {
+    if (!TOKEN_SHAPE.test(token)) return false;
+    const rows = await deps.db.$queryRaw<{ matches: boolean }[]>`
+      select app.portal_invitation_matches_email(${digest(token)}, ${email})
+               as "matches"
+    `;
+    return rows[0]?.matches === true;
   }
 
   /**
@@ -276,5 +302,13 @@ export function createPortalInvitations(deps: { db: PrismaClient }) {
     return result;
   }
 
-  return { overview, invite, withdraw, link, accept, organizationOf };
+  return {
+    overview,
+    invite,
+    withdraw,
+    link,
+    signUpEmailMatches,
+    accept,
+    invitationRecipient,
+  };
 }

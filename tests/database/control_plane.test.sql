@@ -17,7 +17,7 @@
 -- Every assertion here was checked by breaking the thing it asserts (the list
 -- is in docs/features/control-plane/sabotage.md) and confirming it went red.
 begin;
-select plan(145);
+select plan(164);
 
 -- The suite runs on a database that may already hold operator history (a
 -- developer's, or the hosted one), so what it asserts about the audit trail is
@@ -172,8 +172,9 @@ select set_eq(
            ('create_organization_and_property'), ('set_organization_status'),
            ('update_subscription_and_entitlements'),
            ('lookup_user_for_support'), ('reset_user_mfa'),
-           ('list_dead_letters'), ('replay_dead_letter')$$,
-  'the functions it may call are exactly the twelve named, so a thirteenth left at the PUBLIC default fails here');
+           ('list_dead_letters'), ('replay_dead_letter'),
+           ('set_user_status')$$,
+  'the functions it may call are exactly the thirteen named, so a fourteenth left at the PUBLIC default fails here');
 
 select is_empty(
   $$select p.oid::regprocedure
@@ -784,6 +785,97 @@ select is(
      control_plane.get_platform_health('c0000004-0000-4000-8000-000000000004') -> 'recent_actions')),
   5, 'and shows the five most recent actions');
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- 14. Suspending a person (OA-S1-24, ADR 0088)
+-- ---------------------------------------------------------------------------
+
+insert into public.users (id, email, status) values
+  ('c000000e-0000-4000-8000-00000000000e', 'cp-archived@hotel.test', 'archived');
+insert into public.auth_session (id, "expiresAt", token, "userId") values
+  ('cp-s5', now() + interval '1 day', 'cp-token-5', 'cp-acc-bystander'),
+  ('cp-s6', now() + interval '1 day', 'cp-token-6', 'cp-acc-nomfa');
+
+select is_empty(
+  $$select 1 from pg_proc as p
+      join pg_namespace as n on n.oid = p.pronamespace
+     where n.nspname = 'control_plane' and p.proname = 'set_user_status'
+       and (has_function_privilege('ranza_app', p.oid, 'execute')
+            or has_function_privilege('ranza_auth', p.oid, 'execute'))$$,
+  'OA-S1-24: suspending a person is the Control Plane''s alone, not the Workspace''s or the sign-in''s');
+
+set local role ranza_control_plane;
+select throws_ok($$select * from control_plane.set_user_status('c0000002-0000-4000-8000-000000000002', 'c000000c-0000-4000-8000-00000000000c', 'suspended', 'support suspending someone')$$,
+  'CP002', NULL, 'OA-S1-24: a support agent cannot suspend a person');
+select throws_ok($$select * from control_plane.set_user_status('c0000005-0000-4000-8000-000000000005', 'c000000c-0000-4000-8000-00000000000c', 'suspended', 'a suspended admin trying')$$,
+  'CP001', NULL, 'OA-S1-24: nor can a platform_admin who is suspended');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c000000c-0000-4000-8000-00000000000c', 'suspended', 'oops')$$,
+  'CP003', NULL, 'OA-S1-24: a suspension needs a reason');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c000000c-0000-4000-8000-00000000000c', 'archived', 'archiving through the wrong door')$$,
+  'CP005', NULL, 'OA-S1-24: a status is active or suspended, nothing else');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c0000001-0000-4000-8000-000000000001', 'suspended', 'suspending my own account')$$,
+  'CP006', NULL, 'OA-S1-24: nobody suspends themselves, so the last administrator cannot lock everyone out');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c0000000-0000-4000-8000-0000000000ff', 'suspended', 'nobody by that id')$$,
+  'CP004', NULL, 'OA-S1-24: an id that is nobody is not found');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c000000e-0000-4000-8000-00000000000e', 'suspended', 'suspending an archived person')$$,
+  'CP006', NULL, 'OA-S1-24: an archived person is neither suspended nor reactivated');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c0000006-0000-4000-8000-000000000006', 'suspended', 'suspending them again')$$,
+  'CP006', NULL, 'OA-S1-24: suspending a person already suspended is refused, so the trail holds no act that did nothing');
+
+select results_eq(
+  $$select new_status, sessions_revoked from control_plane.set_user_status(
+      'c0000001-0000-4000-8000-000000000001',
+      'c000000c-0000-4000-8000-00000000000c',
+      'suspended',
+      'account reported compromised by the Organization owner, ticket 9211',
+      'req-suspend')$$,
+  $$values ('suspended'::text, 2)$$,
+  'OA-S1-24: a platform_admin suspends a person, and is told how many sessions ended');
+reset role;
+
+select is(
+  (select status from public.users where id = 'c000000c-0000-4000-8000-00000000000c'),
+  'suspended', 'OA-S1-24: the person is suspended, so every policy reads them as nobody (OA-S1-15)');
+select is(
+  (select count(*)::int from public.auth_session where "userId" = 'cp-acc-bystander'),
+  0, 'OA-S1-24: and every session they held is ended at once, not when it expires');
+select is(
+  (select count(*)::int from public.auth_session where "userId" = 'cp-acc-nomfa')
+  + (select count(*)::int from public.auth_user where id = 'cp-acc-bystander'),
+  2, 'OA-S1-24: while somebody else''s session stays, and their login is kept for a reactivation');
+select is(
+  (select action || '/' || target_type || '/' || (before_state ->> 'status') || '/'
+          || (after_state ->> 'status') || '/' || (after_state ->> 'sessions_revoked')
+     from control_plane.audit_records where request_id = 'req-suspend'),
+  'user.suspended/user/active/suspended/2',
+  'OA-S1-24: the record says who was suspended, from what, and how many sessions ended');
+
+set local role ranza_control_plane;
+select results_eq(
+  $$select new_status, sessions_revoked from control_plane.set_user_status(
+      'c0000009-0000-4000-8000-000000000009',
+      'c000000c-0000-4000-8000-00000000000c',
+      'active',
+      'owner confirmed the account is theirs again, ticket 9211',
+      'req-reactivate')$$,
+  $$values ('active'::text, 0)$$,
+  'OA-S1-24: another platform_admin reactivates them');
+select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c000000c-0000-4000-8000-00000000000c', 'active', 'reactivating them twice')$$,
+  'CP006', NULL, 'OA-S1-24: and reactivating an active person is refused');
+reset role;
+
+select is(
+  (select status from public.users where id = 'c000000c-0000-4000-8000-00000000000c'),
+  'active', 'OA-S1-24: reactivated, the person reaches again what their memberships give');
+select is(
+  (select action || '/' || (before_state ->> 'status') || '/' || (after_state ->> 'status')
+     from control_plane.audit_records where request_id = 'req-reactivate'),
+  'user.reactivated/suspended/active', 'OA-S1-24: and that is recorded too');
+select is(
+  (select count(*)::int from control_plane.audit_records
+    where action in ('user.suspended', 'user.reactivated')
+      and target_id = 'c000000c-0000-4000-8000-00000000000c'),
+  2, 'OA-S1-24: the nine refusals left no record, and the two acts one each');
 
 select * from finish();
 rollback;

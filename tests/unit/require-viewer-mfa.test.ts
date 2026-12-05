@@ -1,6 +1,7 @@
 /**
  * An Owner without a second factor is refused everywhere but where they enrol
- * (OA-DIFF-01, ADR 0067).
+ * (OA-DIFF-01, ADR 0067), and a suspended person everywhere but the screen
+ * that says so (OA-S1-24, ADR 0088).
  *
  * The real `viewer.ts`, with Better Auth, the composition and Next's request
  * helpers replaced: what is under test is the decision the Workspace makes from
@@ -23,11 +24,13 @@ vi.mock("../../apps/operator-workspace/node_modules/next/navigation", () => ({
 
 const getSession = vi.fn();
 const holdsOwnerRole = vi.fn();
+const accountStatus = vi.fn();
 let requirePrivilegedMfa = true;
 vi.mock("../../apps/operator-workspace/src/server/composition", () => ({
   getComposition: () => ({
     auth: { api: { getSession } },
     linkRanzaUser: async () => "user-1",
+    accountStatus,
     core: { holdsOwnerRole },
     authPolicy: { requirePrivilegedMfa },
   }),
@@ -49,6 +52,8 @@ beforeEach(() => {
   requirePrivilegedMfa = true;
   getSession.mockReset();
   holdsOwnerRole.mockReset();
+  accountStatus.mockReset();
+  accountStatus.mockResolvedValue("active");
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
 });
 
@@ -147,6 +152,54 @@ describe("somebody who is not an Owner", () => {
     });
     expect(holdsOwnerRole).toHaveBeenCalledOnce();
     expect((await unauthenticatedResponse()).status).toBe(401);
+  });
+});
+
+describe("a suspended person", () => {
+  beforeEach(() => {
+    getSession.mockResolvedValue(session(true));
+    holdsOwnerRole.mockResolvedValue(false);
+    accountStatus.mockResolvedValue("suspended");
+  });
+
+  it("OA-S1-24: is sent to the suspended screen by every page that asks for a viewer", async () => {
+    const { requireViewer } = await freshRequest();
+    await expect(requireViewer("tr")).rejects.toThrow("redirect /tr/suspended");
+  });
+
+  it("OA-S1-24: including the enrolment page, which serves an unenrolled Owner", async () => {
+    getSession.mockResolvedValue(session(false));
+    holdsOwnerRole.mockResolvedValue(true);
+    const { requireEnrolingViewer } = await freshRequest();
+    await expect(requireEnrolingViewer("en")).rejects.toThrow(
+      "redirect /en/suspended",
+    );
+  });
+
+  it("OA-S1-24: is nobody to every read and every route, and answered 403 because they are signed in", async () => {
+    const { currentViewer, sessionViewer, unauthenticatedResponse } =
+      await freshRequest();
+    await expect(currentViewer()).resolves.toBeNull();
+    await expect(sessionViewer()).resolves.toMatchObject({ suspended: true });
+    expect((await unauthenticatedResponse()).status).toBe(403);
+  });
+
+  it("OA-S1-24: is recorded, with who and nothing else", async () => {
+    const { sessionViewer } = await freshRequest();
+    await sessionViewer();
+    expect(accountStatus).toHaveBeenCalledWith("user-1");
+    expect(console.warn).toHaveBeenCalledWith("auth.account_suspended", {
+      userId: "user-1",
+    });
+  });
+
+  it("OA-S1-24: is let in again once reactivated", async () => {
+    accountStatus.mockResolvedValue("active");
+    const { requireViewer, currentViewer } = await freshRequest();
+    await expect(requireViewer("en")).resolves.toMatchObject({
+      suspended: false,
+    });
+    await expect(currentViewer()).resolves.not.toBeNull();
   });
 });
 

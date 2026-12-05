@@ -64,24 +64,25 @@ async function emailLink(
 ): Promise<{ email: InvitationEmail; emailedTo: string | null }> {
   try {
     const { stays, invitationMail } = getComposition();
-    const [link, organizationId] = await Promise.all([
+    const [link, recipient] = await Promise.all([
       stays.link(issued.token),
-      stays.organizationOf(inviterId, reservationId),
+      stays.invitationRecipient(inviterId, reservationId),
     ]);
-    if (!link || !organizationId) {
+    if (!link || !recipient) {
       throw new Error("the invitation could not be read back to be emailed");
     }
-    if (!link.guestEmail) return { email: "no_recipient", emailedTo: null };
+    const { organizationId, guestEmail } = recipient;
+    if (!guestEmail) return { email: "no_recipient", emailedTo: null };
     await invitationMail.portal(inviterId, {
       organizationId,
       locale,
-      recipientEmail: link.guestEmail,
+      recipientEmail: guestEmail,
       recipientName: link.guestName,
       organizationName: link.organizationName,
       portalUrl: url,
       expiresAt: issued.expiresAt,
     });
-    return { email: "queued", emailedTo: link.guestEmail };
+    return { email: "queued", emailedTo: guestEmail };
   } catch (error: unknown) {
     console.error(
       "portal_invitation.email_failed",

@@ -36,6 +36,7 @@ const TOKEN = "t".repeat(43);
 const STAY_HREF = "/en/stay";
 const SIGN_IN_HREF = "/en/sign-in";
 const PASSWORD = "correct-horse-battery-staple";
+const GUEST_EMAIL = "deniz@example.test";
 
 const fetchMock = vi.fn();
 let logged: ReturnType<typeof vi.spyOn>;
@@ -82,7 +83,7 @@ function show(
       messages={messages[locale] as never}
     >
       <InviteForm
-        guestEmail="deniz@example.test"
+        guestEmailOnFile
         guestName="Deniz Kaya"
         signedInAs={null}
         signInHref={SIGN_IN_HREF}
@@ -95,7 +96,16 @@ function show(
   return messages[locale];
 }
 
-function fillPassword(say: (typeof messages)["en"]) {
+/**
+ * Types what a Guest types: their own address, unless the test already typed
+ * another, since the desk's is never filled in for them (OA-S2-17), and a
+ * password.
+ */
+function fillCredentials(say: (typeof messages)["en"]) {
+  const address = screen.getByLabelText(say.email);
+  if ((address as HTMLInputElement).value === "") {
+    fireEvent.change(address, { target: { value: GUEST_EMAIL } });
+  }
   fireEvent.change(screen.getByLabelText(say.password, { exact: true }), {
     target: { value: PASSWORD },
   });
@@ -108,13 +118,13 @@ describe("the form behind a Guest's link", () => {
       .mockResolvedValueOnce(answer(200, { token: "session" }))
       .mockResolvedValueOnce(answer(200, { outcome: "accepted" }));
 
-    // The name and the address on file are filled in, and both are theirs to change.
+    // The name is filled in; the address on file is never shown (OA-S2-17).
     expect(screen.getByLabelText(say.invite.name)).toHaveValue("Deniz Kaya");
-    expect(screen.getByLabelText(say.email)).toHaveValue("deniz@example.test");
+    expect(screen.getByLabelText(say.email)).toHaveValue("");
     fireEvent.change(screen.getByLabelText(say.email), {
       target: { value: "  their.own@example.test " },
     });
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -136,6 +146,55 @@ describe("the form behind a Guest's link", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it("OA-S2-17: an address that is not the Guest's is said to be that, without naming the right one", async () => {
+    const say = show();
+    fetchMock.mockResolvedValueOnce(answer(403, { code: "EMAIL_MISMATCH" }));
+    fireEvent.change(screen.getByLabelText(say.email), {
+      target: { value: "someone.else@example.test" },
+    });
+    fillCredentials(say);
+    fireEvent.click(
+      screen.getByRole("button", { name: say.invite.createSubmit }),
+    );
+
+    expect(await screen.findByText(say.invite.emailMismatch)).toBeVisible();
+    expect(say.invite.emailMismatch).not.toContain("@");
+    expect(screen.getByLabelText(say.email)).toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    // Still making an account, and nothing was connected.
+    expect(
+      screen.getByRole("button", { name: say.invite.createSubmit }),
+    ).toBeVisible();
+    expect(paths()).toEqual(["/api/portal-invitation/sign-up"]);
+    expect(logged).not.toHaveBeenCalled();
+  });
+
+  it("OA-S2-17: the hint says to use the address given to the desk only when one is on file", () => {
+    const say = show();
+    expect(screen.getByText(say.invite.emailHint)).toBeVisible();
+    cleanup();
+    show({ guestEmailOnFile: false });
+    expect(screen.queryByText(say.invite.emailHint)).toBeNull();
+  });
+
+  it.each(["tr", "ar"] as const)(
+    "OA-S2-17: the refusal of another address is worded in %s",
+    async (locale) => {
+      const say = show({}, locale);
+      fetchMock.mockResolvedValueOnce(answer(403, { code: "EMAIL_MISMATCH" }));
+      fireEvent.change(screen.getByLabelText(say.email), {
+        target: { value: "someone.else@example.test" },
+      });
+      fillCredentials(say);
+      fireEvent.click(
+        screen.getByRole("button", { name: say.invite.createSubmit }),
+      );
+      expect(await screen.findByText(say.invite.emailMismatch)).toBeVisible();
+    },
+  );
+
   it("GP-S3-12: signs in instead when they say they already have an account", async () => {
     const say = show();
     fetchMock
@@ -147,7 +206,7 @@ describe("the form behind a Guest's link", () => {
     );
     // No name to give for an account that exists.
     expect(screen.queryByLabelText(say.invite.name)).toBeNull();
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.signInSubmit }),
     );
@@ -174,7 +233,7 @@ describe("the form behind a Guest's link", () => {
     fireEvent.change(screen.getByLabelText(say.email), {
       target: { value: "has.account@example.test" },
     });
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -196,7 +255,7 @@ describe("the form behind a Guest's link", () => {
       answer(410, { code: "INVITATION_NOT_OPEN" }),
     );
 
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -227,7 +286,7 @@ describe("the form behind a Guest's link", () => {
       }),
     );
 
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -240,7 +299,7 @@ describe("the form behind a Guest's link", () => {
     const say = show();
     fetchMock.mockResolvedValueOnce(answer(429, { message: "Too many" }));
 
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -253,7 +312,7 @@ describe("the form behind a Guest's link", () => {
     const say = show();
     fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
 
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );
@@ -273,7 +332,7 @@ describe("the form behind a Guest's link", () => {
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.haveAccount }),
     );
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.signInSubmit }),
     );
@@ -293,7 +352,7 @@ describe("the form behind a Guest's link", () => {
       .mockResolvedValueOnce(answer(500))
       .mockResolvedValueOnce(answer(200, { outcome: "accepted" }));
 
-    fillPassword(say);
+    fillCredentials(say);
     fireEvent.click(
       screen.getByRole("button", { name: say.invite.createSubmit }),
     );

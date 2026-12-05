@@ -292,6 +292,31 @@ export async function resetUserMfa(request: {
   );
 }
 
+export async function setUserStatus(request: {
+  userId: string;
+  status: string;
+  reason: string;
+}) {
+  const reason = trimmedReason(request.reason);
+  if (!reason) return failed("reason_required");
+  if (!UUID.test(request.userId)) return failed("invalid");
+  if (request.status !== "active" && request.status !== "suspended") {
+    return failed("invalid");
+  }
+  const status = request.status;
+  return acting(
+    status === "suspended" ? "user.suspended" : "user.reactivated",
+    async ({ userId, requestId, controlPlane }) => ({
+      ...(await controlPlane.setUserStatus(userId, {
+        targetUserId: request.userId,
+        status,
+        reason,
+        ...(requestId ? { requestId } : {}),
+      })),
+    }),
+  );
+}
+
 export async function replayDeadLetter(request: {
   eventId: string;
   reason: string;

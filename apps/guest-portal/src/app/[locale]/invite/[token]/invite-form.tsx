@@ -15,6 +15,7 @@ type Mode = "create" | "signin";
 type Failure =
   | "missing"
   | "mismatch"
+  | "emailMismatch"
   | "accountExists"
   | "tooShort"
   | "throttled"
@@ -32,6 +33,7 @@ const TOO_SHORT = new Set(["PASSWORD_TOO_SHORT", "PASSWORD_TOO_LONG"]);
 /** The words for each failure that is not the link's own refusal. */
 const FAILURE = {
   accountExists: "invite.accountExists",
+  emailMismatch: "invite.emailMismatch",
   failed: "invite.failed",
   mismatch: "signInFailed",
   missing: "invite.missing",
@@ -51,6 +53,9 @@ async function failureOf(response: Response | null): Promise<Failure> {
   if (response.status === 429) return "throttled";
   const body: unknown = await response.json().catch((error: unknown) => error);
   const code = codeOf(body);
+  // The invitation route's own refusal: the address is not the Guest's. Read
+  // by code and not by status, because a refused origin is a bare 403 too.
+  if (code === "EMAIL_MISMATCH") return "emailMismatch";
   if (code && ACCOUNT_EXISTS.has(code)) return "accountExists";
   if (code && TOO_SHORT.has(code)) return "tooShort";
   if (code && MISMATCH.has(code)) return "mismatch";
@@ -98,14 +103,15 @@ async function bodyOf<T>(response: Response): Promise<T | null> {
  * sent to the sign-in page and back to the link, which keeps working.
  */
 export function InviteForm({
-  guestEmail,
+  guestEmailOnFile,
   guestName,
   signedInAs,
   signInHref,
   stayHref,
   token,
 }: {
-  guestEmail: string | null;
+  /** Whether the desk has an address for this Guest; never the address. */
+  guestEmailOnFile: boolean;
   guestName: string;
   signedInAs: string | null;
   signInHref: string;
@@ -118,7 +124,7 @@ export function InviteForm({
   const [mode, setMode] = useState<Mode>("create");
   // Held here and not left in the field, so the address typed survives a move
   // to the sign-in form when the account turns out to exist.
-  const [email, setEmail] = useState(guestEmail ?? "");
+  const [email, setEmail] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
   const [refused, setRefused] = useState<InviteRefusal | null>(null);
   const [pending, setPending] = useState(false);
@@ -331,8 +337,12 @@ export function InviteForm({
           {t("email")}
         </Label>
         <Input
-          aria-describedby={creating && guestEmail ? "email-hint" : undefined}
-          aria-invalid={failure === "mismatch" || undefined}
+          aria-describedby={
+            creating && guestEmailOnFile ? "email-hint" : undefined
+          }
+          aria-invalid={
+            failure === "mismatch" || failure === "emailMismatch" || undefined
+          }
           autoComplete={creating ? "email" : "username"}
           className={FIELD}
           id="email"
@@ -344,7 +354,7 @@ export function InviteForm({
           type="email"
           value={email}
         />
-        {creating && guestEmail ? (
+        {creating && guestEmailOnFile ? (
           <p className="text-sm text-muted-foreground" id="email-hint">
             {t("invite.emailHint")}
           </p>

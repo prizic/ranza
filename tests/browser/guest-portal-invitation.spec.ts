@@ -367,10 +367,11 @@ for (const locale of LANGUAGES) {
         name: portal.invite.welcome.replace("{name}", student.name),
       }),
     ).toBeVisible();
-    // The address the desk has is a suggestion, filled in and theirs to change.
-    await expect(phone.page.getByLabel(portal.email)).toHaveValue(
-      student.email,
-    );
+    // The address the desk has is never shown to whoever holds the link
+    // (OA-S2-17): the field is empty and the hint says which address to use.
+    await expect(phone.page.getByLabel(portal.email)).toHaveValue("");
+    await expect(phone.page.getByText(portal.invite.emailHint)).toBeVisible();
+    await expect(phone.page.locator("body")).not.toContainText(student.email);
     await phone.page.screenshot({
       path: path.join(EVIDENCE, `${locale}-invite-phone.png`),
       ...WITHOUT_DEV_BADGE,
@@ -387,6 +388,7 @@ for (const locale of LANGUAGES) {
       const box = await phone.page.getByRole("button", { name }).boundingBox();
       expect(Math.round(box!.height), name).toBeGreaterThanOrEqual(44);
     }
+    await phone.page.getByLabel(portal.email).fill(student.email);
     await phone.page
       .getByLabel(portal.password, { exact: true })
       .fill(PASSWORD);

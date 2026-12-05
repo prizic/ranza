@@ -43,6 +43,7 @@ vi.mock("../../apps/guest-portal/src/server/composition", () => ({
       },
     },
     linkRanzaUser: async () => "d9200001-0000-4000-8000-000000000001",
+    accountStatus: async () => "active",
     stays: {
       listOwnStays,
       readPortalInfo: async () => null,

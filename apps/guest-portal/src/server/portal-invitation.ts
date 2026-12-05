@@ -20,6 +20,17 @@ export async function invitationLink(
   return getComposition().stays.link(token);
 }
 
+/**
+ * Whether an address may be registered through the link: the Guest's own, or
+ * any when the desk recorded none (OA-S2-17). Never says what the address is.
+ */
+export async function invitationEmailMatches(
+  token: string,
+  email: string,
+): Promise<boolean> {
+  return getComposition().stays.signUpEmailMatches(token, email);
+}
+
 /** Accepts the link as the signed-in user; null when there is no session. */
 export async function acceptInvitation(
   token: string,
