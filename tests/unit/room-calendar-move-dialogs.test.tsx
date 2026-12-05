@@ -99,6 +99,7 @@ describe("RC-S3-01 and RC-S3-04: Change booking opened by a drop", () => {
       roomName: null,
       unitType: "room" as const,
       sameKind: true,
+      admits: null,
       takesBookings: true,
       blocker: null,
       conflictReference: null,
@@ -224,6 +225,7 @@ describe("RC-S3-07: Move Guest opened by a drop", () => {
     endsOn: "2026-09-30",
     nightlyRateMinor: 150000,
     rateCurrency: "TRY",
+    guestGender: null,
     version: 1,
     options: [
       {
@@ -232,6 +234,7 @@ describe("RC-S3-07: Move Guest opened by a drop", () => {
         roomName: null,
         unitType: "room",
         sameKind: true,
+        admits: null,
         blocker: null,
         conflictReference: null,
         ready: true,
@@ -306,6 +309,7 @@ describe("RC-S3-08: Change departure opened by a pull", () => {
     nightlyRateMinor: 150000,
     rateCurrency: "TRY",
     today: "2026-09-28",
+    guestGender: null,
     version: 1,
     blocker: null,
     conflictReference: null,

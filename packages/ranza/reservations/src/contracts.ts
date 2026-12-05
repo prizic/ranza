@@ -1184,6 +1184,13 @@ export interface ChangeOption {
    * order, or was split into beds, can still change its dates there.
    */
   takesBookings: boolean;
+  /**
+   * Whom the room admits, read from the room for a bed: `female`, `male`, or
+   * null for anyone. A room that admits one gender refuses a Guest of the
+   * other, and one with none recorded, at saving (RB-S5-04), so the picker
+   * marks it beforehand (RB-DEF-01).
+   */
+  admits: Gender | null;
   /** Null when the Unit is free for those nights. */
   blocker: ChangeBlocker | null;
   /** The booking in the way, when `blocker` is `booked`. */
@@ -1215,6 +1222,8 @@ export interface ChangePreview {
   rateCurrency: string | null;
   /** The Property's today, the earliest a booking may arrive. */
   today: string;
+  /** The gender on the Guest's record, which a gendered room is checked against; null when none. */
+  guestGender: Gender | null;
   /** To be sent back with the change. */
   version: number;
   /** Free Units of the booking's kind first, then the others, then the taken. */
@@ -1286,6 +1295,8 @@ export interface MoveOption {
   roomName: string | null;
   unitType: AccommodationUnitType;
   sameKind: boolean;
+  /** Whom the room admits, as on `ChangeOption`: a gendered room refuses the other gender (RB-DEF-01). */
+  admits: Gender | null;
   /**
    * `booked` when a confirmed booking holds a night of the Stay there, and
    * `occupied` when somebody is in it; null when free (AB-S3-04).
@@ -1313,6 +1324,8 @@ export interface MovePreview {
   endsOn: string | null;
   nightlyRateMinor: number | null;
   rateCurrency: string | null;
+  /** The gender on the Guest's record, which a gendered room is checked against; null when none. */
+  guestGender: Gender | null;
   version: number;
   /**
    * Free and ready Units of the Guest's kind first, then free ones not yet

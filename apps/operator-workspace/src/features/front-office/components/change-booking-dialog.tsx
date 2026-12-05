@@ -32,6 +32,7 @@ import {
 } from "../../../server/front-office";
 import { submitWithoutReset } from "../../../lib/submit-without-reset";
 import { unitLabel } from "../unit-label";
+import { roomRefusesGuest } from "../room-gender";
 import { refusalMessage } from "../refusal";
 import { describePeriod, MoveSummary } from "./move-summary";
 
@@ -335,6 +336,11 @@ export function ChangeBookingDialog({
           endsOn: dates.to ?? null,
         })
       : [];
+  // A room that would refuse this Guest at saving is marked in the list and
+  // said here, rather than found by pressing Save (RB-DEF-01).
+  const refusesGuest = (option: ChangeOption) =>
+    option.admits !== null &&
+    roomRefusesGuest(option.admits, preview?.guestGender ?? null);
   const blocked =
     known.length > 0
       ? null
@@ -344,7 +350,9 @@ export function ChangeBookingDialog({
           })
         : chosen?.blocker === "occupied"
           ? t("changeBookingBlockedOccupied")
-          : null;
+          : chosen && refusesGuest(chosen)
+            ? t("bookingNotAdmitted")
+            : null;
   const words = {
     openEnded: t("bookingOpenEnded"),
     nights: (count: number) => t("stayNights", { count }),
@@ -398,6 +406,7 @@ export function ChangeBookingDialog({
     chosen !== undefined &&
     (chosen.takesBookings || chosen.current) &&
     chosen.blocker === null &&
+    !refusesGuest(chosen) &&
     !beforeToday &&
     !unchanged &&
     dates.from !== undefined &&
@@ -428,8 +437,13 @@ export function ChangeBookingDialog({
             ? t("unitChipBooked", { reference: option.conflictReference ?? "" })
             : option.blocker === "occupied"
               ? t("unitChipOccupied")
-              : t("unitChipFree"),
-        chipMuted: !option.takesBookings || option.blocker !== null,
+              : refusesGuest(option)
+                ? t("unitChipGender", { admits: option.admits ?? "female" })
+                : t("unitChipFree"),
+        chipMuted:
+          !option.takesBookings ||
+          option.blocker !== null ||
+          refusesGuest(option),
       })),
   ];
 

@@ -2862,6 +2862,8 @@ export function createReservationsModule(deps: ReservationsDeps) {
                                                          as "rateClass",
           to_char(app.property_today(reservation.property_id),
                   'YYYY-MM-DD')                          as "today",
+          (select guest.gender from public.guests as guest
+            where guest.id = reservation.guest_id)       as "guestGender",
           (select count(*)::int from public.reservation_changes as change
             where change.reservation_id = reservation.id) as "version"
         from public.reservations as reservation
@@ -2896,6 +2898,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
           unit.name                                as "unitName",
           room.name                                as "roomName",
           unit.unit_type                           as "unitType",
+          coalesce(room.admits, unit.admits)       as "admits",
           rate.rate_class = ${booking.rateClass}   as "sameKind",
           unit.id = ${booking.unitId}::uuid         as "current",
           unit.status not in ('out_of_service', 'blocked')
@@ -2977,6 +2980,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
         nightlyRateMinor: minor(booking.nightlyRateMinor),
         rateCurrency: booking.rateCurrency,
         today: booking.today,
+        guestGender: booking.guestGender,
         version: booking.version,
         options: options.map((option) => ({
           ...option,
@@ -3577,6 +3581,8 @@ export function createReservationsModule(deps: ReservationsDeps) {
           reservation.nightly_rate_minor::text           as "nightlyRateMinor",
           trim(reservation.rate_currency)                as "rateCurrency",
           stay.property_id                               as "propertyId",
+          (select guest.gender from public.guests as guest
+            where guest.id = reservation.guest_id)       as "guestGender",
           (select count(*)::int from public.reservation_changes as change
             where change.reservation_id = reservation.id) as "version"
         from public.stays as stay
@@ -3615,6 +3621,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
           room.name                                as "roomName",
           unit.unit_type                           as "unitType",
           unit.unit_type = ${stay.unitType}        as "sameKind",
+          coalesce(room.admits, unit.admits)       as "admits",
           case
             when occupant.id is not null        then 'occupied'
             when conflict.reference is not null then 'booked'
@@ -3680,6 +3687,7 @@ export function createReservationsModule(deps: ReservationsDeps) {
         nightlyRateMinor:
           stay.nightlyRateMinor === null ? null : Number(stay.nightlyRateMinor),
         rateCurrency: stay.rateCurrency,
+        guestGender: stay.guestGender,
         version: stay.version,
         options,
       };

@@ -55,6 +55,7 @@ function preview(overrides: Partial<ChangePreview> = {}): ChangePreview {
     nightlyRateMinor: 150000,
     rateCurrency: "TRY",
     today: "2026-09-28",
+    guestGender: null,
     version: 2,
     options: [
       {
@@ -63,6 +64,7 @@ function preview(overrides: Partial<ChangePreview> = {}): ChangePreview {
         roomName: null,
         unitType: "room",
         sameKind: true,
+        admits: null,
         current: true,
         takesBookings: true,
         blocker: null,
@@ -76,6 +78,7 @@ function preview(overrides: Partial<ChangePreview> = {}): ChangePreview {
         roomName: null,
         unitType: "room",
         sameKind: true,
+        admits: null,
         current: false,
         takesBookings: true,
         blocker: null,
@@ -89,6 +92,7 @@ function preview(overrides: Partial<ChangePreview> = {}): ChangePreview {
         roomName: null,
         unitType: "room",
         sameKind: true,
+        admits: null,
         current: false,
         takesBookings: true,
         blocker: "booked",
@@ -236,6 +240,56 @@ describe("the Change booking dialog", () => {
       await screen.findByText(/Booking RXYZ789 holds some of those nights/),
     ).toBeInTheDocument();
     expect(save()).toBeDisabled();
+  });
+
+  describe("a room that admits one gender (RB-DEF-01)", () => {
+    const womenOnly = (guestGender: "female" | "male" | null) => {
+      const base = preview();
+      return preview({
+        guestGender,
+        options: [
+          ...base.options.slice(0, 2),
+          {
+            ...base.options[1]!,
+            unitId: "u105",
+            unitName: "105",
+            admits: "female",
+          },
+        ],
+      });
+    };
+
+    it("marks a women's room for a man, and will not save onto it", async () => {
+      answering({ kind: "preview", preview: womenOnly("male") });
+      open();
+      const room = await screen.findByRole("radio", {
+        name: /105.*Women only · not for this Guest/,
+      });
+      fireEvent.click(room);
+      expect(
+        await screen.findByText(messages.en.bookingNotAdmitted),
+      ).toBeInTheDocument();
+      expect(save()).toBeDisabled();
+    });
+
+    it("marks it too for a Guest with no gender on file, because the database refuses them", async () => {
+      answering({ kind: "preview", preview: womenOnly(null) });
+      open();
+      expect(
+        await screen.findByRole("radio", {
+          name: /105.*Women only · not for this Guest/,
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it("leaves the room free for a woman, and any room free for anybody", async () => {
+      answering({ kind: "preview", preview: womenOnly("female") });
+      open();
+      fireEvent.click(await screen.findByRole("radio", { name: /105.*Free/ }));
+      await waitFor(() => expect(save()).toBeEnabled());
+      expect(screen.queryByText(messages.en.bookingNotAdmitted)).toBeNull();
+      expect(screen.getByRole("radio", { name: /102.*Free/ })).toBeTruthy();
+    });
   });
 
   it("an_arrival_is_never_moved_into_the_past: a booking already late says so and offers the no-show, not a red error", async () => {

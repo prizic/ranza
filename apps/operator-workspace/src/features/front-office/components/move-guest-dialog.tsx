@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { formatDate, formatMoney, type SupportedLocale } from "@ranza/i18n";
-import type { MovePreview } from "@ranza/reservations";
+import type { MoveOption, MovePreview } from "@ranza/reservations";
 import {
   ArrowButton,
   Button,
@@ -28,6 +28,7 @@ import { moveGuest, type MoveGuestOutcome } from "../../../server/front-office";
 import { submitWithoutReset } from "../../../lib/submit-without-reset";
 import { unitLabel } from "../unit-label";
 import { refusalMessage } from "../refusal";
+import { roomRefusesGuest } from "../room-gender";
 import { MoveSummary } from "./move-summary";
 
 /**
@@ -193,6 +194,10 @@ export function MoveGuestDialog({
       timeZone: "UTC",
       year: undefined,
     });
+  // A room that would refuse this Guest at saving is marked in the list and
+  // said here, rather than found by pressing Save (RB-DEF-01).
+  const refusesGuest = (option: MoveOption) =>
+    roomRefusesGuest(option.admits, preview?.guestGender ?? null);
   const blocked =
     known.length > 0
       ? null
@@ -205,9 +210,11 @@ export function MoveGuestDialog({
           })
         : chosen?.blocker === "occupied"
           ? t("changeBookingBlockedOccupied")
-          : chosen && !chosen.ready
-            ? t("moveGuestNotReady")
-            : null;
+          : chosen && refusesGuest(chosen)
+            ? t("bookingNotAdmitted")
+            : chosen && !chosen.ready
+              ? t("moveGuestNotReady")
+              : null;
 
   const price =
     preview === null
@@ -255,6 +262,7 @@ export function MoveGuestDialog({
     pinned !== null &&
     chosen !== undefined &&
     chosen.blocker === null &&
+    !refusesGuest(chosen) &&
     chosen.ready &&
     reason !== "" &&
     !noteMissing;
@@ -286,17 +294,20 @@ export function MoveGuestDialog({
             })
           : option.blocker === "occupied"
             ? t("unitChipOccupied")
-            : !option.ready
-              ? t("moveGuestUnitNotReady")
-              : t("unitChipFree"),
-      chipMuted: option.blocker !== null || !option.ready,
+            : refusesGuest(option)
+              ? t("unitChipGender", { admits: option.admits ?? "female" })
+              : !option.ready
+                ? t("moveGuestUnitNotReady")
+                : t("unitChipFree"),
+      chipMuted:
+        option.blocker !== null || !option.ready || refusesGuest(option),
     })),
   ];
 
   const missing =
     chosen === undefined
       ? t("moveGuestHintUnit")
-      : known.length > 0 || chosen.blocker !== null
+      : known.length > 0 || chosen.blocker !== null || refusesGuest(chosen)
         ? t("moveGuestHintTaken")
         : !chosen.ready
           ? t("moveGuestHintNotReady")

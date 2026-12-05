@@ -46,6 +46,7 @@ function option(
     roomName: null,
     unitType: "room",
     sameKind: true,
+    admits: null,
     blocker: null,
     conflictReference: null,
     conflictGuest: null,
@@ -66,6 +67,7 @@ function preview(overrides: Partial<MovePreview> = {}): MovePreview {
     endsOn: "2026-09-30",
     nightlyRateMinor: 150000,
     rateCurrency: "TRY",
+    guestGender: null,
     version: 1,
     options: [
       option("u102", "102"),
@@ -162,6 +164,42 @@ describe("the Move Guest dialog", () => {
       await screen.findByText(messages.en.moveGuestNotReady),
     ).toBeInTheDocument();
     expect(save()).toBeDisabled();
+  });
+
+  it("RB-DEF-01: a women's room is marked for a man and for a Guest with no gender, never hidden, and is not saved onto", async () => {
+    for (const guestGender of ["male", null] as const) {
+      cleanup();
+      answering(
+        preview({
+          guestGender,
+          options: [
+            option("u102", "102"),
+            option("u105", "105", { admits: "female" }),
+          ],
+        }),
+      );
+      open();
+      await chooseUnit(/105.*Women only · not for this Guest/);
+      await chooseReason(messages.en.moveReason.guest_request);
+      expect(
+        await screen.findByText(messages.en.bookingNotAdmitted),
+      ).toBeInTheDocument();
+      expect(save()).toBeDisabled();
+    }
+  });
+
+  it("RB-DEF-01: the same room is free for a woman, and the move can be saved", async () => {
+    answering(
+      preview({
+        guestGender: "female",
+        options: [option("u105", "105", { admits: "female" })],
+      }),
+    );
+    open();
+    await chooseUnit(/105.*Free/);
+    await chooseReason(messages.en.moveReason.guest_request);
+    await waitFor(() => expect(save()).toBeEnabled());
+    expect(screen.queryByText(messages.en.bookingNotAdmitted)).toBeNull();
   });
 
   it("a_guest_is_not_moved_into_an_occupied_room", async () => {

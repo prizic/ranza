@@ -1148,6 +1148,8 @@ export interface Messages {
   unitChipFree: string;
   unitChipBooked: string;
   unitChipOccupied: string;
+  /** A room that admits one gender, marked for a Guest it would refuse (RB-DEF-01). */
+  unitChipGender: string;
   moveGuestWhichUnit: string;
   moveGuestWhy: string;
   unitSearch: string;
@@ -5934,6 +5936,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     unitChipFree: "Boş",
     unitChipBooked: "Rezerve · {reference}",
     unitChipOccupied: "Dolu",
+    unitChipGender:
+      "{admits, select, female {Yalnızca kadınlar} other {Yalnızca erkekler}} · bu misafir için değil",
     moveGuestWhichUnit: "Hangi odaya taşınıyor?",
     moveGuestWhy: "Neden taşınıyor?",
     unitSearch: "Birim numarası veya türüne göre ara",
@@ -11359,6 +11363,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     unitChipFree: "Free",
     unitChipBooked: "Booked · {reference}",
     unitChipOccupied: "Occupied",
+    unitChipGender:
+      "{admits, select, female {Women only} other {Men only}} · not for this Guest",
     moveGuestWhichUnit: "Which room are they moving to?",
     moveGuestWhy: "Why are they moving?",
     unitSearch: "Search by unit number or type",
@@ -16737,6 +16743,8 @@ export const messages: Record<SupportedLocale, Messages> = {
     unitChipFree: "متاحة",
     unitChipBooked: "محجوزة · {reference}",
     unitChipOccupied: "مشغولة",
+    unitChipGender:
+      "{admits, select, female {للنساء فقط} other {للرجال فقط}} · لا تناسب هذا الضيف",
     moveGuestWhichUnit: "إلى أي غرفة سينتقل؟",
     moveGuestWhy: "لماذا ينتقل؟",
     unitSearch: "ابحث برقم الوحدة أو نوعها",
