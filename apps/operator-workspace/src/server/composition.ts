@@ -48,6 +48,7 @@ import { createDataExportModule } from "@ranza/data-export";
 import {
   createDistributionModule,
   createIcalFeedAdapter,
+  createSafeIcalFetch,
 } from "@ranza/distribution";
 import {
   assertUnprivileged,
@@ -342,7 +343,10 @@ function compose() {
     }),
     distribution: createDistributionModule({
       db: tenantDb,
-      adapters: [createIcalFeedAdapter({ fetch: (url) => fetch(url) })],
+      // The feed is fetched from inside this network, so the fetch refuses
+      // every address that is not public, follows no redirect, and gives up
+      // on a slow or oversized feed rather than holding the sync pass.
+      adapters: [createIcalFeedAdapter({ fetch: createSafeIcalFetch() })],
       report: reportFailure,
     }),
     foodAndBeverage: createFoodAndBeverageModule({ db: tenantDb }),

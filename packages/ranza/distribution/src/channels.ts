@@ -4,6 +4,7 @@ import {
   type UnitType,
 } from "./contracts";
 import { parseIcalBookings, type ExternalBooking } from "./ical";
+import { IcalFetchError, isSafeFeedUrl } from "./ical-fetch";
 
 export interface ChannelConnectionTarget {
   readonly channelCode: ChannelCode;
@@ -38,17 +39,33 @@ export interface ChannelAdapter {
   ): Promise<{ accepted: number }>;
 }
 
-/** A calendar feed over HTTPS: bookings come in, nothing goes out. */
+/**
+ * A calendar feed over HTTPS: bookings come in, nothing goes out.
+ *
+ * The host passes `createSafeIcalFetch()` in production. A feed whose address
+ * the fetch refused is `feed_not_public`, which is the connection's address
+ * being wrong; anything else it gave up on is `adapter_unavailable`, the feed
+ * not answering. Both reach the sync log through `syncChannel`.
+ */
 export function createIcalFeedAdapter(deps: {
   fetch: (url: string) => Promise<{ status: number; text(): Promise<string> }>;
 }): ChannelAdapter {
   return {
     channelCode: "ical_feed",
     async pull(connection) {
-      if (!connection.feedUrl || !connection.feedUrl.startsWith("https://")) {
-        throw new DistributionRefusedError("out_of_bounds");
+      if (!connection.feedUrl || !isSafeFeedUrl(connection.feedUrl)) {
+        throw new DistributionRefusedError("feed_not_public");
       }
-      const response = await deps.fetch(connection.feedUrl);
+      const response = await deps
+        .fetch(connection.feedUrl)
+        .catch((error: unknown) => {
+          throw new DistributionRefusedError(
+            error instanceof IcalFetchError && error.reason === "blocked"
+              ? "feed_not_public"
+              : "adapter_unavailable",
+            { cause: error },
+          );
+        });
       if (response.status !== 200) {
         throw new DistributionRefusedError("adapter_unavailable", {
           cause: new Error(`feed answered ${response.status}`),

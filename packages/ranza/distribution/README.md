@@ -22,12 +22,13 @@ The `rate_plans`, `rate_rules`, `rate_restrictions`, `channel_connections`, `cha
 import {
   createDistributionModule,
   createIcalFeedAdapter,
+  createSafeIcalFetch,
   calculateStayQuote,
 } from "@ranza/distribution";
 
 const distribution = createDistributionModule({
   db,
-  adapters: [createIcalFeedAdapter({ fetch })],
+  adapters: [createIcalFeedAdapter({ fetch: createSafeIcalFetch() })],
   report,
 });
 await distribution.savePlan(userId, propertyId, input);
@@ -47,4 +48,4 @@ The forecast is what is on the books for the next 30, 60 and 90 days over the Pr
 
 ## What is and is not a channel
 
-`ical_feed` is real: a feed over HTTPS is read for bookings. Booking.com, Expedia, Airbnb and Hotels.com need a certified partner connection that a Property cannot obtain by pasting a key, so no such adapter is shipped: a connection to one records a failed pass with `adapter_unavailable`, visibly, and `createSandboxChannelAdapter` stands in for tests. Pushing availability and prices to a channel is a capability of an adapter (`push`), and a `two_way` connection whose adapter has none says so rather than pretending.
+`ical_feed` is real: a feed over HTTPS is read for bookings. The feed is fetched from inside the host's network, so a host passes `createSafeIcalFetch()`: it refuses an address that is not public https before resolving it, refuses every non-public address a name resolves to inside the lookup the socket connects through, follows no redirect, gives each attempt a 10 s deadline and the body a 5 MiB cap, retries a 5xx, 429 or dropped connection twice with full jitter, and rests a host that failed five calls in a row for 30 s. A refused address is `feed_not_public`, at save and at sync (PG-S8-20 to PG-S8-25). Booking.com, Expedia, Airbnb and Hotels.com need a certified partner connection that a Property cannot obtain by pasting a key, so no such adapter is shipped: a connection to one records a failed pass with `adapter_unavailable`, visibly, and `createSandboxChannelAdapter` stands in for tests. Pushing availability and prices to a channel is a capability of an adapter (`push`), and a `two_way` connection whose adapter has none says so rather than pretending.

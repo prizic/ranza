@@ -1,6 +1,7 @@
 import { withOrganizationContext } from "@ranza/db";
 
 import type { ChannelConnectionTarget } from "./channels";
+import { isSafeFeedUrl } from "./ical-fetch";
 import {
   DistributionRefusedError,
   type CancellationPolicy,
@@ -315,6 +316,11 @@ export function createDistributionModule(deps: DistributionDeps) {
     propertyId: string,
     input: ConnectionInput,
   ): Promise<string> {
+    // Refused here, where the person typing it can be told, rather than at the
+    // first sync, where it would be a line in a log nobody is reading yet.
+    if (input.feedUrl?.trim() && !isSafeFeedUrl(input.feedUrl.trim())) {
+      throw new DistributionRefusedError("feed_not_public");
+    }
     return command(userId, async (tx) => {
       const rows = await tx.$queryRaw<{ id: string }[]>`
         select app.save_channel_connection(${propertyId}::uuid, ${input.id}::uuid,

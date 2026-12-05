@@ -170,7 +170,9 @@ export type DistributionRefusal =
   | "unknown_plan"
   | "channel_paused"
   | "history"
-  | "adapter_unavailable";
+  | "adapter_unavailable"
+  /** A feed address that is not public https, which this server will not read. */
+  | "feed_not_public";
 
 export class DistributionRefusedError extends Error {
   readonly reason: DistributionRefusal;

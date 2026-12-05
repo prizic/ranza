@@ -32,6 +32,8 @@ const en = {
     history: "That record is history and cannot be changed.",
     adapter_unavailable:
       "The channel could not be read. The attempt is in the sync log.",
+    feed_not_public:
+      "The feed address must be a public https:// link from the channel, not a local or internal address.",
     fieldMissing: "Fill in the required fields.",
     invalid: "Something in the form is not valid. Check it and try again.",
     percentInvalid:
@@ -333,6 +335,8 @@ const tr: DistributionMessages = {
       "Bu kanal durdurulmuş. Geri getirmek için modunu değiştirin.",
     history: "Bu kayıt geçmiştir ve değiştirilemez.",
     adapter_unavailable: "Kanal okunamadı. Deneme eşitleme kaydında.",
+    feed_not_public:
+      "Takvim adresi, kanalın verdiği herkese açık bir https:// bağlantısı olmalı; yerel ya da iç ağ adresi olamaz.",
     fieldMissing: "Zorunlu alanları doldurun.",
     invalid: "Formdaki bir şey geçerli değil. Kontrol edip yeniden deneyin.",
     percentInvalid: "Ayarlamayı yüzde olarak yazın, örneğin -10 ya da 12,5.",
@@ -623,6 +627,8 @@ const ar: DistributionMessages = {
     channel_paused: "هذه القناة متوقفة. غيّر وضعها لإعادتها.",
     history: "هذا السجل تاريخ ولا يمكن تغييره.",
     adapter_unavailable: "تعذرت قراءة القناة. المحاولة مسجلة في سجل المزامنة.",
+    feed_not_public:
+      "يجب أن يكون عنوان التقويم رابط https:// عامًا من القناة، لا عنوانًا محليًا أو داخليًا.",
     fieldMissing: "املأ الحقول المطلوبة.",
     invalid: "هناك شيء غير صالح في النموذج. تحقق وأعد المحاولة.",
     percentInvalid: "اكتب التعديل كنسبة مئوية، مثل -10 أو 12.5.",
