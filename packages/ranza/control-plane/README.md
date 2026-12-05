@@ -15,10 +15,11 @@ says what it owes.
 ## What this module owns
 
 The `control_plane` schema, its two tables (`operators`, `audit_records`) and its
-twelve functions, in
+thirteen functions, in
 [`20260916017000`](../../../prisma/migrations/20260916017000_prizic_control_plane_foundation/migration.sql),
-[`20260916017100`](../../../prisma/migrations/20260916017100_control_plane_organization_lifecycle/migration.sql) and
-[`20260916017200`](../../../prisma/migrations/20260916017200_control_plane_support_actions/migration.sql),
+[`20260916017100`](../../../prisma/migrations/20260916017100_control_plane_organization_lifecycle/migration.sql),
+[`20260916017200`](../../../prisma/migrations/20260916017200_control_plane_support_actions/migration.sql) and
+[`20260916025100`](../../../prisma/migrations/20260916025100_user_suspension_and_portal_invite_email/migration.sql),
 and the `ranza_control_plane` role. The role holds **no table grant at all**:
 every call below is a `SECURITY DEFINER` function that asks which operator is
 acting before it touches anything, insists on a reason when it changes something,
@@ -48,6 +49,7 @@ await controlPlane.setOrganizationStatus(userId, { organizationId, status: "susp
 await controlPlane.updateSubscription(userId, { organizationId, entitlements: { front_office: "revoked" }, reason });
 await controlPlane.lookupUser(userId, "person@example.com");
 await controlPlane.resetUserMfa(userId, { targetUserId, reason });
+await controlPlane.setUserStatus(userId, { targetUserId, status: "suspended", reason }); // platform_admin only; ends their sessions
 await controlPlane.listDeadLetters(userId);
 await controlPlane.replayDeadLetter(userId, { eventId, reason });
 await controlPlane.platformHealth(userId);

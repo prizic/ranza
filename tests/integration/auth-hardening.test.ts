@@ -225,7 +225,9 @@ describe.each([
  * for them that is pending. Written as the migration role: issuing a link is
  * the Workspace's act and what is under test is the Portal's reading of it.
  */
-async function aPendingLink(): Promise<{ token: string; linkId: string }> {
+async function aPendingLink(
+  guestEmail: string | null = null,
+): Promise<{ token: string; linkId: string }> {
   const token = randomBytes(32).toString("base64url");
   const guest = randomUUID();
   const deskUser = randomUUID();
@@ -241,9 +243,10 @@ async function aPendingLink(): Promise<{ token: string; linkId: string }> {
     deskUser,
   );
   await owner.$executeRawUnsafe(
-    `insert into public.guests (id, organization_id, full_name) values ($1::uuid, $2::uuid, 'Zeynep')`,
+    `insert into public.guests (id, organization_id, full_name, email) values ($1::uuid, $2::uuid, 'Zeynep', $3)`,
     guest,
     ORG,
+    guestEmail,
   );
   await owner.$executeRawUnsafe(
     `insert into public.guest_portal_invitations
@@ -268,6 +271,22 @@ describe("OA-DIFF-02: the Portal's invitation sign-up", () => {
         password: PASSWORD,
       }),
     );
+
+  it("OA-S2-17: refuses an address that is not the Guest's, 403 EMAIL_MISMATCH, and makes no account; the Guest's own address, typed in capitals, is made", async () => {
+    const recorded = `zeynep-${randomUUID()}@example.test`;
+    const { token } = await aPendingLink(recorded);
+    const stranger = `stranger-${randomUUID()}@example.test`;
+    await withPolicy({ NODE_ENV: "test" }, async () => {
+      const refused = await signUp(token, stranger);
+      expect(refused.status).toBe(403);
+      await expect(refused.json()).resolves.toEqual({ code: "EMAIL_MISMATCH" });
+      expect(await accountsNamed(stranger)).toBe(0);
+
+      const made = await signUp(token, ` ${recorded.toUpperCase()} `);
+      expect(made.status).toBe(200);
+    });
+    expect(await accountsNamed(recorded)).toBe(1);
+  });
 
   it("refuses a link that was never issued, 410, and makes no account", async () => {
     const email = `no-link-${randomUUID()}@example.test`;

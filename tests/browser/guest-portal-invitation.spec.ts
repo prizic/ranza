@@ -696,8 +696,10 @@ test("a link that does not work says why, in the student's language, and an acco
   await sheet.getByRole("button", { name: words.newLink }).click();
   const fresh = await sheet.getByTestId("portal-invitation-link").inputValue();
 
-  // The first student takes it with a new account...
+  // The first student takes it with a new account, under the address the desk
+  // has for them, since no other may be registered through it (OA-S2-17)...
   await phone.page.goto(inEnglish(fresh));
+  await phone.page.getByLabel(portalMessages.en.email).fill(first.email);
   await phone.page
     .getByLabel(portalMessages.en.password, { exact: true })
     .fill(PASSWORD);

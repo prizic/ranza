@@ -537,7 +537,8 @@ select is(
   true, 'OA-S2-17: and then any address may be registered through their link');
 
 set local role none;
-update public.guests set email = '  Zeynep.Ogrenci@Example.test '
+-- Stored normalized, as guests_email_is_normalized insists.
+update public.guests set email = 'zeynep.ogrenci@example.test'
  where id = 'ead00000-0000-4000-8000-000000000001';
 set local role ranza_app;
 
@@ -547,10 +548,10 @@ select results_eq(
   'OA-S2-17: once the desk records one, the page is told that one is on file');
 select is(
   app.portal_invitation_matches_email(repeat('2', 64), 'zeynep.ogrenci@example.test'),
-  true, 'OA-S2-17: the Guest''s own address matches, whatever its case and spacing on file');
+  true, 'OA-S2-17: the Guest''s own address matches');
 select is(
   app.portal_invitation_matches_email(repeat('2', 64), ' ZEYNEP.OGRENCI@EXAMPLE.TEST  '),
-  true, 'OA-S2-17: or as typed');
+  true, 'OA-S2-17: and so does the same address typed in capitals with spaces around it');
 select is(
   app.portal_invitation_matches_email(repeat('2', 64), 'a-stranger@example.test'),
   false, 'OA-S2-17: any other address does not, so a link holder cannot register as the Guest');

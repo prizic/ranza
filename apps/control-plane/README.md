@@ -20,7 +20,7 @@ credential role's own string.
 
 ## What it may and may not do
 
-`ranza_control_plane` holds no table. It calls twelve audited functions, each of
+`ranza_control_plane` holds no table. It calls thirteen audited functions, each of
 which checks the operator's role, insists on a reason and writes one immutable
 record. Nothing under `src/` outside `src/server/` imports the database, the
 auth package or the module.
