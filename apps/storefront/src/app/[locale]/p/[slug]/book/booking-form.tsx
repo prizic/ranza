@@ -107,6 +107,7 @@ export function BookingForm({
           phone: text("phone") || null,
           notes: text("notes") || null,
           expectedTotalMinor,
+          locale,
           idempotencyKey: key,
           antiBotToken: token,
         }),

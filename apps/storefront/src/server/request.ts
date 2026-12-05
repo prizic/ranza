@@ -1,6 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
 import { REQUEST_ID_HEADER } from "@ranza/observability";
+import { clientAddress } from "../lib/client-address";
+import { trustedProxyCount } from "./composition";
 
 /** The Host header of this request, which names the storefront's address. */
 export async function currentHost(): Promise<string | null> {
@@ -15,15 +17,17 @@ export async function currentRequestId(): Promise<string | undefined> {
 /**
  * Who is asking, for the bucket that limits them.
  *
- * The rightmost `X-Forwarded-For` entry is the address the reverse proxy
- * (Traefik) saw connect to it; entries to its left are whatever the client
- * claimed, so they are never used. This holds for exactly one trusted proxy in
- * front of the application, which is how it is deployed. With none, the header
- * is absent and every caller shares one bucket, which is the safe direction.
+ * The address is the one the deployment's own reverse proxies recorded, at the
+ * depth `TRUSTED_PROXY_COUNT` says (default 1, Traefik); entries to its left
+ * are whatever the client claimed and are never used (`clientAddress`). With no
+ * `X-Forwarded-For` every caller shares one bucket, which is the safe direction.
+ * `X-Real-IP` is only believed when one proxy is trusted, since a deeper chain
+ * overwrites it with the nearest hop and not the client.
  */
 export async function callerAddress(): Promise<string | null> {
   const list = await headers();
-  const forwarded = list.get("x-forwarded-for");
-  const last = forwarded?.split(",").at(-1)?.trim();
-  return last || list.get("x-real-ip") || null;
+  const count = trustedProxyCount();
+  const forwarded = clientAddress(list.get("x-forwarded-for"), count);
+  if (forwarded) return forwarded;
+  return count === 1 ? list.get("x-real-ip") || null : null;
 }

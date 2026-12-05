@@ -344,6 +344,9 @@ importers:
       '@ranza/branding':
         specifier: workspace:*
         version: link:../../packages/ranza/branding
+      '@ranza/config':
+        specifier: workspace:*
+        version: link:../../packages/config
       '@ranza/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -1,5 +1,6 @@
 import "server-only";
 import { createBrandingModule } from "@ranza/branding";
+import { resolveTrustedProxyCount } from "@ranza/config";
 import { assertUnprivileged, createPrismaClient } from "@ranza/db";
 import {
   createStorefrontModule,
@@ -27,6 +28,11 @@ import { telemetry } from "./telemetry";
  *                                             both or neither (see `antiBot`)
  *   STOREFRONT_CALLER_SALT                    mixed into the hash of a caller's
  *                                             address before it is stored
+ *   TRUSTED_PROXY_COUNT                       how many reverse proxies stand in
+ *                                             front of this application, which
+ *                                             decides how much of
+ *                                             X-Forwarded-For is believed
+ *                                             (default 1, see `trustedProxyCount`)
  */
 
 function required(name: string): string {
@@ -72,6 +78,20 @@ export function antiBotConfiguration(): { siteKey: string } | null {
 }
 
 /**
+ * How many reverse proxies are in front of this application. Read once and
+ * refused at start-up when it is not a whole number (`verifyConnections`), so a
+ * typo stops the process instead of quietly trusting a header the caller wrote.
+ */
+export function trustedProxyCount(): number {
+  return (globalForProxy.ranzaStorefrontTrustedProxies ??=
+    resolveTrustedProxyCount(process.env));
+}
+
+const globalForProxy = globalThis as typeof globalThis & {
+  ranzaStorefrontTrustedProxies?: number;
+};
+
+/**
  * Asks the database what the runtime connection actually connects as, and
  * refuses a superuser, a BYPASSRLS role, or one that owns a table.
  * `src/instrumentation.ts` runs it once, before the first request. Its own
@@ -80,6 +100,7 @@ export function antiBotConfiguration(): { siteKey: string } | null {
  */
 export async function verifyConnections(): Promise<void> {
   antiBotConfiguration();
+  trustedProxyCount();
   const db = createPrismaClient(runtimeUrl());
   try {
     await assertUnprivileged(db, "DATABASE_URL");

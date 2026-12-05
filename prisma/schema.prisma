@@ -3267,6 +3267,9 @@ model StorefrontBooking {
   propertyId     String   @map("property_id") @db.Uuid
   reservationId  String   @map("reservation_id") @db.Uuid
   requestDigest  String   @map("request_digest")
+  /// The language of the page the guest booked from, so the confirmation is
+  /// written in it. Null before it was kept: the Organization's default then.
+  locale         String?
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   reservation Reservation @relation(fields: [reservationId, propertyId, organizationId], references: [id, propertyId, organizationId], onDelete: Restrict, onUpdate: NoAction, map: "storefront_bookings_reservation_fkey")

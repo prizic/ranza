@@ -51,7 +51,9 @@ export const serverEnvironmentSchema = publicEnvironmentSchema.extend({
     .enum(["development", "test", "production"])
     .default("development"),
   RANZA_SCHEDULER_SECRET: optionalNonEmptyString,
+  RESEND_WEBHOOK_SECRET: optionalNonEmptyString,
   SENTRY_DSN: z.url().optional(),
+  TRUSTED_PROXY_COUNT: optionalNonEmptyString,
   SUPABASE_SERVICE_ROLE_KEY: optionalNonEmptyString,
   WEBHOOK_ENCRYPTION_KEY_V1: optionalEncryptionKey,
   WIFI_ENCRYPTION_KEY_V1: optionalNonEmptyString,
@@ -280,4 +282,63 @@ export function resolvePaymentsConfiguration(
       versions.length === 0 ? null : (current ?? Math.max(...versions)),
     transport,
   };
+}
+
+/**
+ * How many reverse proxies stand between the internet and an application, which
+ * is what decides how much of `X-Forwarded-For` can be believed (SF-DEF-06).
+ *
+ * Every proxy appends the address of whoever connected to it, so the entries a
+ * client wrote itself are on the left and the ones the deployment's own proxies
+ * wrote are on the right. Only the rightmost `count` are the deployment's; the
+ * client's address is the one at that depth, and everything left of it is
+ * whatever the caller claimed.
+ *
+ * One by default, which is how the storefront is deployed (Traefik in front).
+ * Zero says there is no proxy, so the header is entirely the caller's and
+ * nothing in it is believed. A deployment with a CDN in front of Traefik sets 2.
+ * Anything that is not a whole number is refused rather than guessed at: a
+ * count that is silently wrong either trusts a spoofed address or buckets every
+ * caller together, and neither shows until somebody abuses the form.
+ */
+export const DEFAULT_TRUSTED_PROXY_COUNT = 1;
+const MAX_TRUSTED_PROXY_COUNT = 10;
+
+export function resolveTrustedProxyCount(
+  env: Readonly<Record<string, string | undefined>>,
+): number {
+  const configured = present(env.TRUSTED_PROXY_COUNT);
+  if (configured === undefined) return DEFAULT_TRUSTED_PROXY_COUNT;
+  if (!/^\d{1,2}$/.test(configured)) {
+    throw new Error(
+      "TRUSTED_PROXY_COUNT is the number of reverse proxies in front of the application, a whole number from 0 to 10",
+    );
+  }
+  const count = Number(configured);
+  if (count > MAX_TRUSTED_PROXY_COUNT) {
+    throw new Error(
+      `TRUSTED_PROXY_COUNT is at most ${MAX_TRUSTED_PROXY_COUNT}: no deployment has more proxies than that, and a typo here would trust a header the caller wrote`,
+    );
+  }
+  return count;
+}
+
+/**
+ * The secret Resend signs its webhook deliveries with (NT-DEF-13). Optional: a
+ * workspace without it still starts, and answers the provider with a refusal so
+ * the delivery is retried once it is set, instead of accepting anything.
+ * Refused when it is not shaped like one, and the refusal never says what it
+ * held.
+ */
+export function resolveResendWebhookSecret(
+  env: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  const configured = present(env.RESEND_WEBHOOK_SECRET);
+  if (configured === undefined) return undefined;
+  if (!/^(?:whsec_)?[A-Za-z0-9+/_=-]{16,200}$/.test(configured)) {
+    throw new Error(
+      "RESEND_WEBHOOK_SECRET is the signing secret Resend shows for the endpoint, which starts whsec_",
+    );
+  }
+  return configured;
 }

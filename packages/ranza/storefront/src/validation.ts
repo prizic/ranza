@@ -9,6 +9,7 @@ import {
   type LeadRequest,
   type Localized,
   type ListingInput,
+  type StorefrontLocale,
 } from "./contracts";
 import { StorefrontInputError } from "./errors";
 
@@ -105,6 +106,13 @@ function requireEmail(value: unknown): string {
   const email = text(value, "email").toLowerCase();
   if (email.length > 254 || !EMAIL.test(email)) return fail("email", "invalid");
   return email;
+}
+
+function requireLocale(value: unknown): StorefrontLocale {
+  if (!(STOREFRONT_LOCALES as readonly string[]).includes(String(value))) {
+    fail("locale", "invalid");
+  }
+  return value as StorefrontLocale;
 }
 
 function requireSlug(value: unknown, field = "slug"): string {
@@ -205,6 +213,7 @@ export function requireBooking(raw: BookingRequest): BookingRequest {
             Number.MAX_SAFE_INTEGER,
           ),
         }),
+    ...(raw.locale === undefined ? {} : { locale: requireLocale(raw.locale) }),
     idempotencyKey: raw.idempotencyKey,
   };
 }

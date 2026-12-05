@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ranza/branding": "workspace:*",
+    "@ranza/config": "workspace:*",
     "@ranza/db": "workspace:*",
     "@ranza/direct-booking": "workspace:*",
     "@ranza/i18n": "workspace:*",

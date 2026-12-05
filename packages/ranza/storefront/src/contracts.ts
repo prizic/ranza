@@ -111,12 +111,15 @@ export interface BookingRequest {
   notes: string | null;
   /**
    * The total the guest was shown. When given, a price that has since changed
-   * is refused as `price_changed` instead of being booked at the new one.
-   * The check is made just before the booking, not inside it: it narrows the
-   * window in which a rate edit can slip past a page left open, it does not
-   * close it.
+   * is refused as `price_changed` instead of being booked at the new one. The
+   * comparison is made by the database inside the booking's own transaction,
+   * after a repeat of a booking already made has been answered and before
+   * anything is written, so a rate edited between the quote and the click
+   * cannot slip in between the two.
    */
   expectedTotalMinor?: number;
+  /** The language of the page the guest booked from, so the confirmation is written in it. */
+  locale?: StorefrontLocale;
   /** A key the page minted once for this booking, so a repeat is one booking. */
   idempotencyKey: string;
 }

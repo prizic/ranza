@@ -17,7 +17,7 @@
 -- is made due by setting next_attempt_at to now(), and an expired lease is one
 -- set to a minute before it.
 begin;
-select plan(94);
+select plan(95);
 
 -- ---------------------------------------------------------------------------
 -- Fixture: two Organizations, and a Staff Member who lacks the permission
@@ -702,17 +702,30 @@ select is_empty(
 -- the calls above: the two reasons never diverge. The ACL is what says which
 -- reason binds, so it is read directly. A null ACL is the PostgreSQL default,
 -- which is EXECUTE for PUBLIC.
+-- One function is a request's, on purpose: retry_dead_letter() puts a message
+-- that gave up back in the queue, for somebody who manages the Organization's
+-- integrations, and records who did (NT-DEF-06). It names that permission before
+-- it reads anything, and it is the only one: the second assertion below pins it.
 select is_empty(
   $$select p.proname::text from pg_proc as p
       join pg_namespace as n on n.oid = p.pronamespace
      where n.nspname = 'notifications' and p.prorettype <> 'trigger'::regtype
+       and p.proname <> 'retry_dead_letter'
        and (p.proacl is null
             or exists (select 1 from aclexplode(p.proacl) as a
                         where a.privilege_type = 'EXECUTE'
                           and (a.grantee = 0
                                or a.grantee in (select oid from pg_roles
                                                  where rolname in ('ranza_app', 'ranza_auth')))))$$,
-  'NT-S1-18: no function in the module is executable by PUBLIC, a request or the credential role');
+  'NT-S1-18: no function in the module but the one retry command is executable by PUBLIC, a request or the credential role');
+
+select is(
+  (select string_agg(p.proname::text, ',' order by p.proname) from pg_proc as p
+     join pg_namespace as n on n.oid = p.pronamespace
+    where n.nspname = 'notifications' and p.prorettype <> 'trigger'::regtype
+      and has_function_privilege('ranza_app', p.oid, 'execute')),
+  'retry_dead_letter',
+  'NT-DEF-06: and that retry command is the only function of the module a request can call');
 
 select is_empty(
   $$select 1 from information_schema.role_table_grants

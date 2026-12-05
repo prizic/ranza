@@ -658,8 +658,8 @@ select set_eq(
 select is(
   (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'app' and p.prosecdef),
-  328,
-  'the definer sweep looked at 328 functions; change this number deliberately');
+  334,
+  'the definer sweep looked at 334 functions; change this number deliberately');
 
 -- The pattern wants whitespace after the verb, so a trigger comparing
 -- tg_op = 'UPDATE' does not count as writing — app.unit_holds_one_occupancy
@@ -768,6 +768,17 @@ select is(
 -- app.resident_own_stay() and the Resident form of the capability gate); the
 -- two Resident readers, the key's six readers and the three resource definers'
 -- reads write nothing. Twenty-two and fifteen.
+--
+-- Notification deliverability (20260916025500, 20260916025600, ADR 0087)
+-- brought five, and none writes: the worker's reads of what to say and to whom.
+-- direct_booking_notification_details() answers what the confirmation of a
+-- storefront booking says; resident_overdue_alert_candidates() is the one
+-- definition of which Resident is told an instalment is overdue, executable by
+-- nobody, asked by organizations_with_resident_overdue_alerts_due() and
+-- resident_overdue_alerts_pending(); inventory_low_stock_alert_targets() names
+-- who is told an item is low. Every callable one names worker_organization_id()
+-- before it reads. storefront_create_direct_booking() gained two arguments and
+-- was replaced under its own name, so the sweep neither gained nor lost it.
 --
 -- Part B: the inventory itself, so a hundred-and-sixty-third definer is a red test
 -- rather than a silent addition. The first eleven are the ones IG-12 gives a
@@ -1024,7 +1035,8 @@ select set_eq(
         'room_keeps_whom_it_admits', 'guest_keeps_their_rooms',
         'set_room_admits', 'record_guest_particulars',
         'invite_guest_to_portal', 'withdraw_portal_invitation',
-        'portal_invitation_state', 'accept_portal_invitation',
+        'portal_invitation_state', 'portal_invitation_matches_email',
+        'accept_portal_invitation',
         'stay_follows_its_guests_login',
         'resident_stay_room_ids', 'resident_folio_balances',
         'resident_next_instalments',
@@ -1136,8 +1148,13 @@ select set_eq(
         'webhook_dispatch_is_allowed', 'webhook_delivery_previous_secret',
         'update_webhook_endpoint', 'rotate_webhook_endpoint_secret',
         'webhook_endpoint_grace', 'webhook_organizations_to_reencrypt',
-        'webhook_secrets_to_reencrypt', 'reencrypt_webhook_secrets'],
-  'and they are exactly the three hundred and twenty-eight the design gives a reason for');
+        'webhook_secrets_to_reencrypt', 'reencrypt_webhook_secrets',
+        'direct_booking_notification_details',
+        'resident_overdue_alert_candidates',
+        'organizations_with_resident_overdue_alerts_due',
+        'resident_overdue_alerts_pending',
+        'inventory_low_stock_alert_targets'],
+  'and they are exactly the three hundred and thirty-four the design gives a reason for');
 
 -- ---------------------------------------------------------------------------
 -- Who asks the three-gate question (IG-14)
@@ -1159,6 +1176,9 @@ select set_eq(
 -- the service plan's candidate lists (20260916018600, 20260916018700): the
 -- caller is the worker again, scoped to one Organization, and "does this
 -- Property keep billing, attendance or maintenance" is the whole of the gate.
+-- The Resident's overdue-instalment list and the low-stock recipients
+-- (20260916025600) are the same case: the worker, one Organization, and whether
+-- the Property keeps billing, or inventory, is the whole of the gate.
 -- app.public_api_key_organization() is the public API's: the caller is a key,
 -- whose reach is its own Organization, and "does one of its Properties have
 -- integrations on" is the whole of the gate. A new caller is a red test that
@@ -1178,7 +1198,9 @@ select set_eq(
         'app.instalments_ready', 'app.post_due_instalments',
         'app.export_guests', 'app.export_reservations', 'app.export_units',
         'app.export_folio_lines',
-        'app.guardian_alert_candidates', 'app.preventive_maintenance_candidates',
+        'app.guardian_alert_candidates', 'app.resident_overdue_alert_candidates',
+        'app.inventory_low_stock_alert_targets',
+        'app.preventive_maintenance_candidates',
         'app.storefront_property_by_slug', 'app.storefront_resolve_property',
         'app.storefront_list_properties', 'app.public_api_key_organization'],
   'app.capability_is_available() is called by exactly the functions that mean gates 1-3');

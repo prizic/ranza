@@ -264,21 +264,6 @@ export function createStorefrontModule(deps: StorefrontDeps) {
   ): Promise<BookingResult> {
     const booking = requireBooking(raw);
     if (!(await isPerson(caller))) return { kind: "verification_failed" };
-    if (booking.expectedTotalMinor !== undefined) {
-      const shown = booking.expectedTotalMinor;
-      const current = (
-        await searchAvailability({
-          slug: booking.slug,
-          startsOn: booking.startsOn,
-          endsOn: booking.endsOn,
-          guests: booking.adults + booking.children,
-        })
-      ).find((offer) => offer.unitId === booking.unitId);
-      if (current && current.totalMinor !== shown) {
-        return { kind: "price_changed" };
-      }
-    }
-
     let row:
       | {
           outcome: string;
@@ -309,7 +294,9 @@ export function createStorefrontModule(deps: StorefrontDeps) {
                  ${booking.firstName}::text, ${booking.lastName}::text,
                  ${booking.email}::text, ${booking.phone}::text,
                  ${booking.notes}::text, ${booking.idempotencyKey}::text,
-                 ${callerKeyOf(caller.ip, deps.callerSalt)}::text)
+                 ${callerKeyOf(caller.ip, deps.callerSalt)}::text,
+                 ${booking.expectedTotalMinor ?? null}::bigint,
+                 ${booking.locale ?? null}::text)
       `;
     } catch (error: unknown) {
       if (raised(error, INVALID_PARAMETER)) {
