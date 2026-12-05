@@ -48,6 +48,9 @@ vi.mock("../../apps/operator-workspace/src/server/viewer", () => ({
 vi.mock("../../apps/operator-workspace/src/server/api-keys", () => ({
   apiKeys: async () => [],
 }));
+vi.mock("../../apps/operator-workspace/src/server/notification-queue", () => ({
+  undeliveredMessages: async () => [],
+}));
 vi.mock("../../apps/operator-workspace/src/server/front-desk", () => ({
   frontDeskProperty: async () => PROPERTY,
 }));

@@ -14,7 +14,7 @@
 -- No test names the owner role: `set local role none` would return to whichever
 -- role connected, and every role this suite takes on is named by what it is.
 begin;
-select plan(95);
+select plan(97);
 
 -- ---------------------------------------------------------------------------
 -- Fixtures
@@ -318,6 +318,39 @@ select is_empty(
   'SF-DEF-02: a booking cancelled before the worker got to it is told to nobody');
 reset role;
 
+-- The refusal of a desk booking has a second, narrower reason that would answer
+-- the same: a desk booking holds no storefront key, and no price either. Neither
+-- says the source filter that is written for it works, so it gets a state where
+-- only that filter can decide: a priced reservation made some other way that
+-- nevertheless carries a storefront key.
+-- (The anonymized-guest filter has no such state: the database refuses an
+-- anonymized guest that still holds an address, guests_anonymized_hold_nothing,
+-- so the missing address binds and the filter is defence beside it.)
+insert into public.guests (id, organization_id, full_name, email) values
+  ('6d500000-0000-4000-8000-0000000000f1', '6d200000-0000-4000-8000-00000000000a', 'Phone Guest', 'phone-guest@example.test');
+-- A price is taken when a booking is, from the rate book, for a Property the
+-- caller reaches or the storefront names; here the storefront's own setting.
+select set_config('app.storefront_booking_property', '6d300000-0000-4000-8000-0000000000a1', true);
+insert into public.reservations
+  (id, organization_id, property_id, accommodation_unit_id, guest_id, stay_type, status, booking_source, starts_on, ends_on) values
+  ('6d600000-0000-4000-8000-0000000000f1', '6d200000-0000-4000-8000-00000000000a', '6d300000-0000-4000-8000-0000000000a1',
+   '6d400000-0000-4000-8000-0000000000a1', '6d500000-0000-4000-8000-0000000000f1', 'guest', 'confirmed', 'phone',
+   (select today + 200 from d6_day), (select today + 202 from d6_day));
+select set_config('app.storefront_booking_property', '', true);
+select is(
+  (select nightly_rate_minor is not null from public.reservations where id = '6d600000-0000-4000-8000-0000000000f1'),
+  true,
+  'SF-DEF-02: the fixture is priced, so only the source can keep it out');
+insert into public.storefront_bookings (organization_id, idempotency_key, property_id, reservation_id, request_digest) values
+  ('6d200000-0000-4000-8000-00000000000a', 'd6-key-forged-phone-01', '6d300000-0000-4000-8000-0000000000a1', '6d600000-0000-4000-8000-0000000000f1', 'd6');
+
+set local role ranza_worker;
+select app.set_worker_context('6d200000-0000-4000-8000-00000000000a', 'd6.confirmation');
+select is_empty(
+  $$select * from app.direct_booking_notification_details('6d600000-0000-4000-8000-0000000000f1')$$,
+  'SF-DEF-02: a reservation that was not made on the storefront is not written to even when it carries a storefront key');
+reset role;
+
 select ok(
   has_function_privilege('ranza_worker', 'app.direct_booking_notification_details(uuid)', 'execute')
   and not has_function_privilege('ranza_app', 'app.direct_booking_notification_details(uuid)', 'execute')
@@ -364,8 +397,8 @@ set local role ranza_worker;
 select app.set_worker_context('6d200000-0000-4000-8000-00000000000a', 'd6.resident_overdue');
 
 select is(
-  (select pending.subject_id from app.resident_overdue_alerts_pending() as pending),
-  '6d900000-0000-4000-8000-000000000002',
+  (select array_agg(pending.subject_id order by pending.subject_id) from app.resident_overdue_alerts_pending() as pending),
+  array['6d900000-0000-4000-8000-000000000002']::text[],
   'NT-DEF-02: the instalment ten days late is due an alert, and the one forty-five days late is not (it is the desk''s to chase)');
 
 select is(

@@ -72,7 +72,7 @@ describe("the storefront edge-case table and its tests", () => {
     for (const row of rows) {
       const id = row[COLUMN.id!]!;
       const entries = entriesOf(row[COLUMN.test_name!]!);
-      if (id.startsWith("SF-DEF-")) {
+      if (id.startsWith("SF-DEF-") && row[COLUMN.status!] === "deferred") {
         expect(entries, `${id} is a deferral and names no test`).toEqual([]);
         continue;
       }

@@ -143,6 +143,7 @@ export function subjectHref(
     case "webhook_endpoint":
     case "failed_operation":
     case "public_api_key":
+    case "notification_message":
       return reach.integrations ? here("integrations") : null;
     case "inventory_location":
     case "inventory_item":

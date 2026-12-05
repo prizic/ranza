@@ -11,6 +11,22 @@ everything lands under Unreleased.
 
 ### Added
 
+- Deliverability ([ADR 0087](../../../docs/adr/0087-notification-deliverability-suppressions-and-storefront-alerts.md)):
+  `createMailWebhookHandler` verifies a provider's signed delivery notice (the Svix
+  scheme, five minutes of tolerance) and records a suppression for a permanent
+  bounce or a spam complaint; the `suppressed` message status, set by the claim
+  when the address is one we must not write to, with no attempt spent;
+  `notifications.suppressions`, append-only.
+- A sending ceiling per Organization, an hour and a day, enforced where the
+  dispatcher finds what is due (`notifications.org_rate_limits` overrides the
+  defaults).
+- `retryDeadLetter(tx, { organizationId, messageId })`: puts a message the queue
+  gave up on back, and answers one word. `MessageSummary.bodyRedactedAt`.
+- `createCredentialRedactor({ db }).redactExpired()`: blanks the body of a
+  finished invitation or reset thirty days after it was queued, and says when.
+- `enqueueWorkerMessageWithin` now needs the tagged `$queryRaw` of a client
+  instead of `$queryRawUnsafe`, so an outbox handler's transaction can call it.
+
 - The `notifications` schema: `notifications.messages`, written inside the
   transaction that made the message worth sending and unique on
   `(organization_id, idempotency_key)`, and `notifications.delivery_attempts`,

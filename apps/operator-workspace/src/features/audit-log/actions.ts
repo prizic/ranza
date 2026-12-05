@@ -297,6 +297,7 @@ export const KNOWN_ACTIONS = [
   "resources.booking_closed",
   "api_key.created",
   "api_key.revoked",
+  "notification.retried",
 ] as const;
 
 export type KnownAction = (typeof KNOWN_ACTIONS)[number];
@@ -386,6 +387,7 @@ const AREA_OF_NOUN: Record<string, AuditArea> = {
   upsell: "customers",
   resources: "bookings",
   api_key: "settings",
+  notification: "settings",
 };
 
 /** Which heading an action is listed under; the system's own when it has no other. */
@@ -479,6 +481,7 @@ export const KNOWN_SUBJECTS = [
   "bookable_resource",
   "resource_booking",
   "public_api_key",
+  "notification_message",
 ] as const;
 
 export type KnownSubject = (typeof KNOWN_SUBJECTS)[number];

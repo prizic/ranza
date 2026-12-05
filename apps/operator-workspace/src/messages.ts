@@ -4017,6 +4017,7 @@ export interface Messages {
       string
     >;
     api_key: Record<"created" | "revoked", string>;
+    notification: Record<"retried", string>;
   };
   auditSubject: Record<
     | "reservation"
@@ -4103,7 +4104,8 @@ export interface Messages {
     | "upsell_order"
     | "bookable_resource"
     | "resource_booking"
-    | "public_api_key",
+    | "public_api_key"
+    | "notification_message",
     string
   >;
 
@@ -9225,6 +9227,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "API anahtarı oluşturuldu",
         revoked: "API anahtarı iptal edildi",
       },
+      notification: {
+        retried: "Gönderilemeyen mesaj yeniden kuyruğa alındı",
+      },
       payment_plan: {
         created: "Ödeme planı oluşturuldu",
         revised: "Ödeme planı revize edildi",
@@ -9363,6 +9368,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "Rezerve edilebilir kaynak",
       resource_booking: "Kaynak rezervasyonu",
       public_api_key: "API anahtarı",
+      notification_message: "Gönderilemeyen mesaj",
     },
     attendance: {
       tonight: "Bu gece, {date}",
@@ -14603,6 +14609,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "API key issued",
         revoked: "API key revoked",
       },
+      notification: {
+        retried: "Undelivered message queued again",
+      },
       payment_plan: {
         created: "Payment plan made",
         revised: "Payment plan revised",
@@ -14741,6 +14750,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "Bookable resource",
       resource_booking: "Resource booking",
       public_api_key: "API key",
+      notification_message: "Undelivered message",
     },
     attendance: {
       tonight: "Tonight, {date}",
@@ -19869,6 +19879,9 @@ export const messages: Record<SupportedLocale, Messages> = {
         created: "أُصدر مفتاح API",
         revoked: "أُلغي مفتاح API",
       },
+      notification: {
+        retried: "أُعيدت رسالة لم تصل إلى قائمة الإرسال",
+      },
       payment_plan: {
         created: "أُنشئت خطة دفع",
         revised: "عُدّلت خطة الدفع",
@@ -20007,6 +20020,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       bookable_resource: "مورد قابل للحجز",
       resource_booking: "حجز مورد",
       public_api_key: "مفتاح API",
+      notification_message: "رسالة لم تصل",
     },
     attendance: {
       tonight: "الليلة، {date}",

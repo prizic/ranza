@@ -118,6 +118,7 @@ const OPENS: Record<string, string> = {
   payment_gateway_config: "/en/configuration?property=p1#payments",
   payment_webhook_event: "/en/configuration?property=p1#payments",
   payment_intent: "/en/finance?property=p1",
+  notification_message: "/en/integrations?property=p1",
 };
 // Subjects that open nowhere from the log, each for a reason.
 const OPENS_NOWHERE = [

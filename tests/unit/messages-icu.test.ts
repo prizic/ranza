@@ -254,6 +254,7 @@ describe("every catalogue parses", () => {
                 ratio: "4,5",
                 received: 2,
                 reason: "x",
+                recipient: "x",
                 resource: "x",
                 reference: "R3F7K2Q",
                 reporting: 2,

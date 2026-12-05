@@ -110,6 +110,28 @@ A 401 or 403 is **retryable**: the key is wrong, which is not the message's
 fault, and dead-lettering the queue because of a rotated key would be the worse
 outage. The circuit contains the attempts it burns.
 
+## Deliverability
+
+A provider that accepted a message may still be told by the recipient's server
+that the address is gone, or by the recipient that the message is unwanted, and
+writing to that address again is what damages a sending domain for every other
+message it carries. `createMailWebhookHandler({ db, secret })` verifies the
+provider's signature (the signed content is `<id>.<timestamp>.<body>`, HMAC-SHA256
+with the base64 key after `whsec_`, any one of several `v1,` entries, five minutes
+of tolerance either way) and, for a permanent bounce or a complaint, hands the
+database the provider's own message id. Which message, so which Organization and
+which address, is decided there from the row this module wrote when it sent it,
+never from the body. A suppressed address is not handed to a transport, and no
+attempt is spent on it. With no secret the handler refuses everything.
+
+`retryDeadLetter` puts a message that gave up back in the queue for a person who
+may manage the Organization's integrations, raising its ceiling by three attempts
+and never rewriting the attempts already spent. `createCredentialRedactor` blanks
+the body of a finished invitation or reset thirty days after it was queued, and
+nothing else about the message moves. Each Organization has a ceiling on what it
+may send in an hour and in a day, and the dispatcher is offered nothing for one
+that has reached it.
+
 ## Not here
 
 A password reset. Better Auth issues it before any Organization is known

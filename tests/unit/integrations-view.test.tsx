@@ -42,6 +42,11 @@ vi.mock("../../apps/operator-workspace/src/server/integrations", () => ({
   resolveOperationAction: vi.fn(),
 }));
 
+vi.mock(
+  "../../apps/operator-workspace/src/server/notification-queue-actions",
+  () => ({ retryNotificationAction: vi.fn() }),
+);
+
 vi.mock("../../apps/operator-workspace/src/server/api-key-actions", () => ({
   createApiKeyAction: vi.fn(),
   revokeApiKeyAction: vi.fn(),
