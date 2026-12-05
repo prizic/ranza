@@ -21,8 +21,10 @@ const MOVE_REASONS = new Set(["fault", "upgrade", "guest_request", "other"]);
 
 /**
  * What has been done to a booking, on the booking (AB-DEF-06): its revisions,
- * moves and reinstatement, and the check-ins and check-outs of its Stay, with
- * who did each and when.
+ * moves and reinstatement, and the later changes of status of its Stay
+ * (check-out, an undone check-out or check-in, cancellation), with who did
+ * each and when. Checking in is not among them: it creates the Stay already in
+ * house and leaves no status-history row.
  *
  * Read when the booking is opened, like the plan and the particulars beside it,
  * so the Reservations list never carries it. The audit log holds the same
