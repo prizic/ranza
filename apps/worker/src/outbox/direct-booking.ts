@@ -28,7 +28,7 @@ const CONSUMER = "notifications.writeToGuestOnDirectBooking";
 
 interface Details {
   organizationId: string;
-  organizationName: string;
+  propertyName: string;
   guestName: string;
   guestEmail: string;
   locale: string | null;
@@ -52,7 +52,7 @@ export const directBookingSubscription: OutboxSubscription = {
 
     const [details] = await tx.$queryRaw<Details[]>`
       select organization_id          as "organizationId",
-             organization_name        as "organizationName",
+             property_name            as "propertyName",
              guest_name               as "guestName",
              guest_email              as "guestEmail",
              locale,
@@ -70,7 +70,7 @@ export const directBookingSubscription: OutboxSubscription = {
     await queueDirectBookingEmail(tx, {
       organizationId: details.organizationId,
       reservationId,
-      organizationName: details.organizationName,
+      propertyName: details.propertyName,
       guestName: details.guestName,
       guestEmail: details.guestEmail,
       locale: details.locale,

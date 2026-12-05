@@ -25,7 +25,8 @@ function localeOf(value: string | null): NotificationLocale {
 export interface DirectBookingFacts {
   organizationId: string;
   reservationId: string;
-  organizationName: string;
+  /** The Property the guest booked: the only name they know the host by. */
+  propertyName: string;
   guestName: string;
   guestEmail: string;
   locale: string | null;
@@ -54,7 +55,7 @@ export function queueDirectBookingEmail(
       : "booking_request_received";
   const rendered = renderMessage(templateKey, locale, {
     recipientName: facts.guestName,
-    organizationName: facts.organizationName,
+    organizationName: facts.propertyName,
     reference: facts.referenceCode,
     arrivalDate: facts.startsOn,
     departureDate: facts.endsOn,
