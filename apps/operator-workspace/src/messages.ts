@@ -30,6 +30,10 @@ import {
   type EndpointEditMessages,
 } from "./features/integrations/endpoint-messages";
 import {
+  notificationQueueMessages,
+  type NotificationQueueMessages,
+} from "./features/integrations/notifications-messages";
+import {
   loyaltyMessages,
   type LoyaltyMessages,
 } from "./features/loyalty/messages";
@@ -1852,6 +1856,8 @@ export interface Messages {
     apiKeys: ApiKeysMessages;
     /** Editing an endpoint and rotating its signing secret (ADR 0086). */
     endpointEdit: EndpointEditMessages;
+    /** The undelivered-messages section (NT-DEF-06, ADR 0087). */
+    notificationQueue: NotificationQueueMessages;
   };
 
   /**
@@ -7147,6 +7153,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "{count, plural, one {# durmuş gönderim yeniden gönderildi.} other {# durmuş gönderim yeniden gönderildi.}}",
       apiKeys: apiKeysMessages.tr,
       endpointEdit: endpointEditMessages.tr,
+      notificationQueue: notificationQueueMessages.tr,
     },
     branding: {
       subtitle: "{organization} misafirlerine nasıl görünüyor",
@@ -12534,6 +12541,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "{count, plural, one {# stopped delivery was sent again.} other {# stopped deliveries were sent again.}}",
       apiKeys: apiKeysMessages.en,
       endpointEdit: endpointEditMessages.en,
+      notificationQueue: notificationQueueMessages.en,
     },
     branding: {
       subtitle: "How {organization} looks to its guests",
@@ -17828,6 +17836,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "{count, plural, zero {لم تُرسل أي عملية متوقفة.} one {أُعيد إرسال عملية متوقفة واحدة.} two {أُعيد إرسال عمليتين متوقفتين.} few {أُعيد إرسال # عمليات متوقفة.} many {أُعيد إرسال # عملية متوقفة.} other {أُعيد إرسال # عملية متوقفة.}}",
       apiKeys: apiKeysMessages.ar,
       endpointEdit: endpointEditMessages.ar,
+      notificationQueue: notificationQueueMessages.ar,
     },
     branding: {
       subtitle: "كيف تظهر {organization} لضيوفها",

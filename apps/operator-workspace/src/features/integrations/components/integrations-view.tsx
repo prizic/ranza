@@ -11,11 +11,13 @@ import type {
   FailureView,
 } from "../../../server/viewer";
 import type { ApiKeyRecord } from "../../../server/api-keys";
+import type { MessageSummary } from "../../../server/notification-queue";
 import { AddEndpointDialog } from "./add-endpoint-dialog";
 import { ApiKeysSection } from "./api-keys-section";
 import type { EndpointProperty } from "./edit-endpoint-dialog";
 import { EndpointCards } from "./endpoint-cards";
 import { FailedOperationsTable } from "./failed-operations-table";
+import { NotificationsQueueSection } from "./notifications-queue-section";
 
 interface IntegrationsViewProps {
   /**
@@ -23,6 +25,15 @@ interface IntegrationsViewProps {
    * viewer who may not issue them, who is shown no section at all.
    */
   apiKeys: { keys: readonly ApiKeyRecord[]; timeZone: string } | null;
+  /**
+   * The mail queue's dead letters and whether the viewer may send them again, or
+   * null for a viewer who may not see them at all.
+   */
+  undelivered: {
+    messages: readonly MessageSummary[];
+    mayRetry: boolean;
+    timeZone: string;
+  } | null;
   endpoints: EndpointsView;
   /** The one endpoint the failures are narrowed to, from the address; null for all of them. */
   endpointId: string | null;
@@ -47,6 +58,7 @@ interface IntegrationsViewProps {
 
 export function IntegrationsView({
   apiKeys,
+  undelivered,
   endpoints,
   endpointId,
   failures,
@@ -216,6 +228,16 @@ export function IntegrationsView({
           view={endpoints}
         />
       </section>
+
+      {undelivered && (undelivered.messages.length > 0 || !firstSetup) ? (
+        <NotificationsQueueSection
+          locale={locale}
+          messages={undelivered.messages}
+          mayRetry={undelivered.mayRetry}
+          propertyId={propertyId}
+          timeZone={undelivered.timeZone}
+        />
+      ) : null}
 
       {apiKeys ? (
         <ApiKeysSection

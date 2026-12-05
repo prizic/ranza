@@ -77,7 +77,14 @@ import { createStorefrontModule } from "@ranza/direct-booking";
 import { createRatesModule } from "@ranza/rates";
 import { createReservationsModule } from "@ranza/reservations";
 import { createStaffModule } from "@ranza/staff";
-import { resolveEmailTransport } from "@ranza/platform-notifications";
+import {
+  createMailWebhookHandler,
+  listMessages,
+  resolveEmailTransport,
+  retryDeadLetter,
+  type MailWebhookHandler,
+} from "@ranza/platform-notifications";
+import { resolveResendWebhookSecret } from "@ranza/config";
 import { createStaysModule } from "@ranza/stays";
 import { telemetry } from "./telemetry";
 
@@ -295,6 +302,26 @@ function compose() {
           queuePortalInvitationEmail(tx, input),
         ),
     },
+    /**
+     * What the Integrations screen shows of the mail queue and may do to it
+     * (NT-DEF-06): the messages that gave up, and putting one back. Both run as
+     * the person asking, so the queue's own policies decide whether they hold
+     * `integrations.view` or `integrations.manage` in that Organization.
+     */
+    notificationQueue: {
+      deadLetters: (userId: string, organizationId: string) =>
+        withOrganizationContext(tenantDb, { userId }, (tx) =>
+          listMessages(tx, {
+            organizationId,
+            status: "dead_letter",
+            limit: 50,
+          }),
+        ),
+      retry: (userId: string, organizationId: string, messageId: string) =>
+        withOrganizationContext(tenantDb, { userId }, (tx) =>
+          retryDeadLetter(tx, { organizationId, messageId }),
+        ),
+    },
     core: createCoreModule({ db: tenantDb }),
     // The same RLS-subject client. This module writes, so the guard above stops
     // mattering only for reads: pointing DATABASE_URL at the migration role
@@ -450,6 +477,8 @@ function paymentGateways(transport: "live" | "sandbox") {
 const globalForWebhook = globalThis as typeof globalThis & {
   ranzaPaymentWebhook?: PaymentWebhookHandler;
   ranzaPaymentWebhookDb?: ReturnType<typeof createPrismaClient>;
+  ranzaMailWebhook?: MailWebhookHandler;
+  ranzaMailWebhookDb?: ReturnType<typeof createPrismaClient>;
 };
 
 /**
@@ -480,6 +509,34 @@ export function getPaymentWebhookHandler(): PaymentWebhookHandler {
   return (globalForWebhook.ranzaPaymentWebhook = createPaymentWebhookHandler({
     db,
     ...dependencies,
+  }));
+}
+
+/**
+ * The handler for the mail provider's delivery notices (NT-DEF-13).
+ *
+ * Built on first use for the reasons the payment one is: a workspace that sends
+ * no mail never holds a second pool. It writes through `ranza_worker`, the only
+ * role `notifications.record_suppression()` is granted to. A missing
+ * `RESEND_WEBHOOK_SECRET` does not stop the workspace starting: the handler
+ * refuses every delivery, so the provider retries once the secret is set instead
+ * of anything being believed unsigned.
+ */
+export function getMailWebhookHandler(): MailWebhookHandler {
+  if (globalForWebhook.ranzaMailWebhook)
+    return globalForWebhook.ranzaMailWebhook;
+  const url = required("WORKER_DATABASE_URL");
+  if (url === process.env.DIRECT_URL || url === process.env.DATABASE_URL) {
+    throw new Error(
+      "WORKER_DATABASE_URL must be the worker role's own connection, not the migration or runtime one",
+    );
+  }
+  const secret = resolveResendWebhookSecret(process.env);
+  const db = createPrismaClient(url);
+  globalForWebhook.ranzaMailWebhookDb = db;
+  return (globalForWebhook.ranzaMailWebhook = createMailWebhookHandler({
+    db,
+    secret,
   }));
 }
 
@@ -561,12 +618,16 @@ export function readinessChecks(): Record<string, () => Promise<unknown>> {
 export async function disconnectComposition(): Promise<void> {
   const composition = globalForComposition.ranzaComposition;
   const webhookDb = globalForWebhook.ranzaPaymentWebhookDb;
+  const mailWebhookDb = globalForWebhook.ranzaMailWebhookDb;
   delete globalForComposition.ranzaComposition;
   delete globalForWebhook.ranzaPaymentWebhookDb;
   delete globalForWebhook.ranzaPaymentWebhook;
+  delete globalForWebhook.ranzaMailWebhookDb;
+  delete globalForWebhook.ranzaMailWebhook;
   const closing = await Promise.allSettled([
     composition?.disconnect(),
     webhookDb?.$disconnect(),
+    mailWebhookDb?.$disconnect(),
   ]);
   const failed = closing.find((result) => result.status === "rejected");
   if (failed) throw failed.reason;

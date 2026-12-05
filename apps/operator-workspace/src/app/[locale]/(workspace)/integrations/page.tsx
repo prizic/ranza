@@ -6,6 +6,7 @@ import { ScreenDenied } from "../screen-denied";
 import { IntegrationsView } from "../../../../features/integrations/components/integrations-view";
 import { apiKeys as readApiKeys } from "../../../../server/api-keys";
 import { frontDeskProperty } from "../../../../server/front-desk";
+import { undeliveredMessages } from "../../../../server/notification-queue";
 import {
   INTEGRATIONS_PAGE_SIZE,
   permittedProperties,
@@ -105,12 +106,24 @@ export default async function IntegrationsPage({
   );
   const keys = mayIssueKeys ? await readApiKeys(property.organizationId) : null;
 
+  // The queue's own policy is the gate (integrations.view at the Organization);
+  // the screen's gate has already said the viewer may see integrations here.
+  const undelivered = await undeliveredMessages(property.organizationId);
+  const mayActOnFailures = managing.some(
+    (permittedProperty) => permittedProperty.propertyId === property.propertyId,
+  );
+
   const base = `${localizeHref(locale, "integrations")}?property=${property.propertyId}`;
   const narrowing = endpointId ? `&endpoint=${endpointId}` : "";
 
   return (
     <IntegrationsView
       apiKeys={keys ? { keys, timeZone: property.timezone } : null}
+      undelivered={{
+        messages: undelivered,
+        mayRetry: mayActOnFailures,
+        timeZone: property.timezone,
+      }}
       endpoints={data.endpoints}
       failures={data.failures}
       endpointId={endpointId}
@@ -120,10 +133,7 @@ export default async function IntegrationsPage({
       }}
       hrefsToAll={{ open: base, closed: `${base}&view=closed` }}
       locale={locale}
-      mayActOnFailures={managing.some(
-        (permittedProperty) =>
-          permittedProperty.propertyId === property.propertyId,
-      )}
+      mayActOnFailures={mayActOnFailures}
       openTotal={data.openTotal}
       page={Math.min(requestedPage, lastPage)}
       pageSize={INTEGRATIONS_PAGE_SIZE}
