@@ -321,7 +321,7 @@ describe("the address a link may register (OA-S2-17)", () => {
     const { booking, email } = await registerStudent(
       PROPERTY,
       ORG,
-      "Room 209",
+      "Room 219",
       false,
     );
     const { token } = await stays.invite(DESK, booking);

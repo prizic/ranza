@@ -828,7 +828,7 @@ select results_eq(
       'c000000c-0000-4000-8000-00000000000c',
       'suspended',
       'account reported compromised by the Organization owner, ticket 9211',
-      'req-suspend')$$,
+      'req-suspend-user')$$,
   $$values ('suspended'::text, 2)$$,
   'OA-S1-24: a platform_admin suspends a person, and is told how many sessions ended');
 reset role;
@@ -846,7 +846,7 @@ select is(
 select is(
   (select action || '/' || target_type || '/' || (before_state ->> 'status') || '/'
           || (after_state ->> 'status') || '/' || (after_state ->> 'sessions_revoked')
-     from control_plane.audit_records where request_id = 'req-suspend'),
+     from control_plane.audit_records where request_id = 'req-suspend-user'),
   'user.suspended/user/active/suspended/2',
   'OA-S1-24: the record says who was suspended, from what, and how many sessions ended');
 
@@ -857,7 +857,7 @@ select results_eq(
       'c000000c-0000-4000-8000-00000000000c',
       'active',
       'owner confirmed the account is theirs again, ticket 9211',
-      'req-reactivate')$$,
+      'req-reactivate-user')$$,
   $$values ('active'::text, 0)$$,
   'OA-S1-24: another platform_admin reactivates them');
 select throws_ok($$select * from control_plane.set_user_status('c0000001-0000-4000-8000-000000000001', 'c000000c-0000-4000-8000-00000000000c', 'active', 'reactivating them twice')$$,
@@ -869,7 +869,7 @@ select is(
   'active', 'OA-S1-24: reactivated, the person reaches again what their memberships give');
 select is(
   (select action || '/' || (before_state ->> 'status') || '/' || (after_state ->> 'status')
-     from control_plane.audit_records where request_id = 'req-reactivate'),
+     from control_plane.audit_records where request_id = 'req-reactivate-user'),
   'user.reactivated/suspended/active', 'OA-S1-24: and that is recorded too');
 select is(
   (select count(*)::int from control_plane.audit_records
