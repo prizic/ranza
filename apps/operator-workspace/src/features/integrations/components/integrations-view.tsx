@@ -13,6 +13,7 @@ import type {
 import type { ApiKeyRecord } from "../../../server/api-keys";
 import { AddEndpointDialog } from "./add-endpoint-dialog";
 import { ApiKeysSection } from "./api-keys-section";
+import type { EndpointProperty } from "./edit-endpoint-dialog";
 import { EndpointCards } from "./endpoint-cards";
 import { FailedOperationsTable } from "./failed-operations-table";
 
@@ -38,6 +39,8 @@ interface IntegrationsViewProps {
   page: number;
   pageSize: number;
   propertyId: string;
+  /** The Organization's Properties the viewer can see, for an endpoint's scope. */
+  properties: readonly EndpointProperty[];
   view: FailureView;
   viewerId: string | null;
 }
@@ -55,6 +58,7 @@ export function IntegrationsView({
   page,
   pageSize,
   propertyId,
+  properties,
   view,
   viewerId,
 }: IntegrationsViewProps) {
@@ -208,6 +212,7 @@ export function IntegrationsView({
           failuresHref={hrefsToAll.open}
           locale={locale}
           propertyId={propertyId}
+          properties={properties}
           view={endpoints}
         />
       </section>

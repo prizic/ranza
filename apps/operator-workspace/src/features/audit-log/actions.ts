@@ -158,6 +158,8 @@ export const KNOWN_ACTIONS = [
   "configuration.capability_changed",
   "configuration.setting_changed",
   "webhook_endpoint.registered",
+  "webhook_endpoint.updated",
+  "webhook_endpoint.secret_rotated",
   "webhook_endpoint.removed",
   "webhook_endpoint.test_sent",
   "failed_operation.retried",

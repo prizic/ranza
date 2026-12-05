@@ -36,6 +36,8 @@ vi.mock("../../apps/operator-workspace/src/server/integrations", () => ({
   sendTestEventAction: vi.fn(),
   retryOperationAction: vi.fn(),
   retryAllOperationsAction: vi.fn(),
+  updateEndpointAction: vi.fn(),
+  rotateEndpointSecretAction: vi.fn(),
   cancelOperationAction: vi.fn(),
   resolveOperationAction: vi.fn(),
 }));
@@ -47,6 +49,11 @@ vi.mock("../../apps/operator-workspace/src/server/api-key-actions", () => ({
 
 const ORGANIZATION = "aa111111-1111-4111-8111-111111111111";
 const PROPERTY = "bb111111-1111-4111-8111-111111111111";
+const SECOND_PROPERTY = "bb222222-2222-4222-8222-222222222222";
+const PROPERTIES = [
+  { propertyId: PROPERTY, propertyName: "Kadıköy" },
+  { propertyId: SECOND_PROPERTY, propertyName: "Beşiktaş" },
+];
 
 const endpoints = (mayManage: boolean): EndpointsView => ({
   mayManage,
@@ -54,6 +61,9 @@ const endpoints = (mayManage: boolean): EndpointsView => ({
     {
       id: "e1111111-1111-4111-8111-111111111111",
       organizationId: ORGANIZATION,
+      propertyId: null,
+      enabled: true,
+      previousValidUntil: null,
       name: "Channel manager",
       url: "https://hooks.example.test/channel-manager",
       eventTypes: ["stay.checked_in", "folio.line_posted"],
@@ -68,6 +78,9 @@ const endpoints = (mayManage: boolean): EndpointsView => ({
     {
       id: "e2222222-2222-4222-8222-222222222222",
       organizationId: ORGANIZATION,
+      propertyId: null,
+      enabled: true,
+      previousValidUntil: null,
       name: "Door locks",
       url: "https://hooks.example.test/doors",
       eventTypes: ["stay.checked_out"],
@@ -82,6 +95,9 @@ const endpoints = (mayManage: boolean): EndpointsView => ({
     {
       id: "e3333333-3333-4333-8333-333333333333",
       organizationId: ORGANIZATION,
+      propertyId: null,
+      enabled: true,
+      previousValidUntil: null,
       name: "Accounting",
       url: "https://hooks.example.test/accounting",
       eventTypes: ["reservation.created"],
@@ -208,6 +224,7 @@ function renderView(
         page={options.page ?? 1}
         pageSize={options.pageSize ?? 25}
         propertyId={PROPERTY}
+        properties={PROPERTIES}
         view={options.shown ?? "open"}
         viewerId={VIEWER}
       />
@@ -299,7 +316,92 @@ describe("IntegrationsView", () => {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
     expect(
-      screen.getByText(/Adding, testing and removing them needs/),
+      screen.getByText(
+        /Adding, editing, rotating the secret of, testing and removing them needs/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("INT-DEF-06, INT-DEF-01: a card says which Property an endpoint reports for, and when it is switched off", () => {
+    const view = endpoints(true);
+    renderView("en", {
+      view: {
+        ...view,
+        endpoints: [
+          { ...view.endpoints[0]!, propertyId: SECOND_PROPERTY },
+          { ...view.endpoints[1]!, enabled: false },
+          view.endpoints[2]!,
+        ],
+      },
+    });
+
+    const [scoped, off, everywhere] = screen.getAllByTestId("webhook-endpoint");
+    expect(within(scoped!).getByTestId("endpoint-scope")).toHaveTextContent(
+      "Only Beşiktaş",
+    );
+    expect(within(everywhere!).getByTestId("endpoint-scope")).toHaveTextContent(
+      "All Properties",
+    );
+    expect(within(off!).getByTestId("endpoint-switched-off")).toHaveTextContent(
+      /Switched off.*No events are queued/,
+    );
+    expect(within(scoped!).queryByTestId("endpoint-switched-off")).toBeNull();
+  });
+
+  it("INT-DEF-02: a card says until when the previous secret still signs, and says nothing once it has stopped", () => {
+    const view = endpoints(true);
+    renderView("en", {
+      view: {
+        ...view,
+        endpoints: [
+          {
+            ...view.endpoints[0]!,
+            previousValidUntil: new Date("2026-12-06T09:30:00Z"),
+          },
+          view.endpoints[1]!,
+        ],
+      },
+    });
+
+    const [rotated, plain] = screen.getAllByTestId("webhook-endpoint");
+    expect(within(rotated!).getByTestId("endpoint-grace")).toHaveTextContent(
+      /The previous secret also signs until/,
+    );
+    expect(within(plain!).queryByTestId("endpoint-grace")).toBeNull();
+  });
+
+  it("INT-DEF-01, INT-DEF-02: a manager is offered Edit and Rotate secret on each endpoint, and nobody else", () => {
+    renderView("en");
+    expect(
+      screen.getAllByRole("button", { name: /^Edit endpoint / }),
+    ).toHaveLength(3);
+    expect(
+      screen.getAllByRole("button", { name: /^Rotate the signing secret of / }),
+    ).toHaveLength(3);
+    cleanup();
+
+    renderView("en", { view: endpoints(false) });
+    expect(
+      screen.queryByRole("button", { name: /^Edit endpoint / }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Rotate the signing secret of / }),
+    ).toBeNull();
+  });
+
+  it("INT-DEF-01: an address with part of it hidden cannot be edited, because the form would save the part it shows", () => {
+    const view = endpoints(true);
+    renderView("en", {
+      view: {
+        ...view,
+        endpoints: [{ ...view.endpoints[0]!, urlMasked: true }],
+      },
+    });
+    expect(
+      screen.queryByRole("button", { name: /^Edit endpoint / }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /^Rotate the signing secret of / }),
     ).toBeInTheDocument();
   });
 

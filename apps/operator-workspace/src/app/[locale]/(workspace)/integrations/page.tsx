@@ -128,6 +128,9 @@ export default async function IntegrationsPage({
       page={Math.min(requestedPage, lastPage)}
       pageSize={INTEGRATIONS_PAGE_SIZE}
       propertyId={property.propertyId}
+      properties={properties
+        .filter((one) => one.organizationId === property.organizationId)
+        .map(({ propertyId, propertyName }) => ({ propertyId, propertyName }))}
       view={view}
       viewerId={data.viewerId}
     />

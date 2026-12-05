@@ -30,6 +30,8 @@ export type IntegrationsOutcome =
   | { status: "retried"; count: number }
   /** The signing secret of a new endpoint. The only time anything returns it. */
   | { status: "registered"; secret: string }
+  /** A rotated secret, shown once, and when the one it replaced stops signing. */
+  | { status: "rotated"; secret: string; previousValidUntil: string }
   | { status: "invalid"; rejection: EndpointInputRejection }
   | { status: "reason_invalid"; reason: ClosureInputRejection }
   | { status: "refused"; reason: RefusalReason }
@@ -119,6 +121,70 @@ export async function registerEndpointAction(
     return { status: "registered", secret };
   } catch (error) {
     return outcomeOf("register_endpoint", { propertyId }, error);
+  }
+}
+
+export async function updateEndpointAction(
+  locale: string,
+  propertyId: string,
+  endpointId: string,
+  input: {
+    name: string;
+    url: string;
+    eventTypes: readonly string[];
+    /** The one Property it reports for; null for every Property's. */
+    reportsFor: string | null;
+    enabled: boolean;
+  },
+): Promise<IntegrationsOutcome> {
+  const viewer = await actor(
+    locale,
+    propertyId,
+    endpointId,
+    ...(input.reportsFor === null ? [] : [input.reportsFor]),
+  );
+  if (!viewer) return REFUSED;
+  try {
+    await getComposition().integrations.updateEndpoint(viewer.userId, {
+      endpointId,
+      name: input.name,
+      url: input.url,
+      eventTypes: input.eventTypes,
+      propertyId: input.reportsFor,
+      enabled: input.enabled,
+    });
+    revalidateIntegrations(locale, propertyId);
+    return { status: "done" };
+  } catch (error) {
+    return outcomeOf("update_endpoint", { propertyId, endpointId }, error);
+  }
+}
+
+/** A new signing secret for an endpoint; the one it had signs beside it for a day. */
+export async function rotateEndpointSecretAction(
+  locale: string,
+  propertyId: string,
+  endpointId: string,
+): Promise<IntegrationsOutcome> {
+  const viewer = await actor(locale, propertyId, endpointId);
+  if (!viewer) return REFUSED;
+  try {
+    const rotated = await getComposition().integrations.rotateSecret(
+      viewer.userId,
+      endpointId,
+    );
+    revalidateIntegrations(locale, propertyId);
+    return {
+      status: "rotated",
+      secret: rotated.secret,
+      previousValidUntil: rotated.previousValidUntil.toISOString(),
+    };
+  } catch (error) {
+    return outcomeOf(
+      "rotate_endpoint_secret",
+      { propertyId, endpointId },
+      error,
+    );
   }
 }
 

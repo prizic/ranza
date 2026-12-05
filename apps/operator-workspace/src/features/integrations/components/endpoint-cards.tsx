@@ -16,6 +16,7 @@ import {
 import type { EndpointHealth, EndpointsView } from "../../../server/viewer";
 import { eventKey, isWebhookEventType } from "../types";
 import { EndpointActions } from "./endpoint-actions";
+import type { EndpointProperty } from "./edit-endpoint-dialog";
 
 const HEALTH: Record<
   EndpointHealth,
@@ -31,6 +32,8 @@ interface EndpointCardsProps {
   failuresHref: string;
   locale: string;
   propertyId: string;
+  /** The Organization's Properties the viewer can see: names for the scope, choices for editing. */
+  properties: readonly EndpointProperty[];
   view: EndpointsView;
 }
 
@@ -38,9 +41,19 @@ export function EndpointCards({
   failuresHref,
   locale,
   propertyId,
+  properties,
   view,
 }: EndpointCardsProps) {
   const t = useTranslations("integrations");
+  const e = useTranslations("integrations.endpointEdit");
+
+  const scopeOf = (reportsFor: string | null) => {
+    if (reportsFor === null) return e("allProperties");
+    const property = properties.find((one) => one.propertyId === reportsFor);
+    return property
+      ? e("onlyAt", { property: property.propertyName })
+      : e("onlyAtOne");
+  };
 
   const formatDate = (date: Date) =>
     new Intl.DateTimeFormat(locale, {
@@ -97,7 +110,33 @@ export function EndpointCards({
                     {t("addressPartHidden")}
                   </span>
                 ) : null}
+                <span
+                  className="text-step--1 text-muted-foreground"
+                  data-testid="endpoint-scope"
+                >
+                  {scopeOf(endpoint.propertyId)}
+                </span>
               </div>
+              {endpoint.enabled ? null : (
+                <p
+                  className="m-0 text-step--1 text-warning"
+                  data-testid="endpoint-switched-off"
+                  role="status"
+                >
+                  <span className="font-semibold">{e("switchedOff")}.</span>{" "}
+                  {e("switchedOffNote")}
+                </p>
+              )}
+              {endpoint.previousValidUntil ? (
+                <p
+                  className="m-0 text-step--1 text-muted-foreground"
+                  data-testid="endpoint-grace"
+                >
+                  {e("graceNote", {
+                    until: formatDate(endpoint.previousValidUntil),
+                  })}
+                </p>
+              ) : null}
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-1.5">
@@ -164,10 +203,18 @@ export function EndpointCards({
               ) : null}
               {view.mayManage ? (
                 <EndpointActions
-                  endpointId={endpoint.id}
-                  endpointName={endpoint.name}
+                  endpoint={{
+                    id: endpoint.id,
+                    name: endpoint.name,
+                    url: endpoint.url,
+                    urlMasked: endpoint.urlMasked,
+                    eventTypes: endpoint.eventTypes,
+                    reportsFor: endpoint.propertyId,
+                    enabled: endpoint.enabled,
+                  }}
                   locale={locale}
                   propertyId={propertyId}
+                  properties={properties}
                 />
               ) : null}
             </CardContent>

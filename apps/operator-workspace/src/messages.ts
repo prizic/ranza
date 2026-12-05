@@ -26,6 +26,10 @@ import {
   type ApiKeysMessages,
 } from "./features/integrations/api-keys-messages";
 import {
+  endpointEditMessages,
+  type EndpointEditMessages,
+} from "./features/integrations/endpoint-messages";
+import {
   loyaltyMessages,
   type LoyaltyMessages,
 } from "./features/loyalty/messages";
@@ -1834,6 +1838,8 @@ export interface Messages {
     retriedAll: string;
     /** The API keys section (ADR 0085). */
     apiKeys: ApiKeysMessages;
+    /** Editing an endpoint and rotating its signing secret (ADR 0086). */
+    endpointEdit: EndpointEditMessages;
   };
 
   /**
@@ -3863,7 +3869,10 @@ export interface Messages {
       "default_locale_changed" | "capability_changed" | "setting_changed",
       string
     >;
-    webhook_endpoint: Record<"registered" | "removed" | "test_sent", string>;
+    webhook_endpoint: Record<
+      "registered" | "updated" | "secret_rotated" | "removed" | "test_sent",
+      string
+    >;
     failed_operation: Record<"retried" | "cancelled" | "resolved", string>;
     resident_leave: Record<
       "granted" | "ended" | "cancelled" | "request_declined",
@@ -6918,7 +6927,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "Bir HTTPS adresi ekleyin ve ona gönderilecek olayları seçin. Her gönderim imzalanır; her birine ne olduğu burada görünür.",
       noEndpointsReadOnly: "Bu kuruluş için kayıtlı webhook uç noktası yok.",
       readOnly:
-        "Bu uç noktaları görebilirsiniz. Eklemek, denemek ve kaldırmak için tüm kuruluşa erişimle birlikte integrations.manage yetkisi gerekir.",
+        "Bu uç noktaları görebilirsiniz. Eklemek, düzenlemek, sırrını yenilemek, denemek ve kaldırmak için tüm kuruluşa erişimle birlikte integrations.manage yetkisi gerekir.",
       addEndpoint: "Uç nokta ekle",
       addTitle: "Webhook uç noktası ekle",
       addDescription:
@@ -7112,6 +7121,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retriedAll:
         "{count, plural, one {# durmuş gönderim yeniden gönderildi.} other {# durmuş gönderim yeniden gönderildi.}}",
       apiKeys: apiKeysMessages.tr,
+      endpointEdit: endpointEditMessages.tr,
     },
     branding: {
       subtitle: "{organization} misafirlerine nasıl görünüyor",
@@ -9056,6 +9066,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       webhook_endpoint: {
         registered: "Webhook uç noktası eklendi",
+        updated: "Webhook uç noktası düzenlendi",
+        secret_rotated: "Webhook imza sırrı yenilendi",
         removed: "Webhook uç noktası kaldırıldı",
         test_sent: "Deneme olayı gönderildi",
       },
@@ -12286,7 +12298,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       noEndpointsReadOnly:
         "No webhook endpoint is registered for this Organization.",
       readOnly:
-        "You can see these endpoints. Adding, testing and removing them needs integrations.manage with access to the whole Organization.",
+        "You can see these endpoints. Adding, editing, rotating the secret of, testing and removing them needs integrations.manage with access to the whole Organization.",
       addEndpoint: "Add endpoint",
       addTitle: "Add a webhook endpoint",
       addDescription:
@@ -12483,6 +12495,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retriedAll:
         "{count, plural, one {# stopped delivery was sent again.} other {# stopped deliveries were sent again.}}",
       apiKeys: apiKeysMessages.en,
+      endpointEdit: endpointEditMessages.en,
     },
     branding: {
       subtitle: "How {organization} looks to its guests",
@@ -14418,6 +14431,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       webhook_endpoint: {
         registered: "Webhook endpoint added",
+        updated: "Webhook endpoint edited",
+        secret_rotated: "Webhook signing secret rotated",
         removed: "Webhook endpoint removed",
         test_sent: "Test event sent",
       },
@@ -17574,7 +17589,7 @@ export const messages: Record<SupportedLocale, Messages> = {
         "أضف عنوان HTTPS واختر الأحداث التي تُرسل إليه. كل عملية إرسال موقَّعة، وما حدث لكل منها يظهر هنا.",
       noEndpointsReadOnly: "لا توجد نقطة استقبال مسجَّلة لهذه المؤسسة.",
       readOnly:
-        "يمكنك رؤية هذه النقاط. إضافتها واختبارها وإزالتها تتطلب صلاحية integrations.manage مع الوصول إلى المؤسسة كلها.",
+        "يمكنك رؤية هذه النقاط. إضافتها وتعديلها وتدوير سرّها واختبارها وإزالتها تتطلب صلاحية integrations.manage مع الوصول إلى المؤسسة كلها.",
       addEndpoint: "إضافة نقطة استقبال",
       addTitle: "إضافة نقطة استقبال ويب هوك",
       addDescription:
@@ -17762,6 +17777,7 @@ export const messages: Record<SupportedLocale, Messages> = {
       retriedAll:
         "{count, plural, zero {لم تُرسل أي عملية متوقفة.} one {أُعيد إرسال عملية متوقفة واحدة.} two {أُعيد إرسال عمليتين متوقفتين.} few {أُعيد إرسال # عمليات متوقفة.} many {أُعيد إرسال # عملية متوقفة.} other {أُعيد إرسال # عملية متوقفة.}}",
       apiKeys: apiKeysMessages.ar,
+      endpointEdit: endpointEditMessages.ar,
     },
     branding: {
       subtitle: "كيف تظهر {organization} لضيوفها",
@@ -19668,6 +19684,8 @@ export const messages: Record<SupportedLocale, Messages> = {
       },
       webhook_endpoint: {
         registered: "أُضيفت نقطة استقبال ويب هوك",
+        updated: "عُدّلت نقطة استقبال ويب هوك",
+        secret_rotated: "دُوِّر سرّ توقيع ويب هوك",
         removed: "أُزيلت نقطة استقبال ويب هوك",
         test_sent: "أُرسل حدث اختبار",
       },

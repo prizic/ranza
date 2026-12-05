@@ -22,12 +22,26 @@ import {
   type IntegrationsOutcome,
 } from "../../../server/integrations";
 import { outcomeKey } from "../outcome-message";
+import {
+  EditEndpointDialog,
+  type EndpointProperty,
+} from "./edit-endpoint-dialog";
+import { RotateSecretDialog } from "./rotate-secret-dialog";
 
 interface EndpointActionsProps {
-  endpointId: string;
-  endpointName: string;
+  endpoint: {
+    id: string;
+    name: string;
+    url: string;
+    /** Part of the address is hidden from the viewer, so it cannot be edited whole. */
+    urlMasked: boolean;
+    eventTypes: readonly string[];
+    reportsFor: string | null;
+    enabled: boolean;
+  };
   locale: string;
   propertyId: string;
+  properties: readonly EndpointProperty[];
 }
 
 async function attempt(
@@ -42,13 +56,14 @@ async function attempt(
   }
 }
 
-/** Send a test event, and remove, for one endpoint. */
+/** Edit, rotate the secret, send a test event and remove, for one endpoint. */
 export function EndpointActions({
-  endpointId,
-  endpointName,
+  endpoint,
   locale,
   propertyId,
+  properties,
 }: EndpointActionsProps) {
+  const { id: endpointId, name: endpointName } = endpoint;
   const t = useTranslations("integrations");
   const [outcome, setOutcome] = useState<IntegrationsOutcome>({
     status: "idle",
@@ -87,6 +102,27 @@ export function EndpointActions({
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
+        {endpoint.urlMasked ? null : (
+          <EditEndpointDialog
+            endpoint={{
+              id: endpoint.id,
+              name: endpoint.name,
+              url: endpoint.url,
+              eventTypes: endpoint.eventTypes,
+              reportsFor: endpoint.reportsFor,
+              enabled: endpoint.enabled,
+            }}
+            locale={locale}
+            propertyId={propertyId}
+            properties={properties}
+          />
+        )}
+        <RotateSecretDialog
+          endpointId={endpointId}
+          endpointName={endpointName}
+          locale={locale}
+          propertyId={propertyId}
+        />
         <Button
           disabled={pending}
           onClick={sendTest}
