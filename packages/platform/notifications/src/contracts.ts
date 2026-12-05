@@ -19,6 +19,7 @@ export const MESSAGE_STATUSES = [
   "sent",
   "failed",
   "dead_letter",
+  "suppressed",
 ] as const;
 export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
 
@@ -67,6 +68,8 @@ export interface MessageSummary {
   nextAttemptAt: Date;
   lastError: string | null;
   sentAt: Date | null;
+  /** Set once the body was blanked because its link had lapsed (NT-DEF-13). */
+  bodyRedactedAt: Date | null;
   createdAt: Date;
 }
 

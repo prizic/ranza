@@ -1,6 +1,8 @@
 import {
   createGuardianAlerts,
+  createResidentOverdueAlerts,
   type GuardianAlerts,
+  type ResidentOverdueAlerts,
 } from "@ranza/adapter-notifications";
 import { createDayCloser, type DayCloser } from "@ranza/business-day";
 import {
@@ -10,9 +12,11 @@ import {
 } from "@ranza/db";
 import { Logger } from "@nestjs/common";
 import {
+  createCredentialRedactor,
   createNotificationDispatcher,
   resolveEmailTransport,
   resolveSmsTransport,
+  type CredentialRedactor,
   type NotificationDispatcher,
 } from "@ranza/platform-notifications";
 import {
@@ -183,6 +187,8 @@ export interface Composition {
   closer: DayCloser;
   instalments: InstalmentPoster;
   guardianAlerts: GuardianAlerts;
+  residentOverdueAlerts: ResidentOverdueAlerts;
+  credentialRedactor: CredentialRedactor;
   preventiveMaintenance: PreventiveMaintenance;
   dataExport: ExportRunner;
   /** Absent where no object store is configured: there is nothing to sweep. */
@@ -247,6 +253,8 @@ export async function createComposition(): Promise<Composition> {
     closer: createDayCloser({ db }),
     instalments: createInstalmentPoster({ db }),
     guardianAlerts: createGuardianAlerts({ db }),
+    residentOverdueAlerts: createResidentOverdueAlerts({ db }),
+    credentialRedactor: createCredentialRedactor({ db }),
     preventiveMaintenance: createPreventiveMaintenance({ db }),
     dataExport: createExportRunner({ db, ...(files ? { files } : {}) }),
     fileRetention: store ? createRetentionSweeper({ db, store }) : null,

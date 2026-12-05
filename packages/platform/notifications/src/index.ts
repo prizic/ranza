@@ -1,6 +1,26 @@
 export { enqueueMessageWithin, enqueueWorkerMessageWithin } from "./enqueue";
 export type { WorkerQueueClient } from "./enqueue";
 export { listMessages } from "./list";
+export { retryDeadLetter, RETRY_OUTCOMES } from "./retry";
+export type { RetryClient, RetryOutcome } from "./retry";
+export { createCredentialRedactor } from "./redaction";
+export type { CredentialRedactor } from "./redaction";
+export {
+  createMailWebhookHandler,
+  signWebhook,
+  suppressionNoticeOf,
+  verifyWebhookSignature,
+  WEBHOOK_TOLERANCE_SECONDS,
+} from "./webhook";
+export type {
+  MailWebhookHandler,
+  MailWebhookHandlerDeps,
+  MailWebhookOutcome,
+  SuppressionNotice,
+  SuppressionReason,
+  WebhookHeaders,
+  WebhookRefusal,
+} from "./webhook";
 export type { ListMessagesQuery, NotificationReadClient } from "./list";
 export { createNotificationDispatcher } from "./dispatch";
 export type {

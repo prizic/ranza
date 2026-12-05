@@ -56,3 +56,16 @@ export function formatMoney(
   const decimals = formatter.resolvedOptions().maximumFractionDigits ?? 2;
   return formatter.format(amountMinor / 10 ** decimals);
 }
+
+/**
+ * A quantity held in milli-units, written for a reader of each language:
+ * 1500 is "1.5", and a whole number carries no decimals.
+ */
+export function formatQuantity(
+  milli: number,
+  locale: NotificationLocale,
+): string {
+  return new Intl.NumberFormat(INTL_LOCALE[locale], {
+    maximumFractionDigits: 3,
+  }).format(milli / 1000);
+}

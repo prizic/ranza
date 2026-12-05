@@ -1,6 +1,8 @@
 import type { OutboxSubscription } from "@ranza/platform-outbox";
 import { depositEventRecordedSubscription } from "./deposit-event";
+import { directBookingSubscription } from "./direct-booking";
 import { folioLinePostedSubscription } from "./folio-line";
+import { inventoryLowStockSubscription } from "./inventory-low-stock";
 import { payrollRunReversedSubscription } from "./payroll-reversal";
 import { payrollRunApprovedSubscription } from "./payroll-run";
 import { roomDirtySubscription } from "./room-dirty";
@@ -34,6 +36,11 @@ import { webhookSubscriptions } from "./webhook-deliveries";
  *     its payslips and never from the payload (ADR 0078).
  *   - `payroll.reversed` posts the exact mirror of that entry for the reversal
  *     run, so a run that was undone is undone in the books too (ADR 0079).
+ *   - `reservation.direct_booked` writes to the guest who booked on the
+ *     storefront: a confirmation for an instant booking, a "we received your
+ *     request" for one the Property still has to accept (SF-DEF-02).
+ *   - `inventory.low_stock_reached` tells the people who reorder that an item
+ *     is at or under its level, once per movement (INV-DEF-03).
  *   - every event an Organization can subscribe a webhook endpoint to is queued
  *     for delivery to each endpoint that asked for it (ADR 0045). The handler
  *     only queues; sending is `apps/worker/src/webhooks`, outside any
@@ -74,5 +81,7 @@ export const subscriptions: readonly OutboxSubscription[] = [
   depositEventRecordedSubscription,
   payrollRunApprovedSubscription,
   payrollRunReversedSubscription,
+  directBookingSubscription,
+  inventoryLowStockSubscription,
   ...webhookSubscriptions,
 ];

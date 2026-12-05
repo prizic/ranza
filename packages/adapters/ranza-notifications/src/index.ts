@@ -1,6 +1,8 @@
 export { renderMessage, TEMPLATE_KEYS } from "./render";
 export type {
   BookingConfirmationData,
+  BookingRequestData,
+  LowStockData,
   GuardianAbsenceData,
   GuardianLeaveData,
   OverdueInstalmentData,
@@ -30,3 +32,15 @@ export type {
   PasswordResetInput,
   PasswordResetSenderOptions,
 } from "./password-reset";
+export {
+  createResidentOverdueAlerts,
+  RESIDENT_OVERDUE_ALERTS_JOB,
+} from "./resident-overdue-alerts";
+export type {
+  ResidentOverdueAlertFailure,
+  ResidentOverdueAlertReport,
+  ResidentOverdueAlerts,
+  ResidentOverdueAlertsDeps,
+} from "./resident-overdue-alerts";
+export { queueDirectBookingEmail, queueLowStockEmail } from "./worker-queue";
+export type { DirectBookingFacts, LowStockFacts } from "./worker-queue";

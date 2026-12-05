@@ -41,6 +41,28 @@ const DATA: TemplateData = {
     arrivalDate: "2026-12-01",
     departureDate: "2026-12-05",
     unitName: "Room 204",
+    totalMinor: 1_250_000,
+    currency: "TRY",
+  },
+  booking_request_received: {
+    recipientName: "Amal",
+    organizationName: "Deniz Otelleri",
+    reference: "RZ-2042",
+    arrivalDate: "2026-12-01",
+    departureDate: "2026-12-05",
+    unitName: "Room 204",
+    totalMinor: 1_250_000,
+    currency: "TRY",
+  },
+  inventory_low_stock_alert: {
+    organizationName: "Deniz Otelleri",
+    propertyName: "Kadıköy",
+    itemName: "Bath towel",
+    itemSku: "TWL-01",
+    locationName: "Linen store",
+    uom: "piece",
+    onHandMilli: 12_000,
+    reorderLevelMilli: 20_000,
   },
   overdue_instalment_alert: {
     audience: "resident",
@@ -541,5 +563,74 @@ describe("guardian alerts (RANZ-112)", () => {
       residentName: "<script>alert(1)</script>",
     });
     expect(message.bodyHtml).not.toContain("<script>");
+  });
+});
+
+describe("what a guest is told about a storefront booking (SF-DEF-02)", () => {
+  it.each(LOCALES)(
+    "SF-DEF-02: a request is never worded as a confirmation, in %s",
+    (locale) => {
+      const request = renderMessage(
+        "booking_request_received",
+        locale,
+        DATA.booking_request_received,
+      );
+      const confirmation = renderMessage(
+        "booking_confirmation",
+        locale,
+        DATA.booking_confirmation,
+      );
+      expect(request.subject).not.toBe(confirmation.subject);
+      expect(request.bodyText).not.toBe(confirmation.bodyText);
+      expect(request.bodyText).toContain("RZ-2042");
+    },
+  );
+
+  it("SF-DEF-02: says in English that the room is not held until the Property confirms", () => {
+    expect(
+      renderMessage(
+        "booking_request_received",
+        "en",
+        DATA.booking_request_received,
+      ).bodyText,
+    ).toContain("not held for you until Deniz Otelleri confirms it");
+  });
+
+  it("SF-DEF-02: writes the total in the booking's currency when both halves are known, and leaves the line out when one is missing", () => {
+    expect(
+      renderMessage("booking_confirmation", "tr", DATA.booking_confirmation)
+        .bodyText,
+    ).toMatch(/Toplam[^\n]*₺\s?12\.500,00/);
+    const { totalMinor: _omitted, ...withoutTotal } = DATA.booking_confirmation;
+    expect(
+      renderMessage("booking_confirmation", "en", withoutTotal).bodyText,
+    ).not.toContain("Total");
+  });
+});
+
+describe("what the people who reorder are told (INV-DEF-03)", () => {
+  it.each(LOCALES)(
+    "INV-DEF-03: names the item, the place and both quantities in %s",
+    (locale) => {
+      const text = renderMessage(
+        "inventory_low_stock_alert",
+        locale,
+        DATA.inventory_low_stock_alert,
+      ).bodyText;
+      expect(text).toContain("Bath towel");
+      expect(text).toContain("TWL-01");
+      expect(text).toContain("Linen store");
+      expect(text).toMatch(/12/);
+      expect(text).toMatch(/20/);
+    },
+  );
+
+  it("INV-DEF-03: writes a fractional quantity from milli-units, and a unit nobody has named as it is", () => {
+    const text = renderMessage("inventory_low_stock_alert", "en", {
+      ...DATA.inventory_low_stock_alert,
+      uom: "sack",
+      onHandMilli: 1_500,
+    }).bodyText;
+    expect(text).toContain("1.5 sack");
   });
 });

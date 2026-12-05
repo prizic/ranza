@@ -50,8 +50,8 @@ export async function enqueueMessageWithin(
 
 /** What the worker's queueing needs of a transaction: it reads one answer back. */
 export interface WorkerQueueClient extends TenantClient {
-  $queryRawUnsafe<TResult = unknown>(
-    query: string,
+  $queryRaw<TResult = unknown>(
+    query: TemplateStringsArray,
     ...values: unknown[]
   ): Promise<TResult>;
 }
@@ -73,18 +73,13 @@ export async function enqueueWorkerMessageWithin(
 ): Promise<{ enqueued: boolean }> {
   assertEnqueueable(message);
 
-  const [row] = await tx.$queryRawUnsafe<{ enqueued: boolean }[]>(
-    `select notifications.enqueue_for_worker(
-       $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9) as enqueued`,
-    message.organizationId,
-    message.channel,
-    message.recipient.trim(),
-    message.locale,
-    message.templateKey,
-    message.subject ?? "",
-    message.bodyText,
-    message.bodyHtml ?? null,
-    message.idempotencyKey,
-  );
+  const [row] = await tx.$queryRaw<{ enqueued: boolean }[]>`
+    select notifications.enqueue_for_worker(
+      ${message.organizationId}::uuid, ${message.channel}::text,
+      ${message.recipient.trim()}::text, ${message.locale}::text,
+      ${message.templateKey}::text, ${message.subject ?? ""}::text,
+      ${message.bodyText}::text, ${message.bodyHtml ?? null}::text,
+      ${message.idempotencyKey}::text) as enqueued
+  `;
   return { enqueued: row?.enqueued === true };
 }

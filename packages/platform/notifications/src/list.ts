@@ -41,6 +41,7 @@ interface MessageRow {
   next_attempt_at: Date;
   last_error: string | null;
   sent_at: Date | null;
+  body_redacted_at: Date | null;
   created_at: Date;
 }
 
@@ -58,7 +59,7 @@ export async function listMessages(
   const rows = await tx.$queryRawUnsafe<MessageRow[]>(
     `select id, organization_id, channel, recipient, locale, template_key,
             status, attempts, max_attempts, next_attempt_at, last_error,
-            sent_at, created_at
+            sent_at, body_redacted_at, created_at
        from notifications.messages
       where organization_id = $1::uuid
         and ($2::text is null or status = $2)
@@ -82,6 +83,7 @@ export async function listMessages(
     nextAttemptAt: row.next_attempt_at,
     lastError: row.last_error,
     sentAt: row.sent_at,
+    bodyRedactedAt: row.body_redacted_at,
     createdAt: row.created_at,
   }));
 }

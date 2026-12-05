@@ -3,7 +3,7 @@ import type {
   NotificationLocale,
 } from "@ranza/platform-notifications";
 import { COPY, fill } from "./copy";
-import { formatCalendarDate, formatMoney } from "./format";
+import { formatCalendarDate, formatMoney, formatQuantity } from "./format";
 import { oneLine, renderHtml, renderPlainText, type Layout } from "./html";
 
 /**
@@ -19,7 +19,9 @@ export const TEMPLATE_KEYS = [
   "portal_invitation",
   "password_reset",
   "booking_confirmation",
+  "booking_request_received",
   "overdue_instalment_alert",
+  "inventory_low_stock_alert",
   "guardian_leave_alert",
   "guardian_absence_alert",
 ] as const;
@@ -55,6 +57,27 @@ export interface BookingConfirmationData {
   arrivalDate: string;
   departureDate: string;
   unitName: string;
+  /** What the booking comes to, in minor units. Both or neither: a total with no currency says nothing. */
+  totalMinor?: number | undefined;
+  currency?: string | undefined;
+}
+
+/** A booking the Property has to confirm: the same facts, and a different promise. */
+export type BookingRequestData = BookingConfirmationData;
+
+/** The people who reorder, told an item is at or under its reorder level. */
+export interface LowStockData {
+  recipientName?: string | undefined;
+  organizationName: string;
+  propertyName: string;
+  itemName: string;
+  itemSku: string;
+  locationName: string;
+  /** The unit of measure's key, as the ledger holds it (`piece`, `kg`, ...). */
+  uom: string;
+  /** Milli-units: 1.5 kg is 1500. */
+  onHandMilli: number;
+  reorderLevelMilli: number;
 }
 
 export interface OverdueInstalmentData {
@@ -95,7 +118,9 @@ export type TemplateData = {
   portal_invitation: PortalInvitationData;
   password_reset: PasswordResetData;
   booking_confirmation: BookingConfirmationData;
+  booking_request_received: BookingRequestData;
   overdue_instalment_alert: OverdueInstalmentData;
+  inventory_low_stock_alert: LowStockData;
   guardian_leave_alert: GuardianLeaveData;
   guardian_absence_alert: GuardianAbsenceData;
 };
@@ -114,6 +139,18 @@ function greetingFor(
   const copy = COPY[locale];
   const clean = name ? oneLine(name) : "";
   return clean ? fill(copy.greetingNamed, { name: clean }) : copy.greeting;
+}
+
+/** The total line of a booking, when both halves of it are known. */
+function totalRow(
+  label: string,
+  data: BookingConfirmationData,
+  locale: NotificationLocale,
+): { label: string; value: string }[] {
+  if (data.totalMinor === undefined || data.currency === undefined) return [];
+  return [
+    { label, value: formatMoney(data.totalMinor, data.currency, locale) },
+  ];
 }
 
 function layoutFor<K extends TemplateKey>(
@@ -206,7 +243,64 @@ function layoutFor<K extends TemplateKey>(
               value: formatCalendarDate(d.departureDate, locale),
             },
             { label: c.unit, value: d.unitName },
+            ...totalRow(c.total, d, locale),
           ],
+        },
+      };
+    }
+    case "booking_request_received": {
+      const d = data as BookingRequestData;
+      const c = copy.bookingRequest;
+      const values = {
+        organization: d.organizationName,
+        reference: d.reference,
+      };
+      const subject = fill(c.subject, values);
+      return {
+        subject,
+        layout: {
+          ...base,
+          title: subject,
+          greeting: greetingFor(locale, d.recipientName),
+          paragraphs: [fill(c.body, values), fill(c.notHeld, values)],
+          details: [
+            { label: c.reference, value: d.reference },
+            {
+              label: c.arrival,
+              value: formatCalendarDate(d.arrivalDate, locale),
+            },
+            {
+              label: c.departure,
+              value: formatCalendarDate(d.departureDate, locale),
+            },
+            { label: c.unit, value: d.unitName },
+            ...totalRow(c.total, d, locale),
+          ],
+        },
+      };
+    }
+    case "inventory_low_stock_alert": {
+      const d = data as LowStockData;
+      const c = copy.lowStock;
+      const unit = c.units[d.uom] ?? d.uom;
+      const values = {
+        organization: d.organizationName,
+        property: d.propertyName,
+        item: d.itemName,
+        sku: d.itemSku,
+        location: d.locationName,
+        onHand: `${formatQuantity(d.onHandMilli, locale)} ${unit}`,
+        reorderLevel: `${formatQuantity(d.reorderLevelMilli, locale)} ${unit}`,
+      };
+      const subject = fill(c.subject, values);
+      return {
+        subject,
+        layout: {
+          ...base,
+          title: subject,
+          greeting: greetingFor(locale, d.recipientName),
+          paragraphs: [fill(c.body, values)],
+          closing: [fill(c.contact, values)],
         },
       };
     }

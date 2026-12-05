@@ -36,6 +36,24 @@ export interface Copy {
     arrival: string;
     departure: string;
     unit: string;
+    total: string;
+  };
+  bookingRequest: {
+    subject: string;
+    body: string;
+    notHeld: string;
+    reference: string;
+    arrival: string;
+    departure: string;
+    unit: string;
+    total: string;
+  };
+  lowStock: {
+    subject: string;
+    body: string;
+    contact: string;
+    /** What each unit of measure is called, by the key the ledger holds it under. */
+    units: Readonly<Record<string, string>>;
   };
   overdueInstalment: {
     subjectResident: string;
@@ -89,6 +107,34 @@ export const COPY: Record<NotificationLocale, Copy> = {
       arrival: "Arrival",
       departure: "Departure",
       unit: "Room",
+      total: "Total",
+    },
+    bookingRequest: {
+      subject: "We received your booking request {reference} — {organization}",
+      body: "{organization} has received your request and will get back to you.",
+      notHeld:
+        "This is a request, not a confirmed booking: the room is not held for you until {organization} confirms it.",
+      reference: "Reference",
+      arrival: "Arrival",
+      departure: "Departure",
+      unit: "Room",
+      total: "Quoted total",
+    },
+    lowStock: {
+      subject: "Low stock: {item} — {property}",
+      body: "{item} ({sku}) at {location}, {property}, is down to {onHand}. That is at or under its reorder level of {reorderLevel}.",
+      contact: "{organization}",
+      units: {
+        piece: "pcs",
+        kg: "kg",
+        g: "g",
+        l: "l",
+        ml: "ml",
+        pack: "packs",
+        box: "boxes",
+        bottle: "bottles",
+        meter: "m",
+      },
     },
     overdueInstalment: {
       subjectResident: "A payment is overdue — {organization}",
@@ -145,6 +191,35 @@ export const COPY: Record<NotificationLocale, Copy> = {
       arrival: "Giriş",
       departure: "Çıkış",
       unit: "Oda",
+      total: "Toplam",
+    },
+    bookingRequest: {
+      subject:
+        "{reference} numaralı rezervasyon talebinizi aldık — {organization}",
+      body: "{organization} talebinizi aldı ve size dönüş yapacak.",
+      notHeld:
+        "Bu bir taleptir, onaylanmış bir rezervasyon değildir: {organization} onaylayana kadar oda sizin için ayrılmaz.",
+      reference: "Referans",
+      arrival: "Giriş",
+      departure: "Çıkış",
+      unit: "Oda",
+      total: "Teklif edilen toplam",
+    },
+    lowStock: {
+      subject: "Stok azaldı: {item} — {property}",
+      body: "{property} içinde {location} konumundaki {item} ({sku}) {onHand} seviyesine düştü. Bu, {reorderLevel} olan yeniden sipariş seviyesinde veya altındadır.",
+      contact: "{organization}",
+      units: {
+        piece: "adet",
+        kg: "kg",
+        g: "g",
+        l: "l",
+        ml: "ml",
+        pack: "paket",
+        box: "kutu",
+        bottle: "şişe",
+        meter: "m",
+      },
     },
     overdueInstalment: {
       subjectResident: "Ödemeniz gecikti — {organization}",
@@ -202,6 +277,34 @@ export const COPY: Record<NotificationLocale, Copy> = {
       arrival: "الوصول",
       departure: "المغادرة",
       unit: "الغرفة",
+      total: "الإجمالي",
+    },
+    bookingRequest: {
+      subject: "استلمنا طلب حجزك رقم {reference} — {organization}",
+      body: "استلمت {organization} طلبك وسترد عليك.",
+      notHeld:
+        "هذا طلب وليس حجزاً مؤكداً: لا تُحجز الغرفة لك إلا بعد أن تؤكده {organization}.",
+      reference: "المرجع",
+      arrival: "الوصول",
+      departure: "المغادرة",
+      unit: "الغرفة",
+      total: "الإجمالي المعروض",
+    },
+    lowStock: {
+      subject: "المخزون منخفض: {item} — {property}",
+      body: "انخفض {item} ({sku}) في {location}، {property}، إلى {onHand}. وهذا عند حد إعادة الطلب البالغ {reorderLevel} أو دونه.",
+      contact: "{organization}",
+      units: {
+        piece: "قطعة",
+        kg: "كغ",
+        g: "غ",
+        l: "ل",
+        ml: "مل",
+        pack: "عبوة",
+        box: "صندوق",
+        bottle: "زجاجة",
+        meter: "م",
+      },
     },
     overdueInstalment: {
       subjectResident: "دفعتك متأخرة — {organization}",

@@ -4,6 +4,7 @@ import { BusinessDayModule } from "./business-day/business-day.module";
 import { DataExportModule } from "./export/data-export.module";
 import { FilesModule } from "./files/files.module";
 import { GuardianAlertsModule } from "./guardian-alerts/guardian-alerts.module";
+import { ResidentOverdueAlertsModule } from "./resident-overdue-alerts/resident-overdue-alerts.module";
 import { HeartbeatModule } from "./heartbeat/heartbeat.module";
 import { ImportsModule } from "./imports/imports.module";
 import { MaintenanceModule } from "./maintenance/maintenance.module";
@@ -20,6 +21,7 @@ import { WebhookDeliveryModule } from "./webhooks/webhook-delivery.module";
     BusinessDayModule,
     PaymentPlansModule,
     GuardianAlertsModule,
+    ResidentOverdueAlertsModule,
     MaintenanceModule,
     DataExportModule,
     FilesModule,
